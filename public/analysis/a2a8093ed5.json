@@ -2,7 +2,42 @@
   "textId": "a2a8093ed5",
   "tokenAnalyses": [
     {
-      "tokenId": "s2-t13",
+      "tokenId": "s1-t8",
+      "decider": {
+        "meaning": "見える",
+        "type": "主語",
+        "summary": "主語は「所々」（京のあちらこちら）という場所で、夜が更けていて目に入らない意。打消「ず」が付いて「見えない」。人が姿を見せる・結婚するの文脈ではなく〈見える〉。",
+        "cues": [
+          {
+            "text": "所々",
+            "type": "主語",
+            "note": "場所が主語で、自然に目に入るかどうか"
+          },
+          {
+            "text": "夜ふけて",
+            "type": "文脈",
+            "note": "見えない理由"
+          }
+        ]
+      }
+    },
+    {
+      "tokenId": "s1-t9",
+      "decider": {
+        "meaning": "打消",
+        "type": "形",
+        "summary": "未然形『見え』＋ず＝〈打消〉の終止形。『所々も見えず』＝『あちらこちら（の様子）も見えない』。",
+        "cues": [
+          {
+            "text": "見え",
+            "type": "形",
+            "note": "ヤ下二未然形＋ず＝打消。"
+          }
+        ]
+      }
+    },
+    {
+      "tokenId": "s3-t13",
       "decider": {
         "meaning": "とても",
         "type": "呼応",
@@ -22,7 +57,7 @@
       }
     },
     {
-      "tokenId": "s2-t16",
+      "tokenId": "s3-t16",
       "decider": {
         "meaning": "見える",
         "type": "主語",
@@ -42,7 +77,7 @@
       }
     },
     {
-      "tokenId": "s3-t2",
+      "tokenId": "s4-t2",
       "decider": {
         "meaning": "過去",
         "type": "文脈",
@@ -57,7 +92,7 @@
       }
     },
     {
-      "tokenId": "s3-t9",
+      "tokenId": "s4-t9",
       "decider": {
         "meaning": "存続",
         "type": "文脈",
@@ -77,7 +112,7 @@
       }
     },
     {
-      "tokenId": "s4-t4",
+      "tokenId": "s5-t4",
       "decider": {
         "meaning": "存続",
         "type": "形",
@@ -92,7 +127,7 @@
       }
     },
     {
-      "tokenId": "s4-t5",
+      "tokenId": "s5-t5",
       "decider": {
         "meaning": "完了",
         "type": "形",
@@ -107,7 +142,7 @@
       }
     },
     {
-      "tokenId": "s4-t8",
+      "tokenId": "s5-t8",
       "decider": {
         "meaning": "心（気持ち・心情）",
         "type": "文脈",
@@ -122,7 +157,7 @@
       }
     },
     {
-      "tokenId": "s4-t11",
+      "tokenId": "s5-t11",
       "decider": {
         "meaning": "存続",
         "type": "文脈",
@@ -137,7 +172,7 @@
       }
     },
     {
-      "tokenId": "s4-t12",
+      "tokenId": "s5-t12",
       "decider": {
         "meaning": "断定",
         "type": "形",
@@ -152,7 +187,7 @@
       }
     },
     {
-      "tokenId": "s4-t13",
+      "tokenId": "s5-t13",
       "decider": {
         "meaning": "過去",
         "type": "文脈",
@@ -167,7 +202,7 @@
       }
     },
     {
-      "tokenId": "s5-t3",
+      "tokenId": "s6-t3",
       "decider": {
         "meaning": "ある",
         "type": "主語",
@@ -187,7 +222,7 @@
       }
     },
     {
-      "tokenId": "s5-t6",
+      "tokenId": "s6-t6",
       "decider": {
         "meaning": "こと・様子",
         "type": "後接",
@@ -202,7 +237,7 @@
       }
     },
     {
-      "tokenId": "s5-t7",
+      "tokenId": "s6-t7",
       "decider": {
         "meaning": "断定",
         "type": "形",
@@ -217,7 +252,7 @@
       }
     },
     {
-      "tokenId": "s5-t12",
+      "tokenId": "s6-t12",
       "decider": {
         "meaning": "存続",
         "type": "形",
@@ -232,7 +267,7 @@
       }
     },
     {
-      "tokenId": "s5-t13",
+      "tokenId": "s6-t13",
       "decider": {
         "meaning": "断定",
         "type": "形",
@@ -247,7 +282,7 @@
       }
     },
     {
-      "tokenId": "s6-t1",
+      "tokenId": "s7-t1",
       "decider": {
         "meaning": "そのような（さるは＝とはいえ）",
         "type": "形",
@@ -262,7 +297,7 @@
       }
     },
     {
-      "tokenId": "s6-t3",
+      "tokenId": "s7-t3",
       "decider": {
         "meaning": "機会・ついで",
         "type": "後接",
@@ -282,11 +317,11 @@
       }
     },
     {
-      "tokenId": "s6-t8",
+      "tokenId": "s7-t8",
       "decider": {
         "meaning": "打消",
         "type": "形",
-        "summary": "未然形『絶え』＋ず＝〈打消〉。『便りごとに物も絶えず得させたり』＝『便りのたびに物も絶えず与えた』。",
+        "summary": "未然形『絶え』＋ず＝〈打消〉。『便りごとに物も絶えず得させたり』＝『便りのたびに物も絶えず与えてくれた』。",
         "cues": [
           {
             "text": "絶え",
@@ -297,11 +332,11 @@
       }
     },
     {
-      "tokenId": "s6-t10",
+      "tokenId": "s7-t10",
       "decider": {
         "meaning": "完了",
         "type": "形",
-        "summary": "連用形『得させ』＋たり＝〈完了〉。『物も絶えず得させたり』＝『物も絶えず与えた』。",
+        "summary": "連用形『得させ』＋たり＝〈完了〉。『物も絶えず得させたり』＝『物も絶えず与えてくれた』。",
         "cues": [
           {
             "text": "得させ",
@@ -312,7 +347,7 @@
       }
     },
     {
-      "tokenId": "s8-t6",
+      "tokenId": "s9-t6",
       "decider": {
         "meaning": "言う",
         "type": "文脈",
@@ -327,7 +362,7 @@
       }
     },
     {
-      "tokenId": "s8-t7",
+      "tokenId": "s9-t7",
       "decider": {
         "meaning": "使役",
         "type": "文脈",
@@ -342,7 +377,7 @@
       }
     },
     {
-      "tokenId": "s8-t8",
+      "tokenId": "s9-t8",
       "decider": {
         "meaning": "打消",
         "type": "形",
@@ -357,7 +392,7 @@
       }
     },
     {
-      "tokenId": "s9-t1",
+      "tokenId": "s10-t1",
       "decider": {
         "meaning": "とても",
         "type": "呼応",
@@ -377,7 +412,7 @@
       }
     },
     {
-      "tokenId": "s9-t4",
+      "tokenId": "s10-t4",
       "decider": {
         "meaning": "思われる",
         "type": "文脈",
@@ -392,7 +427,7 @@
       }
     },
     {
-      "tokenId": "s9-t6",
+      "tokenId": "s10-t6",
       "decider": {
         "meaning": "贈り物・お礼",
         "type": "文脈",
@@ -412,7 +447,7 @@
       }
     },
     {
-      "tokenId": "s9-t9",
+      "tokenId": "s10-t9",
       "decider": {
         "meaning": "意志",
         "type": "主語",
@@ -432,7 +467,7 @@
       }
     },
     {
-      "tokenId": "s10-t1",
+      "tokenId": "s11-t1",
       "decider": {
         "meaning": "そうして・さて（話題転換）",
         "type": "文脈",
@@ -447,7 +482,7 @@
       }
     },
     {
-      "tokenId": "s10-t7",
+      "tokenId": "s11-t7",
       "decider": {
         "meaning": "存続",
         "type": "形",
@@ -467,7 +502,7 @@
       }
     },
     {
-      "tokenId": "s10-t9",
+      "tokenId": "s11-t9",
       "decider": {
         "meaning": "ある",
         "type": "主語",
@@ -482,7 +517,7 @@
       }
     },
     {
-      "tokenId": "s11-t5",
+      "tokenId": "s12-t5",
       "decider": {
         "meaning": "ある",
         "type": "主語",
@@ -497,7 +532,7 @@
       }
     },
     {
-      "tokenId": "s11-t6",
+      "tokenId": "s12-t6",
       "decider": {
         "meaning": "過去",
         "type": "文脈",
@@ -512,7 +547,7 @@
       }
     },
     {
-      "tokenId": "s12-t3",
+      "tokenId": "s13-t3",
       "decider": {
         "meaning": "うち（〜の間）",
         "type": "文脈",
@@ -527,7 +562,7 @@
       }
     },
     {
-      "tokenId": "s12-t8",
+      "tokenId": "s13-t8",
       "decider": {
         "meaning": "完了",
         "type": "形",
@@ -542,7 +577,7 @@
       }
     },
     {
-      "tokenId": "s12-t9",
+      "tokenId": "s13-t9",
       "decider": {
         "meaning": "過去推量",
         "type": "文脈",
@@ -557,7 +592,7 @@
       }
     },
     {
-      "tokenId": "s12-t13",
+      "tokenId": "s13-t13",
       "decider": {
         "meaning": "完了",
         "type": "形",
@@ -572,7 +607,7 @@
       }
     },
     {
-      "tokenId": "s12-t14",
+      "tokenId": "s13-t14",
       "decider": {
         "meaning": "過去",
         "type": "文脈",
@@ -587,7 +622,7 @@
       }
     },
     {
-      "tokenId": "s13-t3",
+      "tokenId": "s14-t3",
       "decider": {
         "meaning": "存続",
         "type": "文脈",
@@ -602,7 +637,7 @@
       }
     },
     {
-      "tokenId": "s13-t6",
+      "tokenId": "s14-t6",
       "decider": {
         "meaning": "存続",
         "type": "形",
@@ -622,11 +657,11 @@
       }
     },
     {
-      "tokenId": "s14-t5",
+      "tokenId": "s15-t5",
       "decider": {
         "meaning": "完了",
         "type": "形",
-        "summary": "連用形『荒れ』＋に＝〈完了〉『ぬ』の連用形。下に存続『たれ』。『大方のみな荒れにたれば』＝『大部分がすっかり荒れてしまっているので』。",
+        "summary": "連用形『荒れ』＋に＝〈完了〉『ぬ』の連用形。下に完了『たれ』。『大方のみな荒れにたれば』＝『大部分がすっかり荒れてしまったので』。",
         "cues": [
           {
             "text": "荒れ",
@@ -637,22 +672,22 @@
       }
     },
     {
-      "tokenId": "s14-t6",
+      "tokenId": "s15-t6",
       "decider": {
-        "meaning": "存続",
+        "meaning": "完了",
         "type": "形",
-        "summary": "〈存続〉『たり』の已然形『たれ』。已然形＋ば『荒れにたれば』＝『荒れてしまっているので』(完了『に』＋存続)。",
+        "summary": "〈完了〉『たり』の已然形『たれ』。已然形＋ば『荒れにたれば』＝『荒れてしまったので』(完了の重なり)。",
         "cues": [
           {
             "text": "",
             "type": "形",
-            "note": "完了『に』＋たれ＝存続。＋ば。"
+            "note": "完了『に』＋たれ＝完了。＋ば。"
           }
         ]
       }
     },
     {
-      "tokenId": "s14-t8",
+      "tokenId": "s15-t8",
       "decider": {
         "meaning": "ああ（感動詞）",
         "type": "形",
@@ -667,7 +702,7 @@
       }
     },
     {
-      "tokenId": "s15-t5",
+      "tokenId": "s16-t5",
       "decider": {
         "meaning": "言う",
         "type": "文脈",
@@ -687,7 +722,97 @@
       }
     },
     {
+      "tokenId": "s17-t2",
+      "decider": {
+        "meaning": "打消",
+        "type": "形",
+        "summary": "未然形『思ひ出で』＋ぬ＝〈打消〉『ず』の連体形。体言『こと』に続く。『思ひ出でぬことなく』＝『思い出さないことはなく』。",
+        "cues": [
+          {
+            "text": "思ひ出で",
+            "type": "形",
+            "note": "ダ下二未然形（連用形と同じ形）。"
+          },
+          {
+            "text": "ぬこと",
+            "type": "後接",
+            "note": "体言『こと』の前の『ぬ』＝打消の連体形（完了『ぬ』の連体形なら『ぬる』）。"
+          }
+        ]
+      }
+    },
+    {
       "tokenId": "s17-t7",
+      "decider": {
+        "meaning": "中・内側",
+        "type": "文脈",
+        "summary": "「思ひ恋しきがうちに」で、恋しく思う気持ちの〈中〉を表す。宮中・天皇の意ではなく、心の中の範囲を示す。訳は「恋しく思うことの中で」。",
+        "cues": [
+          {
+            "text": "思ひ恋しきが",
+            "type": "文脈",
+            "note": "心の状態に付く「うち」"
+          }
+        ]
+      }
+    },
+    {
+      "tokenId": "s17-t14",
+      "decider": {
+        "meaning": "過去",
+        "type": "文脈",
+        "summary": "き＝〈過去〉の連体形『し』が体言『女子』を修飾。『この家にて生まれし女子』＝『この家で生まれた女の子』。",
+        "cues": [
+          {
+            "text": "生まれ",
+            "type": "形",
+            "note": "ラ下二連用形＋し＝過去『き』の連体形。"
+          }
+        ]
+      }
+    },
+    {
+      "tokenId": "s17-t19",
+      "decider": {
+        "meaning": "打消",
+        "type": "形",
+        "summary": "未然形『帰ら』＋ね＝〈打消〉『ず』の已然形。已然形＋ば『もろともに帰らねば』＝『一緒に帰らないので』。",
+        "cues": [
+          {
+            "text": "帰ら",
+            "type": "形",
+            "note": "ラ四未然形＋ね＝打消の已然形（完了『ぬ』は連用形に付き、已然形は『ぬれ』）。"
+          },
+          {
+            "text": "ねば",
+            "type": "後接",
+            "note": "已然形＋ば＝順接確定（〜ないので）。"
+          }
+        ]
+      }
+    },
+    {
+      "tokenId": "s17-t22",
+      "decider": {
+        "meaning": "どのように（疑問）",
+        "type": "呼応",
+        "summary": "「いかがは悲しき」は推量の語と結ばず、形容詞の連体形で結ぶ。悲しさの程度を問う形で「どんなに悲しいことか」と詠嘆的に強める。打ち消す反語に取ると文脈と逆になる。",
+        "cues": [
+          {
+            "text": "悲しき",
+            "type": "呼応",
+            "note": "連体形で結ぶ・推量の語なし"
+          },
+          {
+            "text": "帰らねば",
+            "type": "文脈",
+            "note": "娘が帰らないので悲しい"
+          }
+        ]
+      }
+    },
+    {
+      "tokenId": "s18-t7",
       "decider": {
         "meaning": "大騒ぎする",
         "type": "文脈",
@@ -702,7 +827,7 @@
       }
     },
     {
-      "tokenId": "s18-t2",
+      "tokenId": "s19-t2",
       "decider": {
         "meaning": "うち（〜の間）",
         "type": "文脈",
@@ -717,7 +842,7 @@
       }
     },
     {
-      "tokenId": "s18-t4",
+      "tokenId": "s19-t4",
       "decider": {
         "meaning": "やはり",
         "type": "文脈",
@@ -732,7 +857,7 @@
       }
     },
     {
-      "tokenId": "s18-t8",
+      "tokenId": "s19-t8",
       "decider": {
         "meaning": "打消",
         "type": "形",
@@ -747,7 +872,7 @@
       }
     },
     {
-      "tokenId": "s18-t11",
+      "tokenId": "s19-t11",
       "decider": {
         "meaning": "心（気心・心の内）",
         "type": "文脈",
@@ -762,7 +887,7 @@
       }
     },
     {
-      "tokenId": "s18-t12",
+      "tokenId": "s19-t12",
       "decider": {
         "meaning": "知る（理解する）",
         "type": "文脈",
@@ -777,7 +902,7 @@
       }
     },
     {
-      "tokenId": "s18-t13",
+      "tokenId": "s19-t13",
       "decider": {
         "meaning": "存続",
         "type": "形",
@@ -797,7 +922,7 @@
       }
     },
     {
-      "tokenId": "s18-t16",
+      "tokenId": "s19-t16",
       "decider": {
         "meaning": "歌を詠む",
         "type": "後接",
@@ -812,7 +937,7 @@
       }
     },
     {
-      "tokenId": "s18-t17",
+      "tokenId": "s19-t17",
       "decider": {
         "meaning": "完了",
         "type": "形",
@@ -827,7 +952,7 @@
       }
     },
     {
-      "tokenId": "s18-t18",
+      "tokenId": "s19-t18",
       "decider": {
         "meaning": "過去",
         "type": "文脈",
@@ -842,7 +967,7 @@
       }
     },
     {
-      "tokenId": "s19-t2",
+      "tokenId": "s20-t2",
       "decider": {
         "meaning": "過去",
         "type": "文脈",
@@ -857,7 +982,7 @@
       }
     },
     {
-      "tokenId": "s19-t5",
+      "tokenId": "s20-t5",
       "decider": {
         "meaning": "打消",
         "type": "形",
@@ -877,7 +1002,7 @@
       }
     },
     {
-      "tokenId": "s19-t14",
+      "tokenId": "s20-t14",
       "decider": {
         "meaning": "ある",
         "type": "主語",
@@ -892,7 +1017,7 @@
       }
     },
     {
-      "tokenId": "s20-t3",
+      "tokenId": "s21-t3",
       "decider": {
         "meaning": "歌を詠む",
         "type": "文脈",
@@ -907,7 +1032,7 @@
       }
     },
     {
-      "tokenId": "s20-t4",
+      "tokenId": "s21-t4",
       "decider": {
         "meaning": "完了",
         "type": "形",
@@ -927,7 +1052,7 @@
       }
     },
     {
-      "tokenId": "s21-t1",
+      "tokenId": "s22-t1",
       "decider": {
         "meaning": "やはり",
         "type": "文脈",
@@ -942,7 +1067,7 @@
       }
     },
     {
-      "tokenId": "s21-t2",
+      "tokenId": "s22-t2",
       "decider": {
         "meaning": "満ち足りない（飽かず）",
         "type": "後接",
@@ -957,7 +1082,7 @@
       }
     },
     {
-      "tokenId": "s21-t3",
+      "tokenId": "s22-t3",
       "decider": {
         "meaning": "打消",
         "type": "形",
@@ -972,7 +1097,7 @@
       }
     },
     {
-      "tokenId": "s21-t5",
+      "tokenId": "s22-t5",
       "decider": {
         "meaning": "ある",
         "type": "後接",
@@ -987,7 +1112,7 @@
       }
     },
     {
-      "tokenId": "s21-t6",
+      "tokenId": "s22-t6",
       "decider": {
         "meaning": "推量",
         "type": "文脈",
@@ -1007,7 +1132,7 @@
       }
     },
     {
-      "tokenId": "s21-t8",
+      "tokenId": "s22-t8",
       "decider": {
         "meaning": "このように",
         "type": "後接",
@@ -1022,7 +1147,7 @@
       }
     },
     {
-      "tokenId": "s22-t2",
+      "tokenId": "s23-t2",
       "decider": {
         "meaning": "過去",
         "type": "文脈",
@@ -1037,7 +1162,7 @@
       }
     },
     {
-      "tokenId": "s22-t10",
+      "tokenId": "s23-t10",
       "decider": {
         "meaning": "反実仮想",
         "type": "後接",
@@ -1052,7 +1177,7 @@
       }
     },
     {
-      "tokenId": "s22-t16",
+      "tokenId": "s23-t16",
       "decider": {
         "meaning": "反実仮想",
         "type": "文脈",
@@ -1072,7 +1197,7 @@
       }
     },
     {
-      "tokenId": "s23-t2",
+      "tokenId": "s24-t2",
       "decider": {
         "meaning": "残念だ",
         "type": "文脈",
@@ -1087,7 +1212,7 @@
       }
     },
     {
-      "tokenId": "s23-t7",
+      "tokenId": "s24-t7",
       "decider": {
         "meaning": "〜できない",
         "type": "呼応",
@@ -1102,7 +1227,7 @@
       }
     },
     {
-      "tokenId": "s23-t9",
+      "tokenId": "s24-t9",
       "decider": {
         "meaning": "打消",
         "type": "形",
@@ -1122,7 +1247,7 @@
       }
     },
     {
-      "tokenId": "s24-t2",
+      "tokenId": "s25-t2",
       "decider": {
         "meaning": "早く",
         "type": "後接",
@@ -1137,27 +1262,27 @@
       }
     },
     {
-      "tokenId": "s24-t4",
+      "tokenId": "s25-t4",
       "decider": {
-        "meaning": "強意",
+        "meaning": "完了",
         "type": "後接",
-        "summary": "連用形『破り』＋て＝〈強意〉『つ』の未然形。下に意志『む』を伴う『てむ』は強意（確述）。『とく破りてむ』＝『早く破ってしまおう』。",
+        "summary": "連用形『破り』＋て＝完了『つ』の未然形。下に意志『む』を伴う『てむ』で強意。『とく破りてむ』＝『早く破ってしまおう』。",
         "cues": [
           {
             "text": "破り",
             "type": "形",
-            "note": "ラ四連用形＋て＝強意『つ』の未然形。"
+            "note": "ラ四連用形＋て＝完了『つ』の未然形。"
           },
           {
             "text": "む",
             "type": "後接",
-            "note": "『てむ』＝強意『て』＋意志『む』（きっと〜しよう）。"
+            "note": "『てむ』＝完了『て』＋意志『む』で強意。"
           }
         ]
       }
     },
     {
-      "tokenId": "s24-t5",
+      "tokenId": "s25-t5",
       "decider": {
         "meaning": "意志",
         "type": "主語",

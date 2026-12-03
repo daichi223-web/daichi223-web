@@ -103,7 +103,7 @@ export const ESTATE_GUIDE: Record<EstateKey, EstateGuide> = {
     ],
     quotes: [
       { text: '068cd465f4', sid: 's2', line: '池のわたりの梢ども', tip: '土御門殿の秋。池のまわりの木々の梢が色づく。' },
-      { text: 'a2a8093ed5', sid: 's10', line: '池めいてくぼまり、水漬ける所あり', tip: '土佐から帰ると、留守の間に荒れた庭に、池のようなくぼみに水がたまっていた。' },
+      { text: 'a2a8093ed5', sid: 's11', line: '池めいてくぼまり、水漬ける所あり', tip: '土佐から帰ると、留守の間に荒れた庭に、池のようなくぼみに水がたまっていた。' },
     ],
     words: [
       { w: '南庭', yomi: 'なんてい', mean: '寝殿の前の、白い砂を敷いた広い庭。' },
