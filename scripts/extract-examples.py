@@ -20,7 +20,7 @@ sys.stdout.reconfigure(encoding='utf-8')
 ROOT = Path(__file__).resolve().parent.parent
 VAULT = Path('F:/A2A/NotebookLM/kokugo-vault/20-文法/語彙DB')
 INBOX = Path('F:/A2A/NotebookLM/kokugo-vault/00-inbox/AI生成語彙')
-CATS = ["重要動詞", "重要形容詞", "重要名詞", "重要副詞", "多義語",
+CATS = ["重要動詞", "重要形容詞", "重要名詞", "重要副詞", "呼応の副詞", "多義語",
         "現古異義語", "敬語動詞", "助動詞判別", "接尾辞", "接頭辞"]
 
 # Meaning-number detection
