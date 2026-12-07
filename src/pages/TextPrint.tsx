@@ -4,7 +4,7 @@
  * 「印刷・PDFで保存」でブラウザの印刷を開く（iPad は共有→PDF でも保存できる）。
  * 紙面の作りは配布プリントの生成スクリプト（F:\A2A\teaching\補助プリント\品詞分解\make_hinshi_pdf.py）と同じ。
  */
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { KobunText } from "@/lib/kobun/types";
 import { fetchJsonAsset } from "@/lib/fetchJson";
@@ -13,13 +13,83 @@ import { hinshiLabel, toCells, type HinshiCell } from "@/lib/kobun/hinshiLabel";
 import { circled, findKoou, koouMarks } from "@/lib/kobun/koou";
 
 const COLORS = { yo: "#1f5fbf", jd: "#c62828", js: "#2e7d32", kei: "#7b1fa2", koou: "#d35400" };
+// 縦書き1枚の枠。A4横（297×210mm）から余白12mmを引いた 273×186mm より少し小さくし、
+// 端末が余白に入れるURL・日付や丸めの誤差で枠がはみ出して白紙のページができないようにする。
+const SHEET_W_MM = 268;
+const SHEET_H_MM = 180;
+const PX_PER_MM = 96 / 25.4;
 
-// 縦書きの印刷は html ごと vertical-rl にしないとページ送りが効かない（Chrome/Safari とも）。
-// ただし画面で html を vertical-rl にすると、iOS Safari で上のボタン帯のタップ位置がずれて押せない。
-// そこで画面では html は横書きのまま、紙面（.hp-page）だけを縦書きの横スクロール枠にし、html の縦書きは印刷時だけにする。
+/** 1枚分：紙面全体を右から並べた帯のうち [from, to) の範囲（px、帯の右端から）。first はその範囲の最初のブロック番号 */
+interface Sheet {
+  from: number;
+  to: number;
+  first: number;
+  last: number;
+  /** 帯をどれだけ右へずらして見せるか（from − 最初のブロックの始まり ＋ そのブロックの右の余白） */
+  offset: number;
+}
+
+/**
+ * 縦書きの割り付け。測定用の枠（.hp-measure）に紙面の全ブロック（見出し・書誌・凡例・各文・奥付）を
+ * 右から1本の帯として並べ、1枚の幅に収まるところで切る。切れ目はブロックの始まり（文を途中で割らない）。
+ * 1枚より幅のある文だけは、文の中の列の切れ目（語・訳の行の間）でも切る（語と文法ラベルの組は割らない）。
+ */
+function paginate(box: HTMLElement): Sheet[] {
+  const right = box.getBoundingClientRect().right;
+  const limit = SHEET_W_MM * PX_PER_MM;
+  const kids = Array.from(box.children) as HTMLElement[];
+  if (!kids.length) return [];
+  const span = (r: DOMRect) => [right - r.right, right - r.left] as const;
+  const starts = kids.map((el) => span(el.getBoundingClientRect())[0]);
+  const ends = kids.map((el) => span(el.getBoundingClientRect())[1]);
+  const total = Math.max(...ends);
+  const cuts = new Set<number>(starts.slice(1));
+  kids.forEach((el, i) => {
+    if (ends[i] - starts[i] <= limit) return;
+    // 幅のある文：割ってはいけない単位（語の組・番号）と、地の文の各行の範囲を集め、その隙間を切れ目にする
+    const iv: [number, number][] = [];
+    el.querySelectorAll(".hp-cell, .hp-no").forEach((c) => iv.push([...span(c.getBoundingClientRect())]));
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (n.parentElement?.closest(".hp-cell, .hp-no") || !n.textContent?.trim()) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      for (const r of Array.from(range.getClientRects())) iv.push([...span(r)]);
+    }
+    iv.sort((a, b) => a[0] - b[0]);
+    let end = -Infinity;
+    for (const [a, b] of iv) {
+      if (a > end + 0.5 && end > -Infinity) cuts.add(a);
+      end = Math.max(end, b);
+    }
+  });
+  const cand = [...cuts, total].sort((a, b) => a - b);
+  const sheets: Sheet[] = [];
+  let from = 0;
+  while (from < total - 0.5) {
+    let to = from + limit;
+    for (const c of cand) if (c > from + 0.5 && c <= from + limit) to = c;
+    to = Math.min(to, total);
+    let first = 0;
+    while (first < kids.length - 1 && ends[first] <= from + 0.5) first++;
+    let last = first;
+    while (last < kids.length - 1 && starts[last + 1] < to - 0.5) last++;
+    const offset = from - starts[first] + (parseFloat(getComputedStyle(kids[first]).marginRight) || 0);
+    sheets.push({ from, to, first, last, offset });
+    from = to;
+  }
+  return sheets;
+}
+
+// 縦書きの印刷（2026-12-07 作り直し）：
+// 前は印刷時に html ごと vertical-rl にしてブラウザにページを割らせていたが、iPhone・iPad の Safari では
+// 白紙のページしか出ずPDFにできなかった。そこで縦書きは、A4横1枚分の枠（.hp-sheet）を自前で作り、
+// 枠の中だけを縦書きにして文を詰める（html は横書きのまま、枠ごとに改ページ）。
+// 割り付けは画面に出さない測定用の枠（.hp-measure）で各ブロックの幅を測って決める。
+// 画面では紙面（.hp-page）だけを縦書きの横スクロール枠にする（html を縦書きにすると iOS でボタンのタップ位置がずれる）。
 // この画面にいる間だけ html に class を付け、離れたら外す。
 const CSS = `
-.hp-root { font-family: "Noto Serif JP", "Yu Mincho", "YuMincho", serif; color: #111; background: #fff; }
+.hp-root { font-family: "Noto Serif JP", "Yu Mincho", "YuMincho", serif; color: #111; background: #fff; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .hp-root * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .hp-bar { font-family: "Noto Sans JP", sans-serif; writing-mode: horizontal-tb; position: sticky; top: 0; z-index: 10;
   display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 12px; background: #fff; border-bottom: 2px solid #111; }
@@ -27,7 +97,7 @@ const CSS = `
 .hp-bar .hp-primary { background: #111; color: #fff; }
 .hp-bar .hp-note { font-size: 11px; color: #555; }
 .hp-page { padding: 12mm; }
-.hp-page h1 { font-size: 20pt; margin: 0; letter-spacing: .12em; }
+.hp-paper h1 { font-size: 20pt; margin: 0; letter-spacing: .12em; }
 .hp-meta { font-size: 9.5pt; color: #444; }
 .hp-legend { font-family: "Noto Sans JP", sans-serif; font-size: 7.5pt; color: #333; line-height: 1.7; }
 .hp-legend span { display: inline-block; }
@@ -40,6 +110,10 @@ const CSS = `
 .hp-row { display: flex; flex-wrap: wrap; align-items: flex-start; row-gap: 2mm; }
 .hp-cell { display: inline-flex; flex-direction: column; align-items: center; }
 .hp-cell:last-child { border: none !important; }
+/* 1語が長いとき（導入のあらすじが1語扱いになっている教材など）は折り返す。縦書きの枠は高さが決まっているので、折り返さないと列の下で切れる */
+.hp-long { max-inline-size: 100%; }
+.hp-long .hp-wl { flex-wrap: wrap; }
+.hp-long, .hp-long .hp-wl, .hp-long .hp-w, .hp-long .hp-p { white-space: normal; }
 .hp-wl { display: flex; align-items: flex-start; white-space: nowrap; }
 .hp-w, .hp-p { font-size: 15pt; line-height: 1.25; white-space: nowrap; }
 .hp-lab { font-family: "Noto Sans JP", sans-serif; display: flex; flex-direction: column; align-items: center; font-size: 7pt; line-height: 1.25; white-space: nowrap; }
@@ -62,7 +136,18 @@ const CSS = `
 
 /* 縦書き */
 html.hp-tate .hp-page { writing-mode: vertical-rl; }
-html.hp-tate .hp-page h1 { margin-left: 1mm; }
+/* 枠（.hp-sheet）は横書きのまま大きさと改ページだけを持ち、縦書きは中の .hp-clip にする。
+   縦書きの箱に直接 改ページ・固定の高さを付けると、Chrome で1枚ごとに白紙のページが挟まった（2026-12-07 実測）。
+   .hp-clip はその1枚に見せる幅で切り抜く窓、.hp-strip は測定用の枠と同じ並びの帯で、右へずらして窓に合わせる。 */
+html.hp-tate .hp-sheet, html.hp-tate .hp-measure { width: ${SHEET_W_MM}mm; height: ${SHEET_H_MM}mm; }
+html.hp-tate .hp-sheet { overflow: hidden; }
+html.hp-tate .hp-clip { writing-mode: vertical-rl; height: 100%; margin-left: auto; overflow: hidden; }
+html.hp-tate .hp-strip { display: flow-root; }
+html.hp-tate .hp-measure { writing-mode: vertical-rl; }
+html.hp-tate .hp-sheet + .hp-sheet { break-before: page; page-break-before: always; }
+html.hp-tate .hp-measure { position: absolute; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
+.hp-sheets { display: none; }
+html.hp-tate .hp-paper h1 { margin-left: 1mm; }
 html.hp-tate .hp-meta { margin-block-end: 2mm; }
 html.hp-tate .hp-legend { border-block-end: 1.2pt solid #111; padding-block-end: 2mm; margin-block-end: 3mm; }
 html.hp-tate .hp-legend span { margin-block-end: 1mm; margin-inline-end: 4mm; }
@@ -98,8 +183,9 @@ html.hp-yoko .hp-foot { margin-top: 3mm; }
   html.hp-tate .hp-page { flex: 1; min-height: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 }
 @media print {
-  html.hp-tate { writing-mode: vertical-rl; }
   .hp-bar { display: none !important; }
+  html.hp-tate .hp-page, html.hp-tate .hp-measure { display: none !important; }
+  html.hp-tate .hp-sheets { display: block; }
   .hp-page { padding: 0; }
   html, body { background: #fff !important; }
 }
@@ -134,17 +220,21 @@ function useTap() {
   });
 }
 
+/** これより長い語は折り返す（古文の語はふつう数字。導入のあらすじが1語になっている教材だけが該当） */
+const LONG_WORD = 20;
+
 function Cell({ c, marks }: { c: HinshiCell; marks?: string[] }) {
+  const long = c.pre.length + c.text.length + c.punct.length > LONG_WORD ? " hp-long" : "";
   if (!c.token) {
     return (
-      <span className="hp-cell hp-none">
+      <span className={`hp-cell hp-none${long}`}>
         <span className="hp-w">{c.pre}</span>
       </span>
     );
   }
   const l = hinshiLabel(c.token);
   return (
-    <span className={`hp-cell hp-${l.kind}`}>
+    <span className={`hp-cell hp-${l.kind}${long}`}>
       <span className="hp-wl">
         {c.pre && <span className="hp-p">{c.pre}</span>}
         <span className="hp-w">{c.text}</span>
@@ -171,6 +261,8 @@ export default function TextPrint() {
   const [chikugo, setChikugo] = useState<Chikugo | null>(null);
   const navigate = useNavigate();
   const tap = useTap();
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [sheets, setSheets] = useState<Sheet[] | null>(null);
 
   useEffect(() => {
     if (!textId) return;
@@ -192,6 +284,21 @@ export default function TextPrint() {
     if (text) document.title = `${text.title}　品詞分解`;
   }, [text]);
 
+  // 縦書きの割り付け。字の形（Webフォント）がそろってから測る。逐語訳が後から届いたら測り直す。
+  useEffect(() => {
+    setSheets(null);
+    if (yoko || !text) return;
+    let alive = true;
+    document.fonts.ready.then(() =>
+      requestAnimationFrame(() => {
+        if (alive && measureRef.current) setSheets(paginate(measureRef.current));
+      }),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [text, chikugo, yoko]);
+
   const page = yoko ? "@page { size: A4; margin: 14mm 13mm; }" : "@page { size: A4 landscape; margin: 12mm; }";
   const meta = text
     ? [text.source, (text as KobunText & { author?: string }).author, (text as KobunText & { era?: string }).era && `${(text as KobunText & { era?: string }).era}時代`]
@@ -199,37 +306,24 @@ export default function TextPrint() {
         .join("　")
     : "";
 
-  return (
-    <div className="hp-root">
-      <style>{CSS + page}</style>
-      <div className="hp-bar">
-        <Link to={`/read/texts/${textId}`} {...tap(() => navigate(`/read/texts/${textId}`))}>← 教材へ</Link>
-        <button className="hp-primary" {...tap(() => window.print())} disabled={!text}>
-          印刷・PDFで保存
-        </button>
-        <button {...tap(() => setSearchParams(yoko ? {} : { mode: "yoko" }, { replace: true }))}>
-          {yoko ? "縦書きにする" : "横書きにする"}
-        </button>
-        <span className="hp-note">印刷の画面で「PDFに保存」を選ぶとPDFになります</span>
-      </div>
-      {error && <p style={{ padding: 16 }}>教材を読み込めませんでした。</p>}
-      {text && (
-        <div className="hp-page">
-          <h1>{text.title}</h1>
-          <div className="hp-meta">{meta}　｜　品詞分解</div>
-          <div className="hp-legend">
-            <span><i style={{ background: COLORS.yo }} />用言（活用の種類・活用形・〔終止形〕）</span>
-            <span><i style={{ background: COLORS.jd }} />助動詞（意味・活用形）</span>
-            <span><i style={{ background: COLORS.js }} />助詞（種類・はたらき）</span>
-            <span><i style={{ background: COLORS.kei }} />敬語</span>
-            <span>無印＝名詞など</span>
-            <span>活用形：未・用・終・体・已・命</span>
-            <span style={{ color: COLORS.koou }}>係①…結①＝係り結び　断＝断定「に」＋あり　呼＝呼応の副詞</span>
-          </div>
-          {text.sentences.map((s, i) => {
-            const koou = findKoou(s.tokens);
-            const marks = koouMarks(koou);
-            return (
+  // 紙面のブロック（見出し・書誌・凡例・各文・奥付）。画面の紙面・測定用の枠・印刷の枠で同じものを使う。
+  const blocks: ReactNode[] = text
+    ? [
+        <h1 key="h1">{text.title}</h1>,
+        <div className="hp-meta" key="meta">{meta}　｜　品詞分解</div>,
+        <div className="hp-legend" key="legend">
+          <span><i style={{ background: COLORS.yo }} />用言（活用の種類・活用形・〔終止形〕）</span>
+          <span><i style={{ background: COLORS.jd }} />助動詞（意味・活用形）</span>
+          <span><i style={{ background: COLORS.js }} />助詞（種類・はたらき）</span>
+          <span><i style={{ background: COLORS.kei }} />敬語</span>
+          <span>無印＝名詞など</span>
+          <span>活用形：未・用・終・体・已・命</span>
+          <span style={{ color: COLORS.koou }}>係①…結①＝係り結び　断＝断定「に」＋あり　呼＝呼応の副詞</span>
+        </div>,
+        ...text.sentences.map((s, i) => {
+          const koou = findKoou(s.tokens);
+          const marks = koouMarks(koou);
+          return (
             <section className="hp-sent" key={s.id}>
               <div className="hp-no">{i + 1}</div>
               <div className="hp-main">
@@ -254,9 +348,43 @@ export default function TextPrint() {
                 ) : s.modernTranslation && <div className="hp-tr">訳　{s.modernTranslation}</div>}
               </div>
             </section>
-            );
-          })}
-          <div className="hp-foot">古文単（kobun-tan）教材データから作成</div>
+          );
+        }),
+        <div className="hp-foot" key="foot">古文単（kobun-tan）教材データから作成</div>,
+      ]
+    : [];
+
+  return (
+    <div className="hp-root">
+      <style>{CSS + page}</style>
+      <div className="hp-bar">
+        <Link to={`/read/texts/${textId}`} {...tap(() => navigate(`/read/texts/${textId}`))}>← 教材へ</Link>
+        <button className="hp-primary" {...tap(() => window.print())} disabled={!text || (!yoko && !sheets)}>
+          印刷・PDFで保存
+        </button>
+        <button {...tap(() => setSearchParams(yoko ? {} : { mode: "yoko" }, { replace: true }))}>
+          {yoko ? "縦書きにする" : "横書きにする"}
+        </button>
+        <span className="hp-note">印刷の画面で「PDFに保存」を選ぶとPDFになります</span>
+      </div>
+      {error && <p style={{ padding: 16 }}>教材を読み込めませんでした。</p>}
+      {text && <div className="hp-page hp-paper">{blocks}</div>}
+      {text && !yoko && (
+        <div className="hp-measure hp-paper" ref={measureRef} aria-hidden="true">
+          {blocks}
+        </div>
+      )}
+      {text && !yoko && sheets && (
+        <div className="hp-sheets">
+          {sheets.map((s, k) => (
+            <div className="hp-sheet" key={k} data-from={s.from.toFixed(1)} data-to={s.to.toFixed(1)}>
+              <div className="hp-clip hp-paper" style={{ width: `${s.to - s.from}px` }}>
+                <div className="hp-strip" style={{ marginRight: `${-s.offset}px` }}>
+                  {blocks.slice(s.first, s.last + 1)}
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
