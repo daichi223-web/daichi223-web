@@ -13,10 +13,11 @@ import { hinshiLabel, toCells, type HinshiCell } from "@/lib/kobun/hinshiLabel";
 import { circled, findKoou, koouMarks } from "@/lib/kobun/koou";
 
 const COLORS = { yo: "#1f5fbf", jd: "#c62828", js: "#2e7d32", kei: "#7b1fa2", koou: "#d35400" };
-// 縦書き1枚の枠。A4横（297×210mm）から余白12mmを引いた 273×186mm より少し小さくし、
-// 端末が余白に入れるURL・日付や丸めの誤差で枠がはみ出して白紙のページができないようにする。
-const SHEET_W_MM = 268;
-const SHEET_H_MM = 180;
+// 縦書き1枚の枠。iPhone・iPad の Safari は @page の余白を使わず、自分の余白（上下にURL・日付の帯）を取る。
+// 268×180mm では iOS の印刷で縦横とも収まらず、1枚が2ページに割れた（2026-12-07 教員の端末）。
+// 画面写真から iOS の印刷範囲は A4横でおよそ 幅255〜270×高さ170mm と見積もり、余裕を持って 250×160mm にする。
+const SHEET_W_MM = 250;
+const SHEET_H_MM = 160;
 const PX_PER_MM = 96 / 25.4;
 
 /** 1枚分：紙面全体を右から並べた帯のうち [from, to) の範囲（px、帯の右端から）。first はその範囲の最初のブロック番号 */
@@ -140,7 +141,7 @@ html.hp-tate .hp-page { writing-mode: vertical-rl; }
    縦書きの箱に直接 改ページ・固定の高さを付けると、Chrome で1枚ごとに白紙のページが挟まった（2026-12-07 実測）。
    .hp-clip はその1枚に見せる幅で切り抜く窓、.hp-strip は測定用の枠と同じ並びの帯で、右へずらして窓に合わせる。 */
 html.hp-tate .hp-sheet, html.hp-tate .hp-measure { width: ${SHEET_W_MM}mm; height: ${SHEET_H_MM}mm; }
-html.hp-tate .hp-sheet { overflow: hidden; }
+html.hp-tate .hp-sheet { overflow: hidden; margin: 0 auto; }
 html.hp-tate .hp-clip { writing-mode: vertical-rl; height: 100%; margin-left: auto; overflow: hidden; }
 html.hp-tate .hp-strip { display: flow-root; }
 html.hp-tate .hp-measure { writing-mode: vertical-rl; }
