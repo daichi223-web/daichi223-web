@@ -21,6 +21,7 @@ import usageData from "./_teacher_usageData.js";
 import usageAreas from "./_teacher_usageAreas.js";
 import usageStumbles from "./_teacher_usageStumbles.js";
 import usageWritingAnswers from "./_teacher_usageWritingAnswers.js";
+import { listFeedback, setFeedbackStatus } from "./_teacher_feedback.js";
 import { guestLogin, guestCheck, getGuestAccess, setGuestAccess } from "./_guest.js";
 
 type Handler = (req: VercelRequest, res: VercelResponse) => Promise<unknown> | unknown;
@@ -39,6 +40,9 @@ const ROUTES: Record<string, Handler> = {
   usageAreas,
   usageStumbles,
   usageWritingAnswers,
+  // まちがい・要望（生徒が全ページ下部から送ったもの）。api/_teacher_feedback.ts
+  listFeedback,
+  setFeedbackStatus,
   // お試し（ゲスト）のパスワード。guestLogin・guestCheck は認証不要、残り2つは教員のみ（api/_guest.ts）
   guestLogin,
   guestCheck,

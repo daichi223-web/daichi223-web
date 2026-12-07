@@ -59,6 +59,7 @@ import HomeReiwa from './components/HomeReiwa';
 import { QuizResultScreen } from './components/quiz/QuizResultScreen';
 import { QuizModeTabs, QuizSettingsPanel } from './components/quiz/QuizSettingsPanel';
 import { QuizToolbar } from './components/quiz/QuizToolbar';
+import { setFeedbackContext, clearFeedbackContext, WORD_QUIZ_CONTEXT_KEYS } from './lib/feedback';
 
 const WORD_QUIZ_LABELS: Record<WordQuizType, string> = {
   'auto': 'おまかせ（覚えるほど問いが難しくなる）',
@@ -1325,6 +1326,14 @@ function App() {
     }
     return null;
   };
+
+  // 「まちがい・要望を送る」に、いま出題中の語を添える（単語クイズの出題中だけ。抜けたら消す）
+  const feedbackQ = isQuizActive && currentMode === 'word' ? getCurrentQuestion() : null;
+  useEffect(() => {
+    if (!feedbackQ) { clearFeedbackContext(WORD_QUIZ_CONTEXT_KEYS); return; }
+    setFeedbackContext({ screen: 'word-quiz', qid: feedbackQ.correct.qid, lemma: feedbackQ.correct.lemma, wordNo: feedbackQ.correct.group, quizType: feedbackQ.resolvedType ?? wordQuizType });
+    return () => clearFeedbackContext(WORD_QUIZ_CONTEXT_KEYS);
+  }, [feedbackQ, wordQuizType]);
 
   const getCurrentTrueFalseQuestion = (): TrueFalseQuestion | null => {
     if (currentMode === 'polysemy' && polysemyQuizType === 'true-false' && currentQuestionIndex < currentQuizData.length) {

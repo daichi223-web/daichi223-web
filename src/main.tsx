@@ -65,6 +65,8 @@ const AccountPage = lazy(() => import('./pages/AccountPage.tsx'))
 const GuestLogin = lazy(() => import('./pages/GuestLogin.tsx'))
 const AuthCallback = lazy(() => import('./pages/AuthCallback.tsx'))
 const Teacher = lazy(() => import('./pages/Teacher.tsx'))
+// 全ページ最下部の「まちがい・要望を送る」。本体には入れず、自前の Suspense で遅れて出す（出るまで画面を止めない）
+const FeedbackLink = lazy(() => import('./components/FeedbackLink.tsx'))
 const TextDetail = lazy(() => import('./pages/TextDetail.tsx'))
 const TextsIndex = lazy(() => import('./pages/TextsIndex.tsx'))
 const SearchPage = lazy(() => import('./pages/SearchPage.tsx'))
@@ -131,6 +133,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/read/grammar/:topicId" element={<GrammarDojoTopic />} />
           <Route path="/read/vocab" element={<VocabPage />} />
         </Routes>
+        <Suspense fallback={null}>
+          <FeedbackLink />
+        </Suspense>
         </RequireAccount>
       </Suspense>
       </ReiwaThemeProvider>

@@ -9,6 +9,8 @@ import type { GrammarDrill, GrammarTopic } from "@/lib/kobun/types";
 import { recordDrillAnswer } from "@/lib/kobun/dojoData";
 import { fetchJsonAsset } from "@/lib/fetchJson";
 import { logEvent, markQuestionShown } from "@/lib/learningEvents";
+import { setFeedbackContext, clearFeedbackContext, DRILL_CONTEXT_KEYS } from "@/lib/feedback";
+import { levelOfSort } from "@/lib/kobun/topicStatus";
 import { ChatFeedback } from "@/components/quiz/ChatFeedback";
 import { scrollBehavior } from "@/components/quiz/writingVerdict";
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from "@/lib/teachers";
@@ -152,6 +154,13 @@ export function DrillSession({
     });
     return () => window.cancelAnimationFrame(id);
   }, [answered, idx]);
+
+  // 「まちがい・要望を送る」に、いまの問題を添える（ドリルを抜けたら消す）
+  useEffect(() => {
+    if (!drill) return;
+    setFeedbackContext({ screen: 'grammar-drill', topicId: drill.topicId, drillId: drill.id, level: levelOfSort(drill.sort) });
+  }, [drill?.id]);
+  useEffect(() => () => clearFeedbackContext(DRILL_CONTEXT_KEYS), []);
 
   if (!drill) return null;
 
