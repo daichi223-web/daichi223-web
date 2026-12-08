@@ -11,13 +11,17 @@ import { fetchJsonAsset } from "@/lib/fetchJson";
 import { displayTranslations, splitHokan, type Chikugo } from "@/lib/kobun/chikugo";
 import { hinshiLabel, toCells, type HinshiCell } from "@/lib/kobun/hinshiLabel";
 import { circled, findKoou, koouMarks } from "@/lib/kobun/koou";
+import { logEvent } from "@/lib/learningEvents";
+import { printResultEvent } from "@/lib/kobun/printResult";
 
 const COLORS = { yo: "#1f5fbf", jd: "#c62828", js: "#2e7d32", kei: "#7b1fa2", koou: "#d35400" };
 // 縦書き1枚の枠。iPhone・iPad の Safari は @page の余白を使わず、自分の余白（上下にURL・日付の帯）を取る。
 // 268×180mm では iOS の印刷で縦横とも収まらず、1枚が2ページに割れた（2026-12-07 教員の端末）。
-// 画面写真から iOS の印刷範囲は A4横でおよそ 幅255〜270×高さ170mm と見積もり、余裕を持って 250×160mm にする。
+// 250×160mm でも、iOS は枠を紙の幅いっぱいに拡大して（約1.08倍）印刷し、下が約4mm 次のページに出た（同日 教員の端末）。
+// プレビュー写真の実測で、iOS の印刷範囲は A4横で 幅約270×高さ約169mm（縦÷横 ≒ 0.62）。
+// 拡大は横幅に合わせて掛かるので、効くのは縦横比。縦÷横を 0.58 にして、拡大されても縦に約8mm の余裕を残す。
 const SHEET_W_MM = 250;
-const SHEET_H_MM = 160;
+const SHEET_H_MM = 145;
 const PX_PER_MM = 96 / 25.4;
 
 /** 1枚分：紙面全体を右から並べた帯のうち [from, to) の範囲（px、帯の右端から）。first はその範囲の最初のブロック番号 */
@@ -97,6 +101,13 @@ const CSS = `
 .hp-bar a, .hp-bar button { touch-action: manipulation; font-size: 13px; font-weight: 700; border: 2px solid #111; border-radius: 999px; padding: 6px 14px; background: #fff; color: #111; }
 .hp-bar .hp-primary { background: #111; color: #fff; }
 .hp-bar .hp-note { font-size: 11px; color: #555; }
+/* 印刷できないときの案内（ボタン帯の中の1段。帯と一緒に画面の上に残る） */
+.hp-guide { flex-basis: 100%; font-size: 13px; line-height: 1.7; background: #fff8e1; border: 1px solid #111; border-radius: 8px; padding: 8px 10px; }
+.hp-guide b { display: block; font-size: 14px; }
+.hp-guide-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.hp-guide a { text-decoration: none; }
+.hp-guide input { flex: 1; min-width: 10em; font-size: 12px; padding: 5px 8px; border: 1px solid #999; border-radius: 6px; background: #fff; color: #333; }
+.hp-guide small { display: block; font-size: 11px; color: #555; margin-top: 4px; }
 .hp-page { padding: 12mm; }
 .hp-paper h1 { font-size: 20pt; margin: 0; letter-spacing: .12em; }
 .hp-meta { font-size: 9.5pt; color: #444; }
@@ -189,6 +200,7 @@ html.hp-yoko .hp-foot { margin-top: 3mm; }
   html.hp-tate .hp-sheets { display: block; }
   .hp-page { padding: 0; }
   html, body { background: #fff !important; }
+  html.hp-tate body { margin: 0; }
 }
 `;
 
@@ -219,6 +231,51 @@ function useTap() {
       action();
     },
   });
+}
+
+// 印刷できない開き方（2026-12-08 教員の報告「ホームに置いてアプリ化するとPDFにできない iPhone がある」）：
+// iPhone・iPad のホーム画面に置いたアプリ（standalone）では、window.print() が無反応になる端末がある（エラーも出ない）。
+// できる端末もある（教員の確認）ので、印刷は必ず呼ぶ。印刷の画面が開かなかったときだけ、ブラウザで開く案内を出す。
+// どの端末で開かないのかはまだ分かっていない。原因を探るために、押した結果（開いたか・開き方・ブラウザの種類）を
+// 学習の記録（learning_events）に1件残す（logPrintResult）。
+
+/** iPhone・iPad のホーム画面に置いたアプリか。navigator.standalone は iOS だけが持つ */
+function isIosStandalone(): boolean {
+  return (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+function isIos(): boolean {
+  const ua = window.navigator.userAgent;
+  return /iP(hone|ad|od)/.test(ua) || (ua.includes("Macintosh") && window.navigator.maxTouchPoints > 1);
+}
+
+/** Safari で開くアドレス（x-safari-https:）。Apple の文書に無い方式で、開かない版がある。開かないときのためにリンクのコピーも出す */
+function safariUrl(href: string): string {
+  return href.replace(/^http(s?):\/\//, "x-safari-http$1://");
+}
+
+/** 印刷の画面が開いたかを待つ時間。開けば beforeprint が来る */
+const PRINT_WAIT_MS = 1500;
+
+type PrintGuide = "standalone" | "noprint";
+
+/** 画面の開き方（manifest の display-mode）。どれにも当たらなければ空 */
+function displayMode(): string {
+  return ["standalone", "fullscreen", "minimal-ui", "browser"].find((m) => window.matchMedia(`(display-mode: ${m})`).matches) ?? "";
+}
+
+/** 印刷のボタンを押した結果を1件残す（原因を探るため。2026-12-08。中身の決まりは lib/kobun/printResult） */
+function logPrintResult(textId: string, yoko: boolean, opened: boolean): void {
+  logEvent(
+    printResultEvent({
+      textId,
+      yoko,
+      opened,
+      standalone: (window.navigator as Navigator & { standalone?: boolean }).standalone,
+      displayMode: displayMode(),
+      userAgent: window.navigator.userAgent,
+    }),
+  );
 }
 
 /** これより長い語は折り返す（古文の語はふつう数字。導入のあらすじが1語になっている教材だけが該当） */
@@ -264,6 +321,41 @@ export default function TextPrint() {
   const tap = useTap();
   const measureRef = useRef<HTMLDivElement>(null);
   const [sheets, setSheets] = useState<Sheet[] | null>(null);
+  const [guide, setGuide] = useState<PrintGuide | null>(null);
+  const [copied, setCopied] = useState<"ok" | "ng" | null>(null);
+
+  const showGuide = (g: PrintGuide) => {
+    setCopied(null);
+    setGuide(g);
+  };
+
+  // 印刷を開く。印刷の画面が開かなかったら（beforeprint・afterprint が来なかったら）案内を出す。
+  // ホーム画面のアプリでも開ける端末があるので、開き方では止めない。
+  const startPrint = () => {
+    let opened = false;
+    const mark = () => {
+      opened = true;
+    };
+    window.addEventListener("beforeprint", mark);
+    window.addEventListener("afterprint", mark);
+    setGuide(null);
+    window.print();
+    window.setTimeout(() => {
+      window.removeEventListener("beforeprint", mark);
+      window.removeEventListener("afterprint", mark);
+      if (!opened) showGuide(isIosStandalone() ? "standalone" : "noprint");
+      logPrintResult(textId, yoko, opened);
+    }, PRINT_WAIT_MS);
+  };
+
+  const copyLink = () => {
+    const done = (ok: boolean) => setCopied(ok ? "ok" : "ng");
+    try {
+      window.navigator.clipboard.writeText(window.location.href).then(() => done(true), () => done(false));
+    } catch {
+      done(false);
+    }
+  };
 
   useEffect(() => {
     if (!textId) return;
@@ -360,13 +452,47 @@ export default function TextPrint() {
       <style>{CSS + page}</style>
       <div className="hp-bar">
         <Link to={`/read/texts/${textId}`} {...tap(() => navigate(`/read/texts/${textId}`))}>← 教材へ</Link>
-        <button className="hp-primary" {...tap(() => window.print())} disabled={!text || (!yoko && !sheets)}>
+        <button className="hp-primary" {...tap(startPrint)} disabled={!text || (!yoko && !sheets)}>
           印刷・PDFで保存
         </button>
         <button {...tap(() => setSearchParams(yoko ? {} : { mode: "yoko" }, { replace: true }))}>
           {yoko ? "縦書きにする" : "横書きにする"}
         </button>
         <span className="hp-note">印刷の画面で「PDFに保存」を選ぶとPDFになります</span>
+        {guide && (
+          <div className="hp-guide" role="status">
+            <b>{guide === "standalone" ? "ホーム画面のアプリからは、印刷・PDFの保存ができない場合があります" : "印刷の画面が出ないときは"}</b>
+            {guide === "standalone"
+              ? "印刷の画面が出ないときは、同じページを Safari で開くと、PDFにできます。"
+              : "アプリの中で開いた画面では、印刷できないことがあります。Safari や Chrome などのブラウザでこのページを開いてください。"}
+            <div className="hp-guide-row">
+              {isIos() && (
+                <a
+                  className="hp-primary"
+                  href={safariUrl(window.location.href)}
+                  {...tap(() => {
+                    window.location.href = safariUrl(window.location.href);
+                  })}
+                >
+                  Safari で開く
+                </a>
+              )}
+              <button {...tap(copyLink)}>リンクをコピー</button>
+              <button {...tap(() => setGuide(null))}>閉じる</button>
+            </div>
+            {copied === "ok" && <small>コピーしました。ブラウザのアドレスの欄に貼り付けて開いてください。</small>}
+            {copied === "ng" && (
+              <div className="hp-guide-row">
+                <input readOnly value={window.location.href} onFocus={(e) => e.currentTarget.select()} aria-label="このページのアドレス" />
+              </div>
+            )}
+            {copied === "ng" && <small>コピーできませんでした。上のアドレスを長押しでコピーしてください。</small>}
+            <small>
+              {isIos() && "Safari が開かないときは、リンクをコピーして Safari に貼り付けてください。"}
+              ブラウザでは、もう一度ログインが必要なことがあります。
+            </small>
+          </div>
+        )}
       </div>
       {error && <p style={{ padding: 16 }}>教材を読み込めませんでした。</p>}
       {text && <div className="hp-page hp-paper">{blocks}</div>}
