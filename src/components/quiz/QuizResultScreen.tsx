@@ -31,6 +31,8 @@ type Props = {
   /** 間違えた語（全部／1語）だけでクイズを始める */
   onReview: (qids: string[]) => void;
   onOpenVocab: (lemma: string) => void;
+  /** 最後の問題の答え合わせを見直す（単語クイズだけ。無ければ出さない） */
+  onReviewLast?: () => void;
   onGoHome: () => void;
   /** 今日の分をもう1セット */
   onAnotherSet: () => void;
@@ -55,6 +57,7 @@ export function QuizResultScreen({
   hasExplanation,
   onReview,
   onOpenVocab,
+  onReviewLast,
   onGoHome,
   onAnotherSet,
   onNextRange,
@@ -230,6 +233,16 @@ export function QuizResultScreen({
                 </span>
               </div>
               <p className="text-sm font-bold text-rw-ink-soft mt-1">正解率 {percent}%</p>
+              {/* 最後の問題の解説を読み終わる前に進んでしまったとき用（2026-12-08 生徒の要望） */}
+              {onReviewLast && (
+                <button
+                  type="button"
+                  onClick={onReviewLast}
+                  className="mt-3 text-[12px] font-black px-3 py-1.5 rounded-full border border-rw-ink bg-rw-paper text-rw-ink"
+                >
+                  ← 最後の問題の解説
+                </button>
+              )}
             </div>
 
             {/* 間違えた単語の復習リスト */}

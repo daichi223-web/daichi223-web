@@ -19,6 +19,7 @@ import {
 import { resolveTargetSpans, type Span } from '../../lib/targetMark';
 import type { ExampleContext } from '../../lib/exampleContext';
 import { noteAnswer } from '../../lib/answerStreak';
+import type { WordQuizReview } from '../../lib/quiz/wordReview';
 
 /** 記述の連続正解数。保留で自己判定がまだのときは数えない（undefined） */
 function writingStreak(question: object, result: WritingJudgeResult, judgment: boolean | undefined): number | undefined {
@@ -57,6 +58,11 @@ export interface WordQuizContentProps {
   writingResult: WritingJudgeResult;
   writingUserJudgment?: boolean | undefined;
   handleWritingUserJudgment?: (judgment: boolean) => void;
+  /** 見直し（前の問題の答え合わせに戻る）。答えた中身を渡すと、答え合わせが出た状態で開く。答え直しはできず、
+   *  吹き出しのタップでは進まない（進むのは下のボタンだけ）。記録は親が止める（onAnswer などを空にして渡す） */
+  review?: WordQuizReview;
+  /** 進むボタンの文字（見直しのとき「いまの問題に戻る →」など）。無ければ「つぎへ →」 */
+  nextLabel?: string;
 }
 
 export function WordQuizContent({
@@ -69,26 +75,29 @@ export function WordQuizContent({
   showWritingResult,
   writingResult,
   writingUserJudgment,
-  handleWritingUserJudgment
+  handleWritingUserJudgment,
+  review,
+  nextLabel = 'つぎへ →',
 }: WordQuizContentProps) {
   // 多義語は文脈なしでは「どの意味か」が決まらない。
   // 教材実戦例文（corpusExample）も文脈判断が前提なので、どちらも例文を最初から表示する。
   const contextRequired = (question.senseCount ?? 1) > 1 || question.corpusExample === true;
-  const [userAnswer, setUserAnswer] = useState('');
-  const [answeredCorrectly, setAnsweredCorrectly] = useState<boolean | null>(null);
-  const [selectedOption, setSelectedOption] = useState<Word | null>(null);
-  const [showExample, setShowExample] = useState(contextRequired);
+  // 見直しのときは、答えた中身から始める（答え合わせが出た状態）
+  const [userAnswer, setUserAnswer] = useState(review?.userAnswer ?? '');
+  const [answeredCorrectly, setAnsweredCorrectly] = useState<boolean | null>(review?.isCorrect ?? null);
+  const [selectedOption, setSelectedOption] = useState<Word | null>(review?.selected ?? null);
+  const [showExample, setShowExample] = useState(contextRequired || !!review);
   const [showModernTranslation, setShowModernTranslation] = useState(false);
 
   // Reset state when question changes
   // （親はもう問題ごとに unmount しないので、同じ qid で作り直された回でも残らないよう question の同一性でも走らせる）
   React.useEffect(() => {
-    setAnsweredCorrectly(null);
-    setSelectedOption(null);
-    setUserAnswer('');
-    setShowExample(contextRequired);
+    setAnsweredCorrectly(review?.isCorrect ?? null);
+    setSelectedOption(review?.selected ?? null);
+    setUserAnswer(review?.userAnswer ?? '');
+    setShowExample(contextRequired || !!review);
     setShowModernTranslation(false);
-  }, [question, question.correct.qid, contextRequired]);
+  }, [question, question.correct.qid, contextRequired, review]);
 
   // 記述は読み（かな）と教員の判断でも照合する。答える前に裏で用意しておく
   React.useEffect(() => {
@@ -263,7 +272,7 @@ export function WordQuizContent({
             <div ref={verdictRef} className="scroll-mt-16 scroll-mb-4">
               <ChatFeedback
                 bubbles={thread.bubbles}
-                canAdvance={thread.canAdvance}
+                canAdvance={!review && thread.canAdvance}
                 onNext={onNext}
                 teacher={teacher}
                 teacherSrc={teacherSrc}
@@ -284,7 +293,7 @@ export function WordQuizContent({
               className="bg-rw-ink text-rw-paper font-black rounded-full px-8 py-3 tracking-widest transition-transform hover:-translate-y-0.5"
               style={{ boxShadow: '0 4px 0 var(--rw-primary)' }}
             >
-              つぎへ →
+              {nextLabel}
             </button>
           </div>
         )}
@@ -529,7 +538,7 @@ export function WordQuizContent({
           <div ref={feedbackRef} className="scroll-mt-12" style={{ minHeight: 'calc(100dvh - 3rem)' }}>
             <ChatFeedback
               bubbles={thread.bubbles}
-              canAdvance={thread.canAdvance}
+              canAdvance={!review && thread.canAdvance}
               onNext={onNext}
               teacher={teacher}
               teacherSrc={teacherSrc}
@@ -544,7 +553,7 @@ export function WordQuizContent({
                 className="bg-rw-ink text-rw-paper font-black rounded-full px-8 py-3 tracking-widest transition-transform hover:-translate-y-0.5"
                 style={{ boxShadow: '0 4px 0 var(--rw-primary)' }}
               >
-                つぎへ →
+                {nextLabel}
               </button>
             </div>
           </div>

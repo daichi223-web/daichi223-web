@@ -41,6 +41,7 @@ import { getActiveQuizRange, type QuizRange } from './lib/quizRange';
 import { nextWordRange } from './lib/quiz/nextRange';
 import { readStreak } from './lib/streak';
 import { resetAnswerStreak } from './lib/answerStreak';
+import { appendReview, reviewBack, reviewForward, reviewNextLabel, type WordReviewEntry } from './lib/quiz/wordReview';
 import { pickTrueFalseWrongMeaning } from './lib/senseEquivalence';
 import {
   updateSrsState,
@@ -223,6 +224,18 @@ function App() {
   const writingAnswerIdRef = useRef<Promise<string | null> | null>(null);
   // 保留の自己判定を記録するときに使う、生徒が書いた答え
   const writingAnswerTextRef = useRef<string>('');
+  // 見直し（前の問題の答え合わせに戻る。2026-12-08 生徒の要望）。「つぎへ」で進むたびに、その問題と答えた中身を控える。
+  // 見直しは控えを読むだけで、成績・復習の箱・学習の記録は動かさない（lib/quiz/wordReview）
+  const [reviewLog, setReviewLog] = useState<WordReviewEntry[]>([]);
+  const [reviewIndex, setReviewIndex] = useState<number | null>(null);
+  // 選択式で答えた中身（「つぎへ」のときに控えへ移す）
+  const pendingReviewRef = useRef<WordReviewEntry | null>(null);
+  const quizCardRef = useRef<HTMLDivElement>(null);
+  const clearReview = () => {
+    setReviewLog([]);
+    setReviewIndex(null);
+    pendingReviewRef.current = null;
+  };
 
   // Wrong answers tracking for session-end review
   const [wrongAnswers, setWrongAnswers] = useState<Array<{ lemma: string; sense: string; qid: string }>>([]);
@@ -627,6 +640,7 @@ function App() {
     setCurrentQuizData([]);
     setScore(0);
     resetAnswerStreak(); // 連続正解は1回のクイズの中で数える（lib/answerStreak）
+    clearReview();
     setNextButtonVisible(false);
     setShowWritingResult(false);
     setShowCorrectCircle(false);
@@ -949,6 +963,18 @@ function App() {
   const handleAnswer = (selectedOption: Word, correctOption: Word, isReverse = false) => {
     const isCorrect = selectedOption.qid === correctOption.qid;
     const isRetry = isRetryQuestion();
+    if (currentMode === 'word') {
+      // 見直し用に、答えた中身を持っておく（「つぎへ」で控えへ移す）
+      const shown = currentQuizData[currentQuestionIndex] as QuizQuestion | undefined;
+      if (shown) {
+        pendingReviewRef.current = {
+          question: shown,
+          quizType: shown.resolvedType ?? (wordQuizType === 'auto' ? 'word-meaning' : wordQuizType),
+          selected: selectedOption,
+          isCorrect,
+        };
+      }
+    }
     // Track word stats and SRS in Supabase (fire-and-forget)。最後の「もう一度」は練習なので進めない
     if (!isRetry) {
       recordAnswer(correctOption.qid, isCorrect).catch((e) => console.warn('[recordAnswer] failed:', e));
@@ -1174,6 +1200,15 @@ function App() {
   };
 
   const handleNextQuestion = () => {
+    // 見直し用に、いまの問題と答えた中身を控える（単語クイズだけ。記述は判定と自己判定もここで決まっている）
+    if (currentMode === 'word') {
+      const shown = currentQuizData[currentQuestionIndex] as QuizQuestion | undefined;
+      const entry: WordReviewEntry | null = shown && showWritingResult
+        ? { question: shown, quizType: 'meaning-writing', userAnswer: writingAnswerTextRef.current, writingResult, writingUserJudgment }
+        : pendingReviewRef.current;
+      if (shown && entry && entry.question === shown) setReviewLog((prev) => appendReview(prev, entry));
+      pendingReviewRef.current = null;
+    }
     // 最後の問題を終えたら、間違えた語を1回だけ「もう一度」として後ろに足す（lib/quiz/retryRound）
     if (
       currentMode === 'word' &&
@@ -1327,13 +1362,32 @@ function App() {
     return null;
   };
 
-  // 「まちがい・要望を送る」に、いま出題中の語を添える（単語クイズの出題中だけ。抜けたら消す）
-  const feedbackQ = isQuizActive && currentMode === 'word' ? getCurrentQuestion() : null;
+  // 見直し中の控え（単語クイズだけ）。null なら見直していない
+  const reviewEntry: WordReviewEntry | null =
+    currentMode === 'word' && reviewIndex !== null ? reviewLog[reviewIndex] ?? null : null;
+  const exitReview = () => {
+    setReviewIndex(null);
+    // まだ答えていない問題へ戻るときは、応答時間の計り始めを戻った時点にする（見直しの時間を入れない）
+    if (isQuizActive && !nextButtonVisible && !showWritingResult) markQuestionShown();
+  };
+  // 見直しを終えたら、出題のカードの上端（結果画面なら画面の上）へ戻す
+  const wasReviewingRef = useRef(false);
+  useEffect(() => {
+    if (reviewIndex !== null) { wasReviewingRef.current = true; return; }
+    if (!wasReviewingRef.current) return;
+    wasReviewingRef.current = false;
+    if (quizCardRef.current) quizCardRef.current.scrollIntoView({ block: 'start' });
+    else window.scrollTo(0, 0);
+  }, [reviewIndex]);
+
+  // 「まちがい・要望を送る」に、いま出題中の語を添える（単語クイズの出題中だけ。抜けたら消す）。見直し中は見直している語
+  const feedbackQ = reviewEntry?.question ?? (isQuizActive && currentMode === 'word' ? getCurrentQuestion() : null);
+  const feedbackQuizType = reviewEntry?.quizType ?? feedbackQ?.resolvedType ?? wordQuizType;
   useEffect(() => {
     if (!feedbackQ) { clearFeedbackContext(WORD_QUIZ_CONTEXT_KEYS); return; }
-    setFeedbackContext({ screen: 'word-quiz', qid: feedbackQ.correct.qid, lemma: feedbackQ.correct.lemma, wordNo: feedbackQ.correct.group, quizType: feedbackQ.resolvedType ?? wordQuizType });
+    setFeedbackContext({ screen: 'word-quiz', qid: feedbackQ.correct.qid, lemma: feedbackQ.correct.lemma, wordNo: feedbackQ.correct.group, quizType: feedbackQuizType });
     return () => clearFeedbackContext(WORD_QUIZ_CONTEXT_KEYS);
-  }, [feedbackQ, wordQuizType]);
+  }, [feedbackQ, feedbackQuizType]);
 
   const getCurrentTrueFalseQuestion = (): TrueFalseQuestion | null => {
     if (currentMode === 'polysemy' && polysemyQuizType === 'true-false' && currentQuestionIndex < currentQuizData.length) {
@@ -1544,6 +1598,80 @@ function App() {
     );
   }
 
+  // 出題・答え合わせを載せる下敷きの色。白い紙だと眩しいので、背景の色を混ぜて少し沈める（2026-11-02 ユーザー指摘「下地が白だとやや眩しい」）
+  const quizCardStyle: React.CSSProperties = {
+    background: `color-mix(in srgb, color-mix(in srgb, ${QUIZ_BACKGROUND_COLORS[quizBackgroundColor]?.bg ?? 'var(--rw-bg)'} 65%, var(--rw-paper)) 92%, transparent)`,
+  };
+
+  // 見直し（前の問題の答え合わせ）。控えを読むだけで、答え直し・記録はしない
+  const REVIEW_LINK = 'text-[12px] font-black px-3 py-1.5 rounded-full border border-rw-ink bg-rw-paper text-rw-ink';
+  const reviewPanel = reviewEntry && reviewIndex !== null ? (() => {
+    const forward = reviewForward(reviewIndex, reviewLog.length);
+    const back = reviewBack(reviewIndex);
+    const lemma = reviewEntry.question.correct.lemma;
+    const available = hasVocab(lemma);
+    const isWriting = reviewEntry.quizType === 'meaning-writing';
+    return (
+      <div data-testid="word-review">
+        <div className="mb-3 flex items-center gap-2 flex-wrap">
+          <span className="text-[11px] font-black px-3 py-1 rounded-full bg-rw-ink text-rw-paper">
+            ↩ {reviewIndex + 1}問目の見直し
+          </span>
+          <span className="text-[11px] font-bold text-rw-ink-soft">記録は変わりません</span>
+          <span className="flex-1" />
+          {back !== null && (
+            <button type="button" className={REVIEW_LINK} onClick={() => setReviewIndex(back)}>
+              ← さらに前の問題
+            </button>
+          )}
+          <button type="button" className={REVIEW_LINK} onClick={exitReview}>
+            {isQuizActive ? 'いまの問題に戻る' : '結果に戻る'}
+          </button>
+        </div>
+        <WordQuizContent
+          key={`review-${reviewIndex}`}
+          question={reviewEntry.question}
+          quizType={reviewEntry.quizType}
+          review={reviewEntry}
+          onAnswer={() => {}}
+          onWritingSubmit={() => {}}
+          nextButtonVisible={isWriting}
+          onNext={() => (forward !== null ? setReviewIndex(forward) : exitReview())}
+          nextLabel={reviewNextLabel(reviewIndex, reviewLog.length, isQuizActive)}
+          showWritingResult={isWriting}
+          writingResult={reviewEntry.writingResult ?? { verdict: 'pending' }}
+          writingUserJudgment={reviewEntry.writingUserJudgment}
+        />
+        <div style={{ textAlign: 'center', marginTop: 8 }}>
+          <button
+            className="vocab-open-btn"
+            disabled={!available}
+            onClick={() => available && setVocabLemma(lemma)}
+            title={available ? '単語の詳しい解説を開く' : 'この単語の解説は準備中です'}
+          >
+            📖 {lemma} の解説{available ? '' : '（準備中）'}
+          </button>
+        </div>
+      </div>
+    );
+  })() : null;
+
+  // 結果画面から最後の問題の見直しを開いたとき（出題の画面と同じ下敷きに載せる）
+  if (showResults && reviewPanel) {
+    return (
+      <div className="min-h-screen" style={{ background: QUIZ_BACKGROUND_COLORS[quizBackgroundColor]?.bg ?? 'var(--rw-bg)' }}>
+        <QuizBackground pattern={quizBackground} color={quizBackgroundColor} />
+        {vocabLemma && <VocabModal lemma={vocabLemma} onClose={() => setVocabLemma(null)} />}
+        {indexButton}
+        <div className="relative z-[1] max-w-2xl mx-auto p-3 md:p-6 pt-16 md:pt-6">
+          <div className="relative rounded-2xl border border-rw-rule p-3 shadow-sm" style={quizCardStyle}>
+            {reviewPanel}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (showResults) {
     return (
       <>
@@ -1571,6 +1699,7 @@ function App() {
             void setupQuiz(qids, null, undefined, 'word');
           }}
           onOpenVocab={setVocabLemma}
+          onReviewLast={currentMode === 'word' && reviewLog.length > 0 ? () => setReviewIndex(reviewLog.length - 1) : undefined}
           onGoHome={() => {
             setShowHome(true);
             setShowResults(false);
@@ -1692,12 +1821,13 @@ function App() {
         {isQuizActive && !showCorrectCircle && (
           // 出題・答え合わせは下敷きに載せる（和柄の上に直接文字が乗ると読みにくい。2026-11-02）
           <div
-            className="relative rounded-2xl border border-rw-rule p-3 shadow-sm"
-            // 白い紙だと眩しいので、背景の色を混ぜて少し沈める（2026-11-02 ユーザー指摘「下地が白だとやや眩しい」）
-            style={{
-              background: `color-mix(in srgb, color-mix(in srgb, ${QUIZ_BACKGROUND_COLORS[quizBackgroundColor]?.bg ?? 'var(--rw-bg)'} 65%, var(--rw-paper)) 92%, transparent)`,
-            }}
+            ref={quizCardRef}
+            className="relative rounded-2xl border border-rw-rule p-3 shadow-sm scroll-mt-16"
+            style={quizCardStyle}
           >
+            {/* 見直し（前の問題の答え合わせ）。いまの問題は下に隠したまま残す（答えた状態を消さない） */}
+            {reviewPanel}
+            <div className={reviewPanel ? 'hidden' : undefined}>
             {/* Word Mode Quiz */}
             {currentMode === 'word' && getCurrentQuestion() && (
               <WordQuizContent
@@ -1768,6 +1898,21 @@ function App() {
                 </div>
               );
             })()}
+            </div>
+
+            {/* 前の問題の解説に戻る（2026-12-08 生徒の要望。解説を読み終わる前に進んでしまったとき用）。
+                進んだ直後はカードの上端が画面の外にあるので、上ではなく選択肢の下（進み具合のすぐ上）に置く */}
+            {currentMode === 'word' && !reviewPanel && reviewLog.length > 0 && (
+              <div className="mt-3">
+                <button
+                  type="button"
+                  className={REVIEW_LINK}
+                  onClick={() => setReviewIndex(reviewLog.length - 1)}
+                >
+                  ← 前の問題の解説
+                </button>
+              </div>
+            )}
 
             {/* Progress Bar */}
             <div className="mt-3 pt-2 border-t border-rw-rule">
