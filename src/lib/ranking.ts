@@ -42,7 +42,9 @@ export type RankMe = RankPerson & { named: boolean; visible: boolean; hiddenByTe
 
 export type Board =
   | { status: 'ineligible' }
-  | { status: 'joined'; weekStart: string; me: RankMe; people: RankPerson[] };
+  | { status: 'joined'; weekStart: string; me: RankMe; people: RankPerson[] }
+  /** 先生（見るだけ。並ばない）。school＝自分の学校のコード、grades＝参加者のいる学年 */
+  | { status: 'viewer'; school: string; grade: number; grades: number[]; weekStart: string; people: RankPerson[] };
 
 export type BoardKind = 'week' | 'total' | 'stage';
 
@@ -66,10 +68,10 @@ async function accessToken(refresh = false): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
-async function call(method: 'GET' | 'POST', body?: Record<string, unknown>): Promise<Response> {
+async function call(method: 'GET' | 'POST', body?: Record<string, unknown>, query = ''): Promise<Response> {
   const send = (token: string) =>
     method === 'GET'
-      ? fetch('/api/ranking?action=board', { headers: { Authorization: `Bearer ${token}` } })
+      ? fetch(`/api/ranking?action=board${query}`, { headers: { Authorization: `Bearer ${token}` } })
       : fetch('/api/ranking', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -90,11 +92,11 @@ async function errorOf(resp: Response): Promise<RankingError> {
   return new RankingError(resp.status, json.error || `サーバエラー（${resp.status}）`);
 }
 
-/** 板を読む。セッションが無い・認められない（未登録・お試し）は ineligible */
-export async function fetchBoard(): Promise<Board> {
+/** 板を読む。セッションが無い・認められない（未登録・お試し）は ineligible。grade は先生が見る学年 */
+export async function fetchBoard(grade?: number): Promise<Board> {
   let resp: Response;
   try {
-    resp = await call('GET');
+    resp = await call('GET', undefined, grade ? `&grade=${grade}` : '');
   } catch (e) {
     if (e instanceof RankingError && e.status === 401) return { status: 'ineligible' };
     throw e;
@@ -105,7 +107,8 @@ export async function fetchBoard(): Promise<Board> {
   }
   if (!resp.ok) throw await errorOf(resp);
   const board = (await resp.json()) as Board;
-  markIneligible(board.status === 'ineligible');
+  // 参加者でない端末（未登録・先生）は進みを送らない
+  markIneligible(board.status !== 'joined');
   return board;
 }
 

@@ -40,10 +40,10 @@ export default function RankingPage() {
   const [rivals, setRivals] = useState<string[]>(() => readRivals());
   const [note, setNote] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (grade?: number) => {
     setErr(null);
     try {
-      setBoard(await fetchBoard());
+      setBoard(await fetchBoard(grade));
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     }
@@ -94,6 +94,7 @@ export default function RankingPage() {
         {board?.status === 'joined' && (
           <Joined board={board} tab={tab} setTab={setTab} rivals={rivals} onRival={onRival} note={note} reload={load} />
         )}
+        {board?.status === 'viewer' && <Viewer board={board} tab={tab} setTab={setTab} onGrade={(g) => void load(g)} />}
       </div>
     </div>
   );
@@ -157,26 +158,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
         </p>
       )}
 
-      <div className="flex gap-1.5 mb-3" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className="flex-1 px-2 py-2 rounded-xl border-2 text-[13px] font-black"
-            style={{
-              borderColor: tab === t.id ? 'var(--rw-primary)' : 'var(--rw-rule)',
-              background: tab === t.id ? 'var(--rw-primary-soft)' : 'var(--rw-paper)',
-              color: tab === t.id ? 'var(--rw-primary)' : 'var(--rw-ink)',
-              ...SERIF,
-            }}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <Tabs tab={tab} setTab={setTab} />
 
       {myRow && <MyRank row={myRow} kind={tab} count={rows.length} />}
 
@@ -200,6 +182,92 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       {tab === 'stage' && <Jimoku people={people} weekStart={board.weekStart} />}
 
       <Settings me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
+      {/* 2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」 */}
+      <p className="mt-3 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
+        学年が上がったら、<Link to="/account" className="font-bold underline">登録の画面</Link>で学年・組・番号を登録し直してください。ランキングも新しい学年に移ります。
+      </p>
+    </>
+  );
+}
+
+function Tabs({ tab, setTab }: { tab: BoardKind; setTab: (t: BoardKind) => void }) {
+  return (
+    <div className="flex gap-1.5 mb-3" role="tablist">
+      {TABS.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          aria-selected={tab === t.id}
+          onClick={() => setTab(t.id)}
+          className="flex-1 px-2 py-2 rounded-xl border-2 text-[13px] font-black"
+          style={{
+            borderColor: tab === t.id ? 'var(--rw-primary)' : 'var(--rw-rule)',
+            background: tab === t.id ? 'var(--rw-primary-soft)' : 'var(--rw-paper)',
+            color: tab === t.id ? 'var(--rw-primary)' : 'var(--rw-ink)',
+            ...SERIF,
+          }}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+type ViewerBoard = Extract<Board, { status: 'viewer' }>;
+
+/** 先生が見る（2026-12-09 ユーザー決定「先生は見るだけで入れる」）。自分の学校の学年を選ぶ。先生は並ばない */
+function Viewer({ board, tab, setTab, onGrade }: {
+  board: ViewerBoard;
+  tab: BoardKind;
+  setTab: (t: BoardKind) => void;
+  onGrade: (grade: number) => void;
+}) {
+  const people = board.people;
+  const rows = useMemo(() => rankBoard(people, tab), [people, tab]);
+  const stageRows = useMemo(() => rankBoard(people, 'stage'), [people]);
+  const grades = board.grades.includes(board.grade) ? board.grades : [...board.grades, board.grade].sort((a, b) => a - b);
+  return (
+    <>
+      <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2.5">
+        <p className="text-[12px] leading-relaxed text-rw-ink">
+          先生は見るだけで、ランキングには並びません。生徒の画面と同じものを、学年を選んで見られます（{board.school}）。
+        </p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {grades.map((g) => (
+            <button
+              key={g}
+              type="button"
+              onClick={() => onGrade(g)}
+              aria-pressed={g === board.grade}
+              className="px-3 py-1 rounded-full border-2 text-[12px] font-black"
+              style={{
+                borderColor: g === board.grade ? 'var(--rw-primary)' : 'var(--rw-rule)',
+                background: g === board.grade ? 'var(--rw-primary-soft)' : 'var(--rw-paper)',
+                color: g === board.grade ? 'var(--rw-primary)' : 'var(--rw-ink)',
+              }}
+            >
+              {g}年
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 text-[10.5px] text-rw-ink-soft">生徒の年・組・番号は、教員画面の「ランキング」タブで見られます。</p>
+      </div>
+
+      <Tabs tab={tab} setTab={setTab} />
+
+      <p className="text-[11px] text-rw-ink-soft mb-2">
+        {tab === 'week' && `今週（${jstMonthDay(Date.parse(board.weekStart))}（月）から）の正解数。もう一度の練習は数えません。`}
+        {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
+        {tab === 'stage' && '位の高い順。同じ位は点数の順。'}
+        <span className="ml-1">{people.length}人</span>
+      </p>
+
+      {tab === 'stage' && people.length > 0 && <ShusseChart people={people} stageRows={stageRows} me={null} rivals={[]} />}
+      {tab === 'stage' && <h2 className="mt-5 mb-1.5 text-[14px] font-black text-rw-ink" style={SERIF}>任官の名簿</h2>}
+      <BoardList rows={rows} kind={tab} mePid="" rivals={[]} top={tab === 'stage' ? STAGE_LIST_TOP : BOARD_TOP} />
+      {tab === 'stage' && <Jimoku people={people} weekStart={board.weekStart} />}
     </>
   );
 }
@@ -231,7 +299,8 @@ function BoardList({ rows, kind, mePid, rivals, onRival, top: topN }: {
   kind: BoardKind;
   mePid: string;
   rivals: string[];
-  onRival: (pid: string) => void;
+  /** 無ければ☆を出さない（先生の画面） */
+  onRival?: (pid: string) => void;
   top: number;
 }) {
   const { top, me } = visibleRows(rows, mePid, topN);
@@ -251,7 +320,7 @@ function BoardList({ rows, kind, mePid, rivals, onRival, top: topN }: {
   );
 }
 
-function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind; mine: boolean; rival: boolean; onRival: (pid: string) => void }) {
+function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind; mine: boolean; rival: boolean; onRival?: (pid: string) => void }) {
   const p = r.person;
   return (
     <li
@@ -279,7 +348,7 @@ function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind;
           <span className="text-[14px] font-black text-rw-ink">{kind === 'week' ? p.week : p.total}<span className="text-[10px] ml-0.5 font-bold text-rw-ink-soft">問</span></span>
         )}
       </span>
-      {mine ? (
+      {!onRival ? null : mine ? (
         <span className="w-7 shrink-0" />
       ) : (
         <button
@@ -308,19 +377,23 @@ const ROLE_STYLE: Record<LineRole, { color: string; width: number; dash?: string
 const BAND_TINT = 0.16;
 const LABEL_W = 58;
 
-function ShusseChart({ people, stageRows, me, rivals }: { people: RankPerson[]; stageRows: RankedRow[]; me: RankMe; rivals: string[] }) {
+/** me が null＝先生の画面（自分・すぐ上・すぐ下の線は無く、上位の人の線だけ） */
+function ShusseChart({ people, stageRows, me, rivals }: { people: RankPerson[]; stageRows: RankedRow[]; me: RankMe | null; rivals: string[] }) {
   const nowMs = useMemo(() => Date.now(), []);
   const input = useMemo(() => {
-    const { above, below } = neighborsOf(stageRows, me.pid);
-    const list: { person: RankPerson; role: LineRole }[] = [{ person: me, role: 'me' }];
-    const seen = new Set([me.pid]);
+    const list: { person: RankPerson; role: LineRole }[] = [];
+    const seen = new Set<string>();
     const add = (p: RankPerson | null | undefined, role: LineRole) => {
       if (!p || seen.has(p.pid)) return;
       seen.add(p.pid);
       list.push({ person: p, role });
     };
-    add(above, 'above');
-    add(below, 'below');
+    if (me) {
+      const { above, below } = neighborsOf(stageRows, me.pid);
+      add(me, 'me');
+      add(above, 'above');
+      add(below, 'below');
+    }
     for (const pid of rivals) add(people.find((p) => p.pid === pid), 'rival');
     // 上位の人（細く薄い線。2026-12-09 ユーザー「出世争いはトップ20くらいと自分の位置」→ 線が読める数として CHART_TOP 人）
     for (const r of stageRows.slice(0, CHART_TOP)) add(r.person, 'top');
@@ -329,9 +402,9 @@ function ShusseChart({ people, stageRows, me, rivals }: { people: RankPerson[]; 
   // タップで選んだ人（線か名前）。選んだ人の線の角には官職をすべて出し、図の下に今の位・官職を出す。もう一度タップで自分に戻る
   const [focus, setFocus] = useState<string | null>(null);
   const focusPid = focus && input.some((i) => i.person.pid === focus) ? focus : null;
-  const toggleFocus = (pid: string) => setFocus((f) => (f === pid || pid === me.pid ? null : pid));
+  const toggleFocus = (pid: string) => setFocus((f) => (f === pid || pid === me?.pid ? null : pid));
   const focusPerson = focusPid ? input.find((i) => i.person.pid === focusPid)?.person ?? null : null;
-  const L = useMemo(() => chartLayout(input, { nowMs, focusPid: focusPid ?? me.pid }), [input, nowMs, focusPid, me.pid]);
+  const L = useMemo(() => chartLayout(input, { nowMs, focusPid: focusPid ?? me?.pid ?? null }), [input, nowMs, focusPid, me?.pid]);
   const overtakes = useMemo(() => findOvertakes(input.map((i) => i.person), nowMs).slice(0, 3), [input, nowMs]);
 
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -352,7 +425,7 @@ function ShusseChart({ people, stageRows, me, rivals }: { people: RankPerson[]; 
           {L.rows.map((r) => (
             <g key={r.n}>
               <rect x={0} y={r.yTop} width={LABEL_W} height={L.rowH} fill={BAND_COLOR[r.band]} opacity={BAND_TINT + 0.08} />
-              <text x={LABEL_W - 5} y={r.y + 3.5} textAnchor="end" fontSize={10.5} fontWeight={r.n === me.stageN ? 900 : 700} fill="var(--rw-ink)" style={SERIF}>
+              <text x={LABEL_W - 5} y={r.y + 3.5} textAnchor="end" fontSize={10.5} fontWeight={r.n === me?.stageN ? 900 : 700} fill="var(--rw-ink)" style={SERIF}>
                 {r.label}
               </text>
             </g>
@@ -434,7 +507,7 @@ function ShusseChart({ people, stageRows, me, rivals }: { people: RankPerson[]; 
             <span className="ml-1.5 text-[11px] text-rw-ink-soft tabular-nums">{focusPerson.score}点</span>
           </p>
           <button type="button" onClick={() => setFocus(null)} className="shrink-0 text-[11px] font-bold text-rw-ink-soft underline">
-            自分に戻す
+            {me ? '自分に戻す' : '選ぶのをやめる'}
           </button>
         </div>
       )}

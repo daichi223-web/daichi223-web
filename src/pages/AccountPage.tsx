@@ -37,6 +37,8 @@ export default function AccountPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showReset, setShowReset] = useState(false);
+  // 進級したときの登録し直し（2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」）
+  const [redoOpen, setRedoOpen] = useState(false);
   // 別端末ログイン後の統合待ち（この端末の匿名記録）。本人が押すまで実行しない
   const [pending, setPending] = useState<PendingMerge | null>(null);
 
@@ -102,19 +104,22 @@ export default function AccountPage() {
   };
 
   /** メールは付いているが組・番号が未登録（別端末でログインした直後など） */
-  const onSaveProfile = async () => {
+  const onSaveProfile = async (okText = '組・番号を保存しました。'): Promise<boolean> => {
     const input = profileInput();
-    if (typeof input === 'string') { setError(input); return; }
+    if (typeof input === 'string') { setError(input); return false; }
     setBusy(true); setError(null); setMessage(null);
+    let ok = false;
     try {
       await registerProfile(input);
-      setMessage('組・番号を保存しました。');
+      setMessage(okText);
+      ok = true;
       await refresh();
       if (required) navigate(next, { replace: true });
     } catch (e) {
       setError(`保存できませんでした（${e instanceof Error ? e.message : String(e)}）。`);
     }
     setBusy(false);
+    return ok;
   };
 
   const onSignIn = () => run(
@@ -336,6 +341,50 @@ export default function AccountPage() {
                   リンクを送る
                 </button>
               </div>
+            )}
+          </section>
+        )}
+
+        {/* 登録済みの生徒：進級したら学年・組・番号を登録し直す（2026-12-09 ユーザー指示。ランキングも新しい学年へ移る） */}
+        {registered && !teacherMode && (
+          <section className="bg-rw-paper border border-rw-rule rounded-2xl p-4 mb-4">
+            <h2 className="text-sm font-black text-rw-ink mb-1">学年が上がったら：学年・組・番号を登録し直す</h2>
+            <p className="text-[11px] text-rw-ink-soft font-semibold mb-2.5 leading-snug">
+              新しい学年・組・番号にします。単語や文法の記録はそのまま残ります。ランキングは新しい学年に移ります。
+            </p>
+            {!redoOpen ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setGrade(profile?.grade ? String(profile.grade) : '');
+                  setCls(profile?.class ? String(profile.class) : '');
+                  setNumber(profile?.number ? String(profile.number) : '');
+                  if (profile?.cohort) setCohortChoice(profile.cohort);
+                  setRedoOpen(true);
+                }}
+                className="w-full rounded-xl py-2.5 text-[14px] font-black border border-rw-ink text-rw-ink"
+              >
+                登録し直す
+              </button>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (busy) return;
+                  void onSaveProfile('学年・組・番号を登録し直しました。').then((ok) => { if (ok) setRedoOpen(false); });
+                }}
+                className="flex flex-col gap-2"
+              >
+                <ClassFields grade={grade} cls={cls} number={number} setGrade={setGrade} setCls={setCls} setNumber={setNumber} />
+                <div className="flex gap-2">
+                  <button type="submit" disabled={busy} className="flex-1 rounded-xl py-2.5 text-[14px] font-black text-rw-paper disabled:opacity-60" style={{ background: 'var(--rw-accent)' }}>
+                    {busy ? '処理中…' : '保存する'}
+                  </button>
+                  <button type="button" onClick={() => setRedoOpen(false)} className="rounded-xl px-4 py-2.5 text-[13px] font-bold border border-rw-rule text-rw-ink-soft">
+                    やめる
+                  </button>
+                </div>
+              </form>
             )}
           </section>
         )}

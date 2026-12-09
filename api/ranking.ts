@@ -2,6 +2,7 @@
 //
 //   GET  /api/ranking?action=board
 //        → { status: "ineligible" }
+//        | { status: "viewer", school, grade, grades, weekStart, people }（先生。見るだけ。?grade= で学年を選ぶ）
 //        | { status: "joined", weekStart, me, people: [{ pid, nickname, stageN, score, post, week, total, promotions: [[stageN, atISO, post]] }] }
 //   POST /api/ranking { action: "update", nickname?（null か空で匿名に戻す）, visible? }
 //
@@ -22,7 +23,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { isAnonymousUser } from "./_mergeTicket.js";
 import { getEncryptionKey, decrypt } from "./_pii.js";
-import { schoolCode } from "../src/lib/schools.js";
+import { schoolCode, isTeacherEmail } from "../src/lib/schools.js";
 import { weekStartJst, anonNumbers, displayName } from "../src/lib/rankingRules.js";
 import {
   validateUpdate,
@@ -47,21 +48,36 @@ async function userFromRequest(req: VercelRequest): Promise<User | null> {
 }
 
 /** 本人の学校コードと学年（参加できない人は null） */
-async function schoolGradeOf(user: User): Promise<{ school: string; grade: number } | null> {
+type Viewer = { kind: "student"; school: string; grade: number } | { kind: "teacher"; school: string; grade: number | null };
+
+/**
+ * ランキングでの立場：学年のある生徒＝参加者、先生（@spec.ed.jp かプロフィールの role が teacher）＝見るだけ。
+ * 先生は学年を入れていても参加者にしない（2026-12-09 ユーザー決定「先生は見るだけで入れる」）。それ以外は null
+ */
+async function viewerOf(user: User): Promise<Viewer | null> {
   if (isAnonymousUser(user) || !user.email) return null;
   const { data, error } = await supabaseAdmin.from("profiles").select("profile_enc, cohort").eq("id", user.id).maybeSingle();
   if (error) throw new Error(`profiles: ${error.message}`);
   if (!data?.profile_enc) return null;
   const plain = await decrypt(data.profile_enc, await getEncryptionKey());
   if (!plain) return null;
-  let grade: unknown = null;
+  let o: { grade?: unknown; role?: unknown } = {};
   try {
-    grade = JSON.parse(plain).grade;
+    o = JSON.parse(plain) ?? {};
   } catch {
     return null;
   }
-  if (typeof grade !== "number" || !Number.isInteger(grade) || grade < 1 || grade > 6) return null;
-  return { school: schoolCode(data.cohort), grade };
+  const g = o.grade;
+  const grade = typeof g === "number" && Number.isInteger(g) && g >= 1 && g <= 6 ? g : null;
+  const school = schoolCode(data.cohort);
+  if (o.role === "teacher" || isTeacherEmail(user.email)) return { kind: "teacher", school, grade };
+  return grade === null ? null : { kind: "student", school, grade };
+}
+
+/** 参加できる生徒の学校・学年（先生・学年の無い人は null） */
+async function schoolGradeOf(user: User): Promise<{ school: string; grade: number } | null> {
+  const v = await viewerOf(user);
+  return v?.kind === "student" ? { school: v.school, grade: v.grade } : null;
 }
 
 type MemberRow = {
@@ -105,9 +121,27 @@ async function nicknameTaken(school: string, grade: number, key: string, userId:
 const isUniqueViolation = (e: { code?: string } | null) => e?.code === "23505";
 
 /** 参加の行を返す。まだ無ければ、登録した生徒なら匿名（ニックネームなし）で作る。参加できない人は null */
+/**
+ * 登録し直した学校・学年へ移す（2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」＝登録の画面の「登録し直す」）。
+ * 移った先の学年に同じニックネームの人がいれば、ニックネームを外して匿名で移す（元の学年には残さない）。
+ * プロフィールが読めない・参加できない形になったときは、そのままにする
+ */
+async function followSchoolGrade(user: User, me: MemberRow): Promise<MemberRow> {
+  const sg = await schoolGradeOf(user).catch(() => null);
+  if (!sg || (sg.school === me.school && sg.grade === me.grade)) return me;
+  let patch: Record<string, unknown> = { school: sg.school, grade: sg.grade, updated_at: new Date().toISOString() };
+  let { error } = await supabaseAdmin.from("ranking_members").update(patch).eq("user_id", user.id);
+  if (isUniqueViolation(error)) {
+    patch = { ...patch, nickname: null, nickname_key: null };
+    ({ error } = await supabaseAdmin.from("ranking_members").update(patch).eq("user_id", user.id));
+  }
+  if (error) throw new Error(`ranking_members: ${error.message}`);
+  return { ...me, ...patch } as MemberRow;
+}
+
 async function ensureMember(user: User): Promise<MemberRow | null> {
   const me = await memberOf(user.id);
-  if (me) return me;
+  if (me) return await followSchoolGrade(user, me);
   const sg = await schoolGradeOf(user);
   if (!sg) return null;
   const { error } = await supabaseAdmin
@@ -145,9 +179,8 @@ async function correctCounts(key: string, userIds: string[], weekStartIso: strin
 
 // ---- 読み出し ------------------------------------------------------------------------
 
-async function board(user: User, res: VercelResponse) {
-  const me = await ensureMember(user);
-  if (!me) return res.status(200).json({ status: "ineligible" });
+/** 学校・学年の板（selfId の人は「出ない」・非表示でも入れる） */
+async function readBoard(school: string, grade: number, selfId: string | null) {
 
   // 同じ学校・学年の参加者（1000行ずつ）
   const members: MemberRow[] = [];
@@ -155,8 +188,8 @@ async function board(user: User, res: VercelResponse) {
     const { data, error } = await supabaseAdmin
       .from("ranking_members")
       .select(MEMBER_COLS)
-      .eq("school", me.school)
-      .eq("grade", me.grade)
+      .eq("school", school)
+      .eq("grade", grade)
       .order("user_id", { ascending: true })
       .range(from, from + 999);
     if (error) throw new Error(`ranking_members: ${error.message}`);
@@ -165,12 +198,12 @@ async function board(user: User, res: VercelResponse) {
   }
   // 匿名の番号は、出ない人も含めた参加者全員で数える（ほかの人の設定で番号が変わらないように）
   const anonNo = anonNumbers(members.map((m) => ({ pid: m.pid, createdAt: m.created_at })));
-  const shown = members.filter((m) => m.user_id === me.user_id || (m.visible && !m.hidden_by_teacher));
+  const shown = members.filter((m) => m.user_id === selfId || (m.visible && !m.hidden_by_teacher));
   const ids = shown.map((m) => m.user_id);
 
   const nowMs = Date.now();
   const weekStart = new Date(weekStartJst(nowMs)).toISOString();
-  const counts = await correctCounts(`${me.school}|${me.grade}|${weekStart}`, ids, weekStart);
+  const counts = await correctCounts(`${school}|${grade}|${weekStart}`, ids, weekStart);
 
   // 昇進の記録（同じ学校・学年の参加者の分。1000行ずつ）
   const promos = new Map<string, [number, string, string][]>();
@@ -178,8 +211,8 @@ async function board(user: User, res: VercelResponse) {
     const { data, error } = await supabaseAdmin
       .from("ranking_promotions")
       .select("user_id, stage_n, post, at, ranking_members!inner(school, grade)")
-      .eq("ranking_members.school", me.school)
-      .eq("ranking_members.grade", me.grade)
+      .eq("ranking_members.school", school)
+      .eq("ranking_members.grade", grade)
       .order("user_id", { ascending: true })
       .order("stage_n", { ascending: true })
       .range(from, from + 999);
@@ -203,12 +236,32 @@ async function board(user: User, res: VercelResponse) {
     promotions: promos.get(m.user_id) ?? [],
   });
 
-  return res.status(200).json({
-    status: "joined",
-    weekStart,
-    me: { ...view(me), named: !!me.nickname, visible: me.visible, hiddenByTeacher: me.hidden_by_teacher },
-    people: shown.map(view),
-  });
+  return { weekStart, shown, view };
+}
+
+async function board(user: User, req: VercelRequest, res: VercelResponse) {
+  const me = await ensureMember(user);
+  if (me) {
+    const { weekStart, shown, view } = await readBoard(me.school, me.grade, me.user_id);
+    return res.status(200).json({
+      status: "joined",
+      weekStart,
+      me: { ...view(me), named: !!me.nickname, visible: me.visible, hiddenByTeacher: me.hidden_by_teacher },
+      people: shown.map(view),
+    });
+  }
+  const v = await viewerOf(user);
+  if (v?.kind !== "teacher") return res.status(200).json({ status: "ineligible" });
+
+  // 先生：自分の学校の、参加者のいる学年から選んで見る（並ばない）。?grade= が無ければ自分の学年→いちばん下の学年
+  const { data, error } = await supabaseAdmin.from("ranking_members").select("grade").eq("school", v.school).limit(5000);
+  if (error) throw new Error(`ranking_members: ${error.message}`);
+  const grades = [...new Set(((data ?? []) as { grade: number }[]).map((r) => r.grade))].sort((x, y) => x - y);
+  const q = Number(Array.isArray(req.query?.grade) ? req.query.grade[0] : req.query?.grade);
+  const grade =
+    Number.isInteger(q) && q >= 1 && q <= 6 ? q : v.grade !== null && grades.includes(v.grade) ? v.grade : grades[0] ?? v.grade ?? 1;
+  const { weekStart, shown, view } = await readBoard(v.school, grade, null);
+  return res.status(200).json({ status: "viewer", school: v.school, grade, grades, weekStart, people: shown.map(view) });
 }
 
 // ---- 書き込み ------------------------------------------------------------------------
@@ -308,7 +361,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const user = await userFromRequest(req);
     if (!user) return res.status(401).json({ error: "unauthorized" });
 
-    if (action === "board") return await board(user, res);
+    if (action === "board") return await board(user, req, res);
     if (action === "update") return await update(user, req.body, res);
     return await progress(user, req.body, res);
   } catch (e) {
