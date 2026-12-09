@@ -39,6 +39,8 @@ export type RankPerson = {
   score: number;
   post: string;
   week: number;
+  /** 今月（1日0時 JST から）の正解数。古い API の返事には無いので 0 とみなす */
+  month?: number;
   total: number;
   promotions: Promotion[];
   /** 位階の点数がまだ届いていない（アプリの新しい版をまだ開いていない）。出世争いには並べない */
@@ -53,13 +55,25 @@ export function stagePeopleOf<T extends RankPerson>(people: readonly T[], mePid:
 /** named = 自分でニックネームを入れた（false なら nickname は「匿名 N」） */
 export type RankMe = RankPerson & { named: boolean; visible: boolean; hiddenByTeacher: boolean };
 
+/** 週間・月間の上位10人の記録（start＝期間の始まりの JST の日付 "YYYY-MM-DD"。新しい順） */
+export type RecordRow = { place: number; name: string; correct: number; mine: boolean };
+export type RecordPeriod = { start: string; rows: RecordRow[] };
+export type Records = { week: RecordPeriod[]; month: RecordPeriod[] };
+
+type BoardCommon = { weekStart: string; monthStart?: string; records?: Records; people: RankPerson[] };
+
 export type Board =
   | { status: 'ineligible' }
-  | { status: 'joined'; weekStart: string; me: RankMe; people: RankPerson[] }
+  | ({ status: 'joined'; me: RankMe } & BoardCommon)
   /** 先生（見るだけ。並ばない）。school＝自分の学校のコード、grades＝参加者のいる学年 */
-  | { status: 'viewer'; school: string; grade: number; grades: number[]; weekStart: string; people: RankPerson[] };
+  | ({ status: 'viewer'; school: string; grade: number; grades: number[] } & BoardCommon);
 
-export type BoardKind = 'week' | 'total' | 'stage';
+export type BoardKind = 'week' | 'month' | 'total' | 'stage';
+
+/** 正解数のタブの値（今週・今月・累計） */
+export function countOf(p: RankPerson, kind: Exclude<BoardKind, 'stage'>): number {
+  return kind === 'month' ? (p.month ?? 0) : p[kind];
+}
 
 // ---- 通信 --------------------------------------------------------------------------
 
@@ -277,7 +291,7 @@ export type RankedRow = { person: RankPerson; rank: number };
 
 function primaryCompare(kind: BoardKind, a: RankPerson, b: RankPerson): number {
   if (kind === 'stage') return b.stageN - a.stageN || b.score - a.score;
-  return b[kind] - a[kind];
+  return countOf(b, kind) - countOf(a, kind);
 }
 
 /** ボードの順。同じ値は同じ順位（1, 2, 2, 4）。表示の並びは同順位の中でニックネーム順 */

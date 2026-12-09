@@ -107,5 +107,43 @@ export function weekStartJst(nowMs: number): number {
   return day0 - JST_MS;
 }
 
+/** その時刻が入る月の1日0時（JST）の UTC ミリ秒 */
+export function monthStartJst(nowMs: number): number {
+  const jst = new Date(nowMs + JST_MS);
+  return Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), 1) - JST_MS;
+}
+
+/** 月の始まり（monthStartJst の値）の、前の月の1日0時（JST） */
+export function prevMonthStartJst(monthStartMs: number): number {
+  const jst = new Date(monthStartMs + JST_MS);
+  return Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth() - 1, 1) - JST_MS;
+}
+
+/** 期間の始まり（JST の0時の UTC ミリ秒）→ "YYYY-MM-DD"（JST の日付） */
+export function jstDateKey(ms: number): string {
+  return new Date(ms + JST_MS).toISOString().slice(0, 10);
+}
+
+/** "YYYY-MM-DD"（JST の日付）→ その日0時（JST）の UTC ミリ秒 */
+export function jstDateMs(key: string): number {
+  const [y, m, d] = key.split("-").map(Number);
+  return Date.UTC(y, m - 1, d) - JST_MS;
+}
+
+/** 記録に入れる順位の下限（週間・月間の上位10人。2026-12-09 ユーザー指示） */
+export const RECORD_TOP = 10;
+
+/** 正解数から記録の順位（同じ数は同じ順位 1, 2, 2, 4）。0問の人と RECORD_TOP 位より下は入れない */
+export function recordPlaces<T extends { n: number }>(rows: readonly T[], top = RECORD_TOP): (T & { place: number })[] {
+  const sorted = rows.filter((r) => r.n > 0).sort((a, b) => b.n - a.n);
+  const out: (T & { place: number })[] = [];
+  sorted.forEach((r, i) => {
+    const prev = out[i - 1];
+    const place = prev && prev.n === r.n ? prev.place : i + 1;
+    if (place <= top) out.push({ ...r, place });
+  });
+  return out;
+}
+
 /** 端末の昇進の記録の時刻として受け付ける範囲の始まり（2025-04-01 0時 JST）。これより前と未来は使わない */
 export const HISTORY_FROM_MS = Date.UTC(2025, 3, 1) - JST_MS;

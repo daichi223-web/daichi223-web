@@ -24,7 +24,7 @@ import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { isAnonymousUser } from "./_mergeTicket.js";
 import { getEncryptionKey, decrypt } from "./_pii.js";
 import { schoolCode, isTeacherEmail } from "../src/lib/schools.js";
-import { weekStartJst, anonNumbers, displayName } from "../src/lib/rankingRules.js";
+import { weekStartJst, monthStartJst, prevMonthStartJst, jstDateKey, jstDateMs, recordPlaces, anonNumbers, displayName } from "../src/lib/rankingRules.js";
 import {
   validateUpdate,
   validateProgress,
@@ -154,19 +154,24 @@ async function ensureMember(user: User): Promise<MemberRow | null> {
 
 // ---- 正解数のキャッシュ（学校|学年|週の始まり → 60秒） -------------------------------
 const COUNTS_TTL_MS = 60e3;
-const countsCache = new Map<string, { at: number; counts: Map<string, { week: number; total: number }> }>();
+type Counts = { week: number; month: number; total: number };
+const countsCache = new Map<string, { at: number; counts: Map<string, Counts> }>();
 
-async function correctCounts(key: string, userIds: string[], weekStartIso: string) {
+async function correctCounts(key: string, userIds: string[], weekStartIso: string, monthStartIso: string) {
   const hit = countsCache.get(key);
   // 60秒以内で、いまの参加者が全員入っていればそのまま（新しく参加した人がいれば数え直す）
   if (hit && Date.now() - hit.at < COUNTS_TTL_MS && userIds.every((u) => hit.counts.has(u))) return hit.counts;
-  const counts = new Map<string, { week: number; total: number }>();
-  for (const u of userIds) counts.set(u, { week: 0, total: 0 });
+  const counts = new Map<string, Counts>();
+  for (const u of userIds) counts.set(u, { week: 0, month: 0, total: 0 });
   if (userIds.length > 0) {
-    const { data, error } = await supabaseAdmin.rpc("ranking_correct_counts", { p_users: userIds, p_week_start: weekStartIso });
-    if (error) throw new Error(`ranking_correct_counts: ${error.message}`);
-    for (const r of (data ?? []) as { user_id: string; week: number; total: number }[]) {
-      counts.set(r.user_id, { week: r.week ?? 0, total: r.total ?? 0 });
+    const { data, error } = await supabaseAdmin.rpc("ranking_correct_counts_v2", {
+      p_users: userIds,
+      p_week_start: weekStartIso,
+      p_month_start: monthStartIso,
+    });
+    if (error) throw new Error(`ranking_correct_counts_v2: ${error.message}`);
+    for (const r of (data ?? []) as { user_id: string; week: number; month: number; total: number }[]) {
+      counts.set(r.user_id, { week: r.week ?? 0, month: r.month ?? 0, total: r.total ?? 0 });
     }
   }
   countsCache.set(key, { at: Date.now(), counts });
@@ -238,6 +243,146 @@ async function backfillMembers(school: string, grade: number): Promise<void> {
   }
 }
 
+// ---- 週間・月間の上位10人の記録（2026-12-09 ユーザー指示「週間、月間単語上位10名は記録として残しておく」） ----
+// 週・月が終わったあと、最初に板が読まれたときに決めて残す（同じ期間は1回だけ＝ranking_record_periods）。
+// 板が読まれないまま何週か過ぎても取りこぼさないよう、直近 RECORD_LOOKBACK_* の期間のうち未決のものを決める。
+// 数える人は、いまその学校・学年にいる参加者（出家した人・先生が非表示にした人も数え、見せるときに名前を伏せる）
+const RECORDS_FROM_MS = jstDateMs("2026-11-01"); // これより前の期間は決めない（ランキングを始めた月）
+const RECORD_LOOKBACK_WEEKS = 8;
+const RECORD_LOOKBACK_MONTHS = 3;
+const RECORD_SHOW_WEEKS = 8;
+const RECORD_SHOW_MONTHS = 6;
+const WEEK_MS = 7 * 864e5;
+const recordsCheckedAt = new Map<string, string>(); // 学校|学年 → 決め終えた今の週|月
+
+type Period = "week" | "month";
+
+async function closeRecords(school: string, grade: number, userIds: string[], weekStartMs: number, monthStartMs: number) {
+  const key = `${school}|${grade}`;
+  const stamp = `${weekStartMs}|${monthStartMs}`;
+  if (recordsCheckedAt.get(key) === stamp) return;
+  try {
+    // 決めるべき期間（終わったもの）
+    const want: { period: Period; from: number; to: number }[] = [];
+    for (let i = 1, to = weekStartMs; i <= RECORD_LOOKBACK_WEEKS; i++, to -= WEEK_MS) {
+      const from = to - WEEK_MS;
+      if (from < RECORDS_FROM_MS) break;
+      want.push({ period: "week", from, to });
+    }
+    for (let i = 1, to = monthStartMs; i <= RECORD_LOOKBACK_MONTHS; i++) {
+      const from = prevMonthStartJst(to);
+      if (from < RECORDS_FROM_MS) break;
+      want.push({ period: "month", from, to });
+      to = from;
+    }
+    const { data: done, error } = await supabaseAdmin
+      .from("ranking_record_periods")
+      .select("period, period_start")
+      .eq("school", school)
+      .eq("grade", grade);
+    if (error) throw new Error(`ranking_record_periods: ${error.message}`);
+    const closed = new Set(((done ?? []) as { period: string; period_start: string }[]).map((r) => `${r.period}|${r.period_start}`));
+    for (const w of want) {
+      const start = jstDateKey(w.from);
+      if (closed.has(`${w.period}|${start}`)) continue;
+      // 先に期間の印を入れる。入らなかった（ほかのインスタンスが先に決めた）ら飛ばす
+      const { data: claimed, error: e1 } = await supabaseAdmin
+        .from("ranking_record_periods")
+        .upsert({ school, grade, period: w.period, period_start: start }, { onConflict: "school,grade,period,period_start", ignoreDuplicates: true })
+        .select("period_start");
+      if (e1) throw new Error(`ranking_record_periods: ${e1.message}`);
+      if (!claimed || claimed.length === 0) continue;
+      if (userIds.length === 0) continue;
+      const { data: rows, error: e2 } = await supabaseAdmin.rpc("ranking_window_counts", {
+        p_users: userIds,
+        p_from: new Date(w.from).toISOString(),
+        p_to: new Date(w.to).toISOString(),
+      });
+      if (e2) {
+        // 数えられなかったら印を外し、次の機会に決め直す
+        await supabaseAdmin.from("ranking_record_periods").delete().match({ school, grade, period: w.period, period_start: start });
+        throw new Error(`ranking_window_counts: ${e2.message}`);
+      }
+      const top = recordPlaces(((rows ?? []) as { user_id: string; n: number }[]).map((r) => ({ id: r.user_id, n: r.n })));
+      if (top.length === 0) continue;
+      const { error: e3 } = await supabaseAdmin.from("ranking_records").insert(
+        top.map((r) => ({ school, grade, period: w.period, period_start: start, user_id: r.id, place: r.place, correct: r.n })),
+      );
+      if (e3) {
+        await supabaseAdmin.from("ranking_record_periods").delete().match({ school, grade, period: w.period, period_start: start });
+        throw new Error(`ranking_records: ${e3.message}`);
+      }
+    }
+    recordsCheckedAt.set(key, stamp);
+  } catch (e) {
+    // 記録が決められなくても板は出す（次の機会に決め直す）
+    console.error("[ranking] records", e instanceof Error ? e.message : e);
+  }
+}
+
+type RecordRow = { place: number; name: string; correct: number; mine: boolean };
+type RecordPeriod = { start: string; rows: RecordRow[] };
+
+/** これまでの記録（新しい順）。名前は今のニックネーム、出家した人・先生が非表示にした人は伏せる */
+async function readRecords(
+  school: string,
+  grade: number,
+  selfId: string | null,
+  anonNo: Map<string, number>,
+): Promise<{ week: RecordPeriod[]; month: RecordPeriod[] }> {
+  const out: { week: RecordPeriod[]; month: RecordPeriod[] } = { week: [], month: [] };
+  try {
+    for (const period of ["week", "month"] as const) {
+      const limit = period === "week" ? RECORD_SHOW_WEEKS : RECORD_SHOW_MONTHS;
+      const { data: ps, error } = await supabaseAdmin
+        .from("ranking_record_periods")
+        .select("period_start")
+        .eq("school", school)
+        .eq("grade", grade)
+        .eq("period", period)
+        .order("period_start", { ascending: false })
+        .limit(limit);
+      if (error) throw new Error(`ranking_record_periods: ${error.message}`);
+      const starts = ((ps ?? []) as { period_start: string }[]).map((r) => r.period_start);
+      if (starts.length === 0) continue;
+      const { data, error: e2 } = await supabaseAdmin
+        .from("ranking_records")
+        .select("period_start, place, correct, user_id, ranking_members(pid, nickname, visible, hidden_by_teacher)")
+        .eq("school", school)
+        .eq("grade", grade)
+        .eq("period", period)
+        .in("period_start", starts)
+        .order("place", { ascending: true });
+      if (e2) throw new Error(`ranking_records: ${e2.message}`);
+      type Rec = {
+        period_start: string;
+        place: number;
+        correct: number;
+        user_id: string;
+        ranking_members: { pid: string; nickname: string | null; visible: boolean; hidden_by_teacher: boolean } | null;
+      };
+      const by = new Map<string, RecordRow[]>();
+      for (const r of (data ?? []) as unknown as Rec[]) {
+        const m = r.ranking_members;
+        const mine = r.user_id === selfId;
+        let name: string;
+        if (!m) name = "匿名";
+        else if (mine) name = displayName(m.nickname, anonNo.get(m.pid));
+        else if (m.hidden_by_teacher) name = displayName(null, anonNo.get(m.pid));
+        else if (!m.visible) name = "出家した人";
+        else name = displayName(m.nickname, anonNo.get(m.pid));
+        const list = by.get(r.period_start) ?? [];
+        list.push({ place: r.place, name: name === "匿名 0" ? "匿名" : name, correct: r.correct, mine });
+        by.set(r.period_start, list);
+      }
+      out[period] = starts.map((start) => ({ start, rows: by.get(start) ?? [] }));
+    }
+  } catch (e) {
+    console.error("[ranking] read records", e instanceof Error ? e.message : e);
+  }
+  return out;
+}
+
 async function readBoard(school: string, grade: number, selfId: string | null) {
   await backfillMembers(school, grade);
 
@@ -261,8 +406,15 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
   const ids = shown.map((m) => m.user_id);
 
   const nowMs = Date.now();
-  const weekStart = new Date(weekStartJst(nowMs)).toISOString();
-  const counts = await correctCounts(`${school}|${grade}|${weekStart}`, ids, weekStart);
+  const weekStartMs = weekStartJst(nowMs);
+  const monthStartMs = monthStartJst(nowMs);
+  const weekStart = new Date(weekStartMs).toISOString();
+  const monthStart = new Date(monthStartMs).toISOString();
+  const counts = await correctCounts(`${school}|${grade}|${weekStart}|${monthStart}`, ids, weekStart, monthStart);
+
+  // 終わった週・月の上位10人を決めて残し、これまでの記録を読む
+  await closeRecords(school, grade, members.map((m) => m.user_id), weekStartMs, monthStartMs);
+  const records = await readRecords(school, grade, selfId, anonNo);
 
   // 昇進の記録（同じ学校・学年の参加者の分。1000行ずつ）
   const promos = new Map<string, [number, string, string][]>();
@@ -291,22 +443,25 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
     score: m.rank_score,
     post: m.post ?? defaultPostOf(m.stage_n),
     week: counts.get(m.user_id)?.week ?? 0,
+    month: counts.get(m.user_id)?.month ?? 0,
     total: counts.get(m.user_id)?.total ?? 0,
     promotions: promos.get(m.user_id) ?? [],
     /** 位階の点数がまだ一度も届いていない（アプリの新しい版をまだ開いていない）。出世争いには並べない */
     unsynced: m.progress_at === null,
   });
 
-  return { weekStart, shown, view };
+  return { weekStart, monthStart, records, shown, view };
 }
 
 async function board(user: User, req: VercelRequest, res: VercelResponse) {
   const me = await ensureMember(user);
   if (me) {
-    const { weekStart, shown, view } = await readBoard(me.school, me.grade, me.user_id);
+    const { weekStart, monthStart, records, shown, view } = await readBoard(me.school, me.grade, me.user_id);
     return res.status(200).json({
       status: "joined",
       weekStart,
+      monthStart,
+      records,
       me: { ...view(me), named: !!me.nickname, visible: me.visible, hiddenByTeacher: me.hidden_by_teacher },
       people: shown.map(view),
     });
@@ -322,8 +477,8 @@ async function board(user: User, req: VercelRequest, res: VercelResponse) {
   const q = Number(Array.isArray(req.query?.grade) ? req.query.grade[0] : req.query?.grade);
   const grade =
     Number.isInteger(q) && q >= 1 && q <= 6 ? q : v.grade !== null && grades.includes(v.grade) ? v.grade : grades[0] ?? v.grade ?? 1;
-  const { weekStart, shown, view } = await readBoard(v.school, grade, null);
-  return res.status(200).json({ status: "viewer", school: v.school, grade, grades, weekStart, people: shown.map(view) });
+  const { weekStart, monthStart, records, shown, view } = await readBoard(v.school, grade, null);
+  return res.status(200).json({ status: "viewer", school: v.school, grade, grades, weekStart, monthStart, records, people: shown.map(view) });
 }
 
 // ---- 書き込み ------------------------------------------------------------------------

@@ -4,7 +4,7 @@ import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readPeakTiers } from '@/lib/peakTiers';
 import {
   BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stagePeopleOf, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
-  findOvertakes, jimokuText, jstMonthDay, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
+  countOf, findOvertakes, jimokuText, jstMonthDay, type Records, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
   visibleRows, weeklyJimoku, writeRivals,
   type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
 } from '@/lib/ranking';
@@ -20,6 +20,7 @@ import {
 const SERIF = { fontFamily: '"Noto Serif JP", serif' };
 const TABS: { id: BoardKind; label: string }[] = [
   { id: 'week', label: '今週' },
+  { id: 'month', label: '今月' },
   { id: 'total', label: '累計' },
   { id: 'stage', label: '出世争い' },
 ];
@@ -156,11 +157,12 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
         </div>
       )}
       {(me.hiddenByTeacher || !me.visible) && (
-        <p className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2 text-[11.5px] leading-relaxed text-rw-ink-soft">
+        <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2 text-[11.5px] leading-relaxed text-rw-ink-soft">
           {me.hiddenByTeacher
             ? '先生があなたのニックネームを表示しないようにしています。ほかの人の画面には出ていません。'
-            : 'いまは「出ない」にしています。ほかの人の画面には出ていません（自分の画面には出ます）。'}
-        </p>
+            : 'いまは出家しています。ほかの人のランキングと記録には出ていません（自分の画面には出ます）。'}
+          {!me.hiddenByTeacher && <ReturnButton reload={reload} />}
+        </div>
       )}
 
       <Tabs tab={tab} setTab={setTab} />
@@ -169,6 +171,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
 
       <p className="text-[11px] text-rw-ink-soft mb-2">
         {tab === 'week' && `今週（${jstMonthDay(Date.parse(board.weekStart))}（月）から）の正解数。もう一度の練習は数えません。`}
+        {tab === 'month' && `${monthLabel(board.monthStart)}の正解数。もう一度の練習は数えません。`}
         {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
         {tab === 'stage' && `位の高い順。同じ位は点数の順。あなたの上${STAGE_ABOVE}人と下${STAGE_BELOW}人を出します。位は、アプリを開いた人から並びます（${stagePeople.length}人／${people.length}人）。`}
         <span className="ml-1">☆で好敵手を選べます（{MAX_RIVALS}人まで）。</span>
@@ -189,12 +192,20 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       )}
 
       {tab === 'stage' && <Jimoku people={winPeople} weekStart={board.weekStart} />}
+      {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} />}
 
       <Settings me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
       {/* 2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」 */}
       <p className="mt-3 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
         学年が上がったら、<Link to="/account" className="font-bold underline">登録の画面</Link>で学年・組・番号を登録し直してください。ランキングも新しい学年に移ります。
       </p>
+      {me.visible && (
+        <p className="mt-1.5 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
+          ランキングから外れたいときは、
+          <button type="button" onClick={openSettings} className="font-bold underline">出家する</button>
+          を選んでください。いつでも戻れます。
+        </p>
+      )}
     </>
   );
 }
@@ -269,6 +280,7 @@ function Viewer({ board, tab, setTab, onGrade }: {
 
       <p className="text-[11px] text-rw-ink-soft mb-2">
         {tab === 'week' && `今週（${jstMonthDay(Date.parse(board.weekStart))}（月）から）の正解数。もう一度の練習は数えません。`}
+        {tab === 'month' && `${monthLabel(board.monthStart)}の正解数。もう一度の練習は数えません。`}
         {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
         {tab === 'stage' && `位の高い順。同じ位は点数の順。位は、アプリを開いた人から並びます（${stagePeople.length}人／${people.length}人）。`}
         {tab !== 'stage' && <span className="ml-1">{people.length}人</span>}
@@ -278,7 +290,101 @@ function Viewer({ board, tab, setTab, onGrade }: {
       {tab === 'stage' && <h2 className="mt-5 mb-1.5 text-[14px] font-black text-rw-ink" style={SERIF}>任官の名簿</h2>}
       <BoardList rows={rows} kind={tab} mePid="" rivals={[]} top={tab === 'stage' ? STAGE_LIST_TOP : BOARD_TOP} />
       {tab === 'stage' && <Jimoku people={stagePeople} weekStart={board.weekStart} />}
+      {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} />}
     </>
+  );
+}
+
+/** 出家から戻る（visible を true に） */
+function ReturnButton({ reload }: { reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <span className="block mt-1.5">
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setErr(null);
+          try {
+            await updateRanking({ visible: true });
+            await reload();
+          } catch (e) {
+            setErr(e instanceof RankingError ? e.message : '戻れませんでした');
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="text-[12px] font-bold px-3 py-1 rounded-full border-2 disabled:opacity-50"
+        style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}
+      >
+        ランキングに戻る（還俗）
+      </button>
+      {err && <span className="ml-2 font-bold" style={{ color: 'var(--rw-ng)' }}>{err}</span>}
+    </span>
+  );
+}
+
+/** 今月の見出し（"12月"）。古い API で monthStart が無ければ「今月」 */
+function monthLabel(monthStart: string | undefined): string {
+  if (!monthStart) return '今月';
+  const d = new Date(Date.parse(monthStart) + 9 * 3600e3);
+  return `今月（${d.getUTCMonth() + 1}月1日から）`;
+}
+
+/** 記録の期間の見出し（週＝「12/1（月）〜12/7（日）」、月＝「2026年11月」） */
+function recordLabel(kind: 'week' | 'month', start: string): string {
+  const [y, m, d] = start.split('-').map(Number);
+  if (kind === 'month') return `${y}年${m}月`;
+  const end = new Date(Date.UTC(y, m - 1, d + 6));
+  return `${m}/${d}（月）〜${end.getUTCMonth() + 1}/${end.getUTCDate()}（日）`;
+}
+
+/** 週間・月間の上位10人の記録（2026-12-09 ユーザー指示「週間、月間単語上位10名は記録として残しておく」） */
+function RecordsSection({ records, kind }: { records?: Records; kind: 'week' | 'month' }) {
+  const list = records?.[kind] ?? [];
+  const what = kind === 'week' ? '週' : '月';
+  return (
+    <section className="mt-6" aria-label={`${what}間の記録`}>
+      <h2 className="mb-1.5 text-[14px] font-black text-rw-ink" style={SERIF}>
+        これまでの記録（{what}間の上位10人）
+      </h2>
+      {list.length === 0 ? (
+        <p className="text-[11.5px] text-rw-ink-soft">{what}が終わると、その{what}の上位10人がここに記録として残ります。</p>
+      ) : (
+        <div className="space-y-2">
+          {list.map((p, i) => (
+            <details key={p.start} open={i === 0} className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
+              <summary className="px-3 py-2 text-[12.5px] font-bold text-rw-ink cursor-pointer">{recordLabel(kind, p.start)}</summary>
+              {p.rows.length === 0 ? (
+                <p className="px-3 pb-2 text-[11.5px] text-rw-ink-soft">この{what}は、正解した人がいませんでした。</p>
+              ) : (
+                <ol className="border-t border-rw-rule">
+                  {p.rows.map((r, j) => (
+                    <li
+                      key={j}
+                      className="flex items-center gap-2 px-3 py-1.5 border-t border-rw-rule first:border-t-0 text-[12.5px]"
+                      style={r.mine ? { background: 'var(--rw-primary-soft)' } : undefined}
+                    >
+                      <span className="w-6 text-right font-black text-rw-ink" style={SERIF}>{r.place}</span>
+                      <span className="flex-1 font-bold text-rw-ink truncate">
+                        {r.name}
+                        {r.mine && <span className="ml-1 text-[10px] font-black" style={{ color: 'var(--rw-primary)' }}>自分</span>}
+                      </span>
+                      <span className="font-black text-rw-ink">
+                        {r.correct}
+                        <span className="text-[10px] ml-0.5 font-bold text-rw-ink-soft">問</span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </details>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -309,7 +415,7 @@ function StageWindowList({ win, mePid, rivals, onRival }: {
 /** 自分の順位（どのタブでもいちばん上に出す） */
 function MyRank({ row, kind, count }: { row: RankedRow; kind: BoardKind; count: number }) {
   const p = row.person;
-  const value = kind === 'stage' ? `${rankName(p.stageN)}・${p.score}点` : `${kind === 'week' ? p.week : p.total}問`;
+  const value = kind === 'stage' ? `${rankName(p.stageN)}・${p.score}点` : `${countOf(p, kind)}問`;
   return (
     <div className="mb-3 rounded-2xl border-2 px-4 py-3 flex items-center gap-3" style={{ borderColor: 'var(--rw-primary)', background: 'var(--rw-primary-soft)' }}>
       <div className="shrink-0 text-center">
@@ -379,7 +485,7 @@ function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind;
         {kind === 'stage' ? (
           <span className="text-[12px] font-bold text-rw-ink-soft">{p.score}<span className="text-[10px] ml-0.5">点</span></span>
         ) : (
-          <span className="text-[14px] font-black text-rw-ink">{kind === 'week' ? p.week : p.total}<span className="text-[10px] ml-0.5 font-bold text-rw-ink-soft">問</span></span>
+          <span className="text-[14px] font-black text-rw-ink">{countOf(p, kind)}<span className="text-[10px] ml-0.5 font-bold text-rw-ink-soft">問</span></span>
         )}
       </span>
       {!onRival ? null : mine ? (
@@ -645,7 +751,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
   return (
     <section ref={sectionRef} className="mt-6 rounded-2xl border border-rw-rule bg-rw-paper scroll-mt-4">
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between px-4 py-2.5 text-[12px] font-bold text-rw-ink-soft">
-        <span>設定（名前を出して参加・出る／出ない）</span>
+        <span>設定（名前を出して参加・出家する）</span>
         <span>{open ? '▴' : '▾'}</span>
       </button>
       {open && (
@@ -682,7 +788,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
             )}
           </div>
           <div>
-            <p className="text-[11px] font-bold text-rw-ink-soft">ほかの人の画面に</p>
+            <p className="text-[11px] font-bold text-rw-ink-soft">ランキングに</p>
             <div className="mt-1 flex gap-2">
               {[true, false].map((v) => (
                 <button
@@ -698,12 +804,12 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
                     color: me.visible === v ? 'var(--rw-primary)' : 'var(--rw-ink)',
                   }}
                 >
-                  {v ? '出る' : '出ない'}
+                  {v ? '並ぶ（宮仕え）' : '外れる（出家）'}
                 </button>
               ))}
             </div>
             <p className="mt-1 text-[10.5px] leading-relaxed text-rw-ink-soft">
-              「出ない」にすると、ほかの人のランキングにあなたは出ません。自分の画面では、今までどおり自分の順位が見えます。
+              出家すると、ほかの人のランキングと、週間・月間の記録にあなたは出ません（記録は「出家した人」と出ます）。自分の画面では、今までどおり自分の順位が見えます。いつでも戻れます。
             </p>
           </div>
           {msg && <p className="text-[12px] font-bold" style={{ color: msg.ok ? 'var(--rw-ok)' : 'var(--rw-ng)' }}>{msg.text}</p>}

@@ -289,3 +289,30 @@ describe('出世争いの窓（自分の上20人・下10人、その外は人数
     expect(stageWindow(rows, null)).toMatchObject({ hiddenAbove: 0, hiddenBelow: 29 });
   });
 });
+
+describe('今月と記録', () => {
+  it('月の始まり（JST）と前の月', async () => {
+    const { monthStartJst, prevMonthStartJst, jstDateKey, jstDateMs } = await import('../lib/rankingRules');
+    // 2026-12-01 08:59 JST（UTC 11/30 23:59）は12月
+    const t = Date.UTC(2026, 10, 30, 23, 59);
+    expect(jstDateKey(monthStartJst(t))).toBe('2026-12-01');
+    expect(jstDateKey(monthStartJst(Date.UTC(2026, 10, 30, 14, 59)))).toBe('2026-11-30'.slice(0, 8) + '01');
+    expect(jstDateKey(prevMonthStartJst(jstDateMs('2026-01-01')))).toBe('2025-12-01');
+    expect(jstDateMs('2026-12-01')).toBe(monthStartJst(t));
+  });
+  it('記録の順位は同じ数で同じ順位・10位まで・0問は入れない', async () => {
+    const { recordPlaces } = await import('../lib/rankingRules');
+    const rows = [50, 40, 40, 30, 0, 20, 19, 18, 17, 16, 15, 15, 14].map((n, i) => ({ id: `u${i}`, n }));
+    const top = recordPlaces(rows);
+    expect(top.map((r) => r.place)).toEqual([1, 2, 2, 4, 5, 6, 7, 8, 9, 10, 10]);
+    expect(top.some((r) => r.n === 0)).toBe(false);
+  });
+  it('今月のタブは month で並ぶ（無ければ 0）', async () => {
+    const { countOf } = await import('../lib/ranking');
+    const a = { ...person('a', {}), month: 5 };
+    const b = person('b', {});
+    expect(countOf(a, 'month')).toBe(5);
+    expect(countOf(b, 'month')).toBe(0);
+    expect(rankBoard([b, a], 'month')[0].person.pid).toBe('a');
+  });
+});
