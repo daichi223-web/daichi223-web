@@ -74,7 +74,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
     recordPromotion(stage.n);
   }, [stage.n]);
 
-  // ランキングに参加している端末だけ、位階の点数を送る（lib/ranking.ts）
+  // 位階の点数をランキングへ送る（登録した生徒は自動で参加。lib/ranking.ts）
   useEffect(() => {
     maybeSyncRankingProgress(score);
   }, [score]);
@@ -131,18 +131,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
         <KanshokuPicker stage={stage} open={pickerOpen} onClose={closePicker} />
       </div>
 
-      {/* ランキング（出世争い）への入口（2026-12-09 ユーザー指示。pages/RankingPage.tsx） */}
-      <Link
-        to="/ranking"
-        className="flex items-center justify-between px-4 py-2 border-b border-rw-rule text-[12px] font-bold text-rw-ink hover:bg-rw-primary-soft/30 transition"
-      >
-        <span>
-          <span className="mr-1.5">🏯</span>
-          ランキング
-          <span className="ml-1.5 text-[10.5px] font-normal text-rw-ink-soft">同じ学年の出世争い・正解数</span>
-        </span>
-        <span className="text-rw-ink-soft">▸</span>
-      </Link>
+      {/* ランキングへの入口は学習履歴の「挑戦単語｜今日の復習」の下へ移した（2026-12-09 ユーザー指示。pages/StatsPage.tsx） */}
 
       {showKakejiku && (
       <>

@@ -1,15 +1,18 @@
 // /api/ranking — ランキング（出世争い）（2026-12-09 ユーザー指示。設計 = docs/ranking-design.md）。
 //
 //   GET  /api/ranking?action=board
-//        → { status: "ineligible" } | { status: "not-joined" }
+//        → { status: "ineligible" }
 //        | { status: "joined", weekStart, me, people: [{ pid, nickname, stageN, score, post, week, total, promotions: [[stageN, atISO, post]] }] }
-//   POST /api/ranking { action: "join", nickname }
-//   POST /api/ranking { action: "update", nickname?, visible? }
+//   POST /api/ranking { action: "update", nickname?（null か空で匿名に戻す）, visible? }
+//
+// * 参加は自動（2026-12-09 ユーザー指示「基本全員参加。匿名で。ニックネームを入れたら名前が変わる」）：
+//   登録した生徒は、board を開いた・progress を送った・update したときに行ができる（ensureMember）。
+//   ニックネームが無い人の nickname は「匿名 N」（N = 同じ学校・学年で参加した順。rankingRules.ts の anonNumbers）で返す
 //   POST /api/ranking { action: "progress", score, stageN, post, history?: [{ n, post, at }] }
 //
 // * 本人確認は Bearer トークン（ヘッダ、または POST のボディの _accessToken）。api/feedback.ts と同じ
 // * 参加できるのは登録した生徒だけ（匿名ユーザー・profiles の無い人・学年の無い人は 403）
-// * 比べる範囲は同じ学校・同じ学年。学校コードと学年は join・update・progress のたびに本人のプロフィールから取り直す（1行の復号）
+// * 比べる範囲は同じ学校・同じ学年。学校コードと学年は 参加・update・progress のたびに本人のプロフィールから取り直す（1行の復号）
 // * 返すのは pid・ニックネーム・位・点数・官職・正解数だけ。user_id・メール・組・番号は返さない
 // * 位階の点数は端末から届いた値を上限（ranking_score_cap）で切り詰め、最高値を保つ。段はサーバーで出し直す
 // * 正解数は ranking_correct_counts を呼び、学校|学年ごとに60秒このインスタンスのメモリに覚える
@@ -20,9 +23,8 @@ import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { isAnonymousUser } from "./_mergeTicket.js";
 import { getEncryptionKey, decrypt } from "./_pii.js";
 import { schoolCode } from "../src/lib/schools.js";
-import { weekStartJst } from "../src/lib/rankingRules.js";
+import { weekStartJst, anonNumbers, displayName } from "../src/lib/rankingRules.js";
 import {
-  validateJoin,
   validateUpdate,
   validateProgress,
   planProgress,
@@ -65,8 +67,8 @@ async function schoolGradeOf(user: User): Promise<{ school: string; grade: numbe
 type MemberRow = {
   user_id: string;
   pid: string;
-  nickname: string;
-  nickname_key: string;
+  nickname: string | null;
+  nickname_key: string | null;
   visible: boolean;
   hidden_by_teacher: boolean;
   school: string;
@@ -75,9 +77,10 @@ type MemberRow = {
   stage_n: number;
   post: string | null;
   progress_at: string | null;
+  created_at: string;
 };
 
-const MEMBER_COLS = "user_id, pid, nickname, nickname_key, visible, hidden_by_teacher, school, grade, rank_score, stage_n, post, progress_at";
+const MEMBER_COLS = "user_id, pid, nickname, nickname_key, visible, hidden_by_teacher, school, grade, rank_score, stage_n, post, progress_at, created_at";
 
 async function memberOf(userId: string): Promise<MemberRow | null> {
   const { data, error } = await supabaseAdmin.from("ranking_members").select(MEMBER_COLS).eq("user_id", userId).maybeSingle();
@@ -100,6 +103,20 @@ async function nicknameTaken(school: string, grade: number, key: string, userId:
 }
 
 const isUniqueViolation = (e: { code?: string } | null) => e?.code === "23505";
+
+/** 参加の行を返す。まだ無ければ、登録した生徒なら匿名（ニックネームなし）で作る。参加できない人は null */
+async function ensureMember(user: User): Promise<MemberRow | null> {
+  const me = await memberOf(user.id);
+  if (me) return me;
+  const sg = await schoolGradeOf(user);
+  if (!sg) return null;
+  const { error } = await supabaseAdmin
+    .from("ranking_members")
+    .insert({ user_id: user.id, school: sg.school, grade: sg.grade, post: defaultPostOf(1) });
+  // 同時に2回作ろうとした（板と進みが同時に届いた）ときは、先にできた行を使う
+  if (error && !isUniqueViolation(error)) throw new Error(`ranking_members: ${error.message}`);
+  return await memberOf(user.id);
+}
 
 // ---- 正解数のキャッシュ（学校|学年|週の始まり → 60秒） -------------------------------
 const COUNTS_TTL_MS = 60e3;
@@ -129,11 +146,8 @@ async function correctCounts(key: string, userIds: string[], weekStartIso: strin
 // ---- 読み出し ------------------------------------------------------------------------
 
 async function board(user: User, res: VercelResponse) {
-  const me = await memberOf(user.id);
-  if (!me) {
-    const sg = await schoolGradeOf(user);
-    return res.status(200).json({ status: sg ? "not-joined" : "ineligible" });
-  }
+  const me = await ensureMember(user);
+  if (!me) return res.status(200).json({ status: "ineligible" });
 
   // 同じ学校・学年の参加者（1000行ずつ）
   const members: MemberRow[] = [];
@@ -149,6 +163,8 @@ async function board(user: User, res: VercelResponse) {
     members.push(...((data ?? []) as MemberRow[]));
     if (!data || data.length < 1000) break;
   }
+  // 匿名の番号は、出ない人も含めた参加者全員で数える（ほかの人の設定で番号が変わらないように）
+  const anonNo = anonNumbers(members.map((m) => ({ pid: m.pid, createdAt: m.created_at })));
   const shown = members.filter((m) => m.user_id === me.user_id || (m.visible && !m.hidden_by_teacher));
   const ids = shown.map((m) => m.user_id);
 
@@ -178,7 +194,7 @@ async function board(user: User, res: VercelResponse) {
 
   const view = (m: MemberRow) => ({
     pid: m.pid,
-    nickname: m.nickname,
+    nickname: displayName(m.nickname, anonNo.get(m.pid)),
     stageN: m.stage_n,
     score: m.rank_score,
     post: m.post ?? defaultPostOf(m.stage_n),
@@ -190,47 +206,27 @@ async function board(user: User, res: VercelResponse) {
   return res.status(200).json({
     status: "joined",
     weekStart,
-    me: { ...view(me), visible: me.visible, hiddenByTeacher: me.hidden_by_teacher },
+    me: { ...view(me), named: !!me.nickname, visible: me.visible, hiddenByTeacher: me.hidden_by_teacher },
     people: shown.map(view),
   });
 }
 
 // ---- 書き込み ------------------------------------------------------------------------
 
-async function join(user: User, body: unknown, res: VercelResponse) {
-  const v = validateJoin(body);
-  if (!v.ok) return res.status(400).json({ error: v.error });
-  const sg = await schoolGradeOf(user);
-  if (!sg) return res.status(403).json({ error: "登録した生徒だけが参加できます" });
-  if (await nicknameTaken(sg.school, sg.grade, v.value.key, user.id)) {
-    return res.status(409).json({ error: "そのニックネームはもう使われています" });
-  }
-  const existing = await memberOf(user.id);
-  const now = new Date().toISOString();
-  const row = { nickname: v.value.nickname, nickname_key: v.value.key, school: sg.school, grade: sg.grade, updated_at: now };
-  const { error } = existing
-    ? await supabaseAdmin.from("ranking_members").update({ ...row, visible: true }).eq("user_id", user.id)
-    : await supabaseAdmin.from("ranking_members").insert({ user_id: user.id, ...row, post: defaultPostOf(1) });
-  if (isUniqueViolation(error)) return res.status(409).json({ error: "そのニックネームはもう使われています" });
-  if (error) throw new Error(`ranking_members: ${error.message}`);
-  return res.status(200).json({ ok: true });
-}
-
 async function update(user: User, body: unknown, res: VercelResponse) {
   const v = validateUpdate(body);
   if (!v.ok) return res.status(400).json({ error: v.error });
-  const me = await memberOf(user.id);
-  if (!me) return res.status(404).json({ error: "まだ参加していません" });
-  const sg = await schoolGradeOf(user);
-  if (!sg) return res.status(403).json({ error: "登録した生徒だけが参加できます" });
+  const me = await ensureMember(user);
+  const sg = me ? await schoolGradeOf(user) : null;
+  if (!me || !sg) return res.status(403).json({ error: "登録した生徒だけが参加できます" });
   const patch: Record<string, unknown> = { school: sg.school, grade: sg.grade, updated_at: new Date().toISOString() };
-  const key = v.value.key ?? me.nickname_key;
+  const key = v.value.key !== undefined ? v.value.key : me.nickname_key;
   if (v.value.nickname !== undefined) {
     patch.nickname = v.value.nickname;
-    patch.nickname_key = v.value.key;
+    patch.nickname_key = v.value.key ?? null;
   }
   if (v.value.visible !== undefined) patch.visible = v.value.visible;
-  if (await nicknameTaken(sg.school, sg.grade, key, user.id)) {
+  if (key && (await nicknameTaken(sg.school, sg.grade, key, user.id))) {
     return res.status(409).json({ error: "そのニックネームはもう使われています" });
   }
   const { error } = await supabaseAdmin.from("ranking_members").update(patch).eq("user_id", user.id);
@@ -243,8 +239,8 @@ async function progress(user: User, body: unknown, res: VercelResponse) {
   const nowMs = Date.now();
   const v = validateProgress(body, nowMs);
   if (!v.ok) return res.status(400).json({ error: v.error });
-  const me = await memberOf(user.id);
-  if (!me) return res.status(404).json({ error: "まだ参加していません" });
+  const me = await ensureMember(user);
+  if (!me) return res.status(403).json({ error: "登録した生徒だけが参加できます" });
   if (tooSoon(me.progress_at, nowMs)) return res.status(429).json({ error: "少し時間をおいてください" });
 
   const { data: capRaw, error: capErr } = await supabaseAdmin.rpc("ranking_score_cap", { p_user: user.id });
@@ -304,7 +300,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === "GET") {
       if (action !== "board") return res.status(400).json({ error: "unknown action" });
     } else if (req.method === "POST") {
-      if (action !== "join" && action !== "update" && action !== "progress") return res.status(400).json({ error: "unknown action" });
+      if (action !== "update" && action !== "progress") return res.status(400).json({ error: "unknown action" });
     } else {
       return res.status(405).json({ error: "Method Not Allowed" });
     }
@@ -313,7 +309,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!user) return res.status(401).json({ error: "unauthorized" });
 
     if (action === "board") return await board(user, res);
-    if (action === "join") return await join(user, req.body, res);
     if (action === "update") return await update(user, req.body, res);
     return await progress(user, req.body, res);
   } catch (e) {

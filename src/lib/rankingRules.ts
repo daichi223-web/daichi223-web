@@ -40,8 +40,8 @@ export const NG_WORDS: readonly string[] = [
   'しね', '死ね', 'ころす', '殺す', 'ころせ', '殺せ', 'ばか', '馬鹿', 'あほ', '阿呆', 'きもい', 'きしょい', 'うざい',
   'がいじ', 'ちんこ', 'ちんぽ', 'まんこ', 'うんこ', 'せっくす', 'えろ', 'おっぱい', 'れいぷ',
   'fuck', 'shit', 'bitch', 'sex', 'porn', 'dick',
-  // なりすまし
-  '運営', '管理者', 'admin', '先生',
+  // なりすまし（「匿名」は、ニックネームを入れていない人の表示「匿名 N」と紛れるため）
+  '運営', '管理者', 'admin', '先生', '匿名',
 ];
 
 /** カタカナをひらがなに寄せる */
@@ -72,6 +72,27 @@ export function checkNickname(raw: unknown): NicknameCheck {
   if (URL_RE.test(nickname)) return { ok: false, error: 'URL やメールのような文字は使えません' };
   if (hasNgWord(nickname)) return { ok: false, error: 'そのニックネームは使えません' };
   return { ok: true, nickname, key: nicknameKey(nickname) };
+}
+
+// ---- 匿名の表示（2026-12-09 ユーザー指示「基本全員参加。匿名で。ニックネームを入れたら名前が変わる」） ----
+
+/** ニックネームを入れていない人の表示名 */
+export function anonName(no: number): string {
+  return `匿名 ${no}`;
+}
+
+/**
+ * 匿名の番号：同じ学校・学年の参加者を、参加した順（created_at、同じなら pid）に 1, 2, 3… と数える。
+ * ニックネームを入れた人・出ない人も数に入れる（番号が出る出ないや名前の変更で、ほかの人の番号が変わらないように）
+ */
+export function anonNumbers(rows: readonly { pid: string; createdAt: string }[]): Map<string, number> {
+  const sorted = [...rows].sort((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0) || a.pid.localeCompare(b.pid));
+  return new Map(sorted.map((r, i) => [r.pid, i + 1]));
+}
+
+/** 表示名：ニックネームがあればそれ、無ければ「匿名 N」 */
+export function displayName(nickname: string | null | undefined, anonNo: number | undefined): string {
+  return nickname ? nickname : anonName(anonNo ?? 0);
 }
 
 const DAY_MS = 864e5;

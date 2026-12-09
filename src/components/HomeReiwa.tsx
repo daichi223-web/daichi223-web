@@ -107,7 +107,7 @@ export default function HomeReiwa({
     if (c) setPromotion(c);
   }, [nobleStage?.n]);
 
-  // ランキングに参加している端末だけ、位階の点数を送る（段が変わればすぐ・ほかは5分に1回まで。lib/ranking.ts）。見た目は変えない
+  // 位階の点数をランキングへ送る（登録した生徒は自動で参加。参加できない端末は12時間送らない。段が変わればすぐ・ほかは5分に1回まで。lib/ranking.ts）。見た目は変えない
   useEffect(() => {
     if (!masteryLoading) maybeSyncRankingProgress(rankScore);
   }, [masteryLoading, rankScore]);

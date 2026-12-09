@@ -380,7 +380,7 @@ export default function StatsPage() {
             <ReiwaThemePicker open={showLook} onClose={() => setShowLook(false)} />
 
             {/* ② 簡易表示 — 2 カード (挑戦単語 / 今日の復習)。累計正答率は単独セクションへ */}
-            <section className="grid grid-cols-2 gap-2 mb-6">
+            <section className="grid grid-cols-2 gap-2 mb-2">
               <SummaryCard
                 label="挑戦単語"
                 value={`${overall.uniqueWords}`}
@@ -400,6 +400,20 @@ export default function StatsPage() {
                 fg="var(--rw-tertiary)"
               />
             </section>
+
+            {/* ランキング（出世争い）への入口（2026-12-09 ユーザー指示「挑戦単語と今日の復習の下にもう少し大きく」。pages/RankingPage.tsx） */}
+            <Link
+              to="/ranking"
+              className="mb-6 flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 no-underline hover:brightness-95 active:scale-[0.98] transition"
+              style={{ borderColor: 'var(--rw-primary)', background: 'var(--rw-paper)' }}
+            >
+              <span className="text-3xl leading-none" aria-hidden>🏯</span>
+              <span className="flex-1 min-w-0">
+                <span className="block text-[17px] font-black text-rw-ink" style={{ fontFamily: '"Noto Serif JP", serif' }}>ランキング</span>
+                <span className="block text-[11.5px] text-rw-ink-soft">同じ学年の出世争い・今週と累計の正解数</span>
+              </span>
+              <span className="shrink-0 text-[12px] font-bold" style={{ color: 'var(--rw-primary)' }}>見る ▶</span>
+            </Link>
 
             {/* ③ 装束ダッシュボード — 学習履歴の核 */}
             <section className="mb-6">

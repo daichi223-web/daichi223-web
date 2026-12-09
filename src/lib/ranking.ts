@@ -2,7 +2,9 @@
 //
 // * API の呼び出し（板の読み出し・参加・設定の変更・進みの送信）
 // * 純関数（各ボードの並べ替えと同順位、すぐ上・すぐ下、追い越しの検出、今週の除目、図の座標）
-// * 端末の印（参加した印・最後に送った進み・好敵手）は localStorage（storageKeys.ts に登録）
+// * 端末の印（参加できなかった時刻・最後に送った進み・好敵手）は localStorage（storageKeys.ts に登録）
+// * 参加は自動（2026-12-09 ユーザー指示「基本全員参加。匿名で。ニックネームを入れたら名前が変わる」）。
+//   登録した生徒は、板を開いた・進みを送ったときにサーバーが行を作る。ニックネームが無い人は「匿名 N」で届く
 // supabase と官職の表は使うときに読む（純関数のテストが接続設定なしで動くように・ホームの読み込みを重くしないように）。
 
 import { STORAGE_KEYS } from './storageKeys';
@@ -11,6 +13,13 @@ import { readPromotionHistory } from './promotionHistory';
 import { weekStartJst } from './rankingRules';
 
 export { checkNickname, weekStartJst, NICKNAME_MAX } from './rankingRules';
+
+/** 「今週」「累計」の一覧に出す上位の人数（2026-12-09 ユーザー指示「トップ50でいいかな」） */
+export const BOARD_TOP = 50;
+/** 出世争いの名簿に出す上位の人数（2026-12-09 ユーザー「30くらい？」） */
+export const STAGE_LIST_TOP = 30;
+/** 出世争いの図に線を引く上位の人数（多いと線と名前が重なって読めない。自分・すぐ上・すぐ下・好敵手は別に足す） */
+export const CHART_TOP = 10;
 
 // ---- 型 ---------------------------------------------------------------------------
 
@@ -28,11 +37,11 @@ export type RankPerson = {
   promotions: Promotion[];
 };
 
-export type RankMe = RankPerson & { visible: boolean; hiddenByTeacher: boolean };
+/** named = 自分でニックネームを入れた（false なら nickname は「匿名 N」） */
+export type RankMe = RankPerson & { named: boolean; visible: boolean; hiddenByTeacher: boolean };
 
 export type Board =
   | { status: 'ineligible' }
-  | { status: 'not-joined' }
   | { status: 'joined'; weekStart: string; me: RankMe; people: RankPerson[] };
 
 export type BoardKind = 'week' | 'total' | 'stage';
@@ -90,25 +99,18 @@ export async function fetchBoard(): Promise<Board> {
     if (e instanceof RankingError && e.status === 401) return { status: 'ineligible' };
     throw e;
   }
-  if (resp.status === 401 || resp.status === 403) return { status: 'ineligible' };
+  if (resp.status === 401 || resp.status === 403) {
+    markIneligible(true);
+    return { status: 'ineligible' };
+  }
   if (!resp.ok) throw await errorOf(resp);
   const board = (await resp.json()) as Board;
-  // サーバ側で参加が消えていたら端末の印も外す（よそでやめた・データが消えた）
-  if (board.status === 'not-joined' && isRankingJoined()) setRankingJoined(false);
-  if (board.status === 'joined' && !isRankingJoined()) setRankingJoined(true);
+  markIneligible(board.status === 'ineligible');
   return board;
 }
 
-/** 参加する。うまくいったら端末に印を付け、端末の昇進の記録をいっしょに1回送る */
-export async function joinRanking(nickname: string, score: number): Promise<void> {
-  const resp = await call('POST', { action: 'join', nickname });
-  if (!resp.ok) throw await errorOf(resp);
-  setRankingJoined(true);
-  writeSyncState(null);
-  await syncRankingProgress(score, { force: true }).catch(() => undefined);
-}
-
-export async function updateRanking(patch: { nickname?: string; visible?: boolean }): Promise<void> {
+/** 設定の変更。nickname を null か空にすると匿名に戻る */
+export async function updateRanking(patch: { nickname?: string | null; visible?: boolean }): Promise<void> {
   const resp = await call('POST', { action: 'update', ...patch });
   if (!resp.ok) throw await errorOf(resp);
 }
@@ -132,12 +134,20 @@ function lsSet(key: string, value: string | null): void {
   }
 }
 
-export function isRankingJoined(): boolean {
-  return lsGet(STORAGE_KEYS.rankingJoined) === '1';
+/** 参加できなかった（未登録・お試し・学年の無い登録）端末は、この間は進みを送らない（登録したあとは、ランキングを開けばすぐ外れる） */
+export const INELIGIBLE_RETRY_MS = 12 * 3600e3;
+
+export function isMarkedIneligible(nowMs = Date.now()): boolean {
+  const t = Number(lsGet(STORAGE_KEYS.rankingIneligible));
+  return Number.isFinite(t) && t > 0 && nowMs - t < INELIGIBLE_RETRY_MS;
 }
-export function setRankingJoined(on: boolean): void {
-  lsSet(STORAGE_KEYS.rankingJoined, on ? '1' : null);
-  if (!on) writeSyncState(null);
+function markIneligible(on: boolean): void {
+  if (on) {
+    lsSet(STORAGE_KEYS.rankingIneligible, String(Date.now()));
+    writeSyncState(null);
+  } else {
+    lsSet(STORAGE_KEYS.rankingIneligible, null);
+  }
 }
 
 export type SyncState = { at: number; stageN: number; score: number; post: string; historySent: boolean };
@@ -198,11 +208,12 @@ export function shouldSync(
 let inflight = false;
 
 /**
- * 位階の点数を送る（参加している端末だけ）。まだ送っていなければ端末の昇進の記録（readPromotionHistory）も送る。
+ * 位階の点数を送る（参加できなかった印のある端末は送らない）。サーバーはまだ参加の行が無ければ作る（匿名で参加）。
+ * まだ送っていなければ端末の昇進の記録（readPromotionHistory）も送る。
  * 戻り値：'sent' | 'skip' | 'fail'。失敗しても投げない（画面を止めない）
  */
 export async function syncRankingProgress(score: number, opts: { force?: boolean } = {}): Promise<'sent' | 'skip' | 'fail'> {
-  if (!isRankingJoined() || !Number.isFinite(score)) return 'skip';
+  if (isMarkedIneligible() || !Number.isFinite(score)) return 'skip';
   if (inflight) return 'skip';
   inflight = true;
   try {
@@ -216,9 +227,16 @@ export async function syncRankingProgress(score: number, opts: { force?: boolean
       : readPromotionHistory()
           .filter((r) => r.n >= 1 && r.n <= STAGES.length)
           .map((r) => ({ n: r.n, post: displayPost(STAGES[r.n - 1]), at: new Date(r.timestamp).toISOString() }));
-    const resp = await call('POST', { action: 'progress', score, stageN: stage.n, post, ...(history ? { history } : {}) });
-    if (resp.status === 404) {
-      setRankingJoined(false);
+    let resp: Response;
+    try {
+      resp = await call('POST', { action: 'progress', score, stageN: stage.n, post, ...(history ? { history } : {}) });
+    } catch (e) {
+      // セッションが無い（未登録）
+      if (e instanceof RankingError && e.status === 401) markIneligible(true);
+      return 'fail';
+    }
+    if (resp.status === 401 || resp.status === 403) {
+      markIneligible(true);
       return 'fail';
     }
     if (!resp.ok) return 'fail';
@@ -233,7 +251,7 @@ export async function syncRankingProgress(score: number, opts: { force?: boolean
 
 /** 位階の点数を計算している画面（ホーム・ステータスバー・学習履歴）から呼ぶ。待たない・投げない */
 export function maybeSyncRankingProgress(score: number): void {
-  if (!isRankingJoined()) return;
+  if (isMarkedIneligible()) return;
   void syncRankingProgress(score).catch(() => undefined);
 }
 
@@ -261,7 +279,7 @@ export function rankBoard(people: readonly RankPerson[], kind: BoardKind): Ranke
 }
 
 /** 上位 top 人と、そこに入っていなければ自分の行 */
-export function visibleRows(rows: readonly RankedRow[], mePid: string, top = 30): { top: RankedRow[]; me: RankedRow | null } {
+export function visibleRows(rows: readonly RankedRow[], mePid: string, top = BOARD_TOP): { top: RankedRow[]; me: RankedRow | null } {
   const head = rows.slice(0, top);
   if (head.some((r) => r.person.pid === mePid)) return { top: head, me: null };
   return { top: head, me: rows.find((r) => r.person.pid === mePid) ?? null };
@@ -374,7 +392,8 @@ export function weekStartIso(nowMs: number): string {
 
 // ---- 図の座標 ----------------------------------------------------------------------
 
-export type LineRole = 'me' | 'above' | 'below' | 'rival';
+/** top = 上位の人（CHART_TOP 人まで。細く薄い線） */
+export type LineRole = 'me' | 'above' | 'below' | 'rival' | 'top';
 export type Band = 'kuro' | 'hi' | 'hanada';
 
 /** 帯の色の区分：四位以上＝黒・五位＝緋・六位以下＝縹 */
@@ -422,7 +441,8 @@ export type ChartLayout = {
 export const POST_LABEL_MAX = 4;
 const LABEL_FONT = 8.5;
 
-export type ChartOptions = { nowMs: number; rowH?: number; pxPerDay?: number; minPlotWidth?: number; minRows?: number };
+/** focusPid = 角の官職をすべて出す人（タップで選んだ人。既定は呼ぶ側が自分を渡す） */
+export type ChartOptions = { nowMs: number; rowH?: number; pxPerDay?: number; minPlotWidth?: number; minRows?: number; focusPid?: string | null };
 
 const PAD_L = 10;
 const PAD_R = 76; // 線の終わりにニックネームを書く分
@@ -431,7 +451,8 @@ const AXIS_H = 20;
 
 /**
  * 出世争いの図の座標。縦＝位（上が高い）、横＝日付（JST）。線は階段（横へ進んでから上がる）。
- * 行は線のある段の1つ下〜1つ上（最低 minRows 行）。横は pxPerDay（足りなければ minPlotWidth まで広げる）
+ * 行は線のある段の1つ下〜いちばん上の人の1つ上（2026-12-09 ユーザー指示「縦は今の最上位の一つ上まで」。
+ * 最低 minRows 行。足りなければ下へだけ広げ、上は広げない）。横は pxPerDay（足りなければ minPlotWidth まで広げる）
  */
 export function chartLayout(input: readonly { person: RankPerson; role: LineRole }[], opts: ChartOptions): ChartLayout {
   const rowH = opts.rowH ?? 28;
@@ -452,10 +473,8 @@ export function chartLayout(input: readonly { person: RankPerson; role: LineRole
   }
   let minN = Math.max(1, lo - 1);
   let maxN = Math.min(STAGES.length, hi + 1);
-  while (maxN - minN + 1 < minRows && (maxN < STAGES.length || minN > 1)) {
-    if (maxN < STAGES.length) maxN++;
-    if (maxN - minN + 1 < minRows && minN > 1) minN--;
-  }
+  // 上は最上位の1つ上で必ず止め、足りない行は下へだけ足す
+  while (maxN - minN + 1 < minRows && minN > 1) minN--;
 
   // 横の範囲（JST の日の始まりにそろえる。最低14日）
   let t0 = nowMs;
@@ -528,17 +547,33 @@ export function chartLayout(input: readonly { person: RankPerson; role: LineRole
       return { x: xOf(o.at), y: by?.y ?? yOf(o.stageN), text: `${o.byName}が${o.overName}を追い越した` };
     });
 
-  // 角の官職：縦書きで、角の右上に、下端を角の少し上にそろえて置く。自分の線→ほかの線の順に、重なるものは出さない
-  const boxes: { x0: number; x1: number; y0: number; y1: number }[] = [];
+  // 角の官職：縦書きで、角の右上に、下端を角の少し上にそろえて置く（国語便覧の「貴族の出世の例」の形）。
+  // 出すのは「選んだ人」（focusPid）と自分の線だけ（全員に出すと重なって読めない。2026-12-09 ユーザーと相談）。
+  // 選んだ人→自分の順に置き、線の終わりの名前や先に置いた字と重なるものは出さない
+  const boxes: { x0: number; x1: number; y0: number; y1: number }[] = lines.map((l) => ({
+    x0: l.end.x + 3,
+    x1: l.end.x + 7 + Math.min(l.nickname.length, 7) * 10,
+    y0: l.nameY - 8,
+    y1: l.nameY + 5,
+  }));
   const labels: ChartLayout['labels'] = [];
-  const ordered = [...lines].sort((a, b) => (a.role === 'me' ? 0 : 1) - (b.role === 'me' ? 0 : 1));
+  const focus = opts.focusPid ?? null;
+  const ordered = lines
+    .filter((l) => l.pid === focus || l.role === 'me')
+    .sort((a, b) => (a.pid === focus ? 0 : 1) - (b.pid === focus ? 0 : 1));
   for (const line of ordered) {
     for (const p of line.points.slice(1)) {
       const text = p.post.length > POST_LABEL_MAX ? p.post.slice(0, POST_LABEL_MAX) : p.post;
-      const box = { x0: p.x + 2, x1: p.x + 3 + LABEL_FONT + 2, y0: p.y - 4 - text.length * (LABEL_FONT + 1), y1: p.y - 2 };
-      if (boxes.some((b) => box.x0 < b.x1 && b.x0 < box.x1 && box.y0 < b.y1 && b.y0 < box.y1)) continue;
+      const y0 = p.y - 4 - text.length * (LABEL_FONT + 1);
+      const hit = (box: { x0: number; x1: number; y0: number; y1: number }) =>
+        boxes.some((q) => box.x0 < q.x1 && q.x0 < box.x1 && box.y0 < q.y1 && q.y0 < box.y1);
+      // 角の右上に置く。重なれば左上（縦の線は角の下から来るので、角の上は左右とも空いている）。どちらも重なれば出さない
+      const right = { x0: p.x + 2, x1: p.x + 3 + LABEL_FONT + 2, y0, y1: p.y - 2 };
+      const left = { x0: p.x - 3 - LABEL_FONT - 2, x1: p.x - 2, y0, y1: p.y - 2 };
+      const box = !hit(right) ? right : !hit(left) ? left : null;
+      if (!box) continue;
       boxes.push(box);
-      labels.push({ pid: line.pid, role: line.role, x: p.x + 7, y: p.y - 4, text });
+      labels.push({ pid: line.pid, role: line.role, x: box === right ? p.x + 7 : p.x - 7, y: p.y - 4, text });
     }
   }
 

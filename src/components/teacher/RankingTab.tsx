@@ -9,7 +9,9 @@ type Row = {
   grade: number;
   cls: number | null;
   num: number | null;
-  nickname: string;
+  nickname: string | null;
+  /** 生徒の画面の「匿名 N」の N（ニックネームが無い人はこの名前で出る） */
+  anonNo: number | null;
   stageN: number;
   rank: string;
   post: string | null;
@@ -20,6 +22,9 @@ type Row = {
   updatedAt: string;
 };
 type CallAPI = (path: string, body?: unknown) => Promise<any>;
+
+/** 生徒の画面に出ている名前（ニックネームが無ければ「匿名 N」） */
+const shownName = (r: Row) => r.nickname ?? `匿名 ${r.anonNo ?? "?"}`;
 type Filter = "all" | "shown" | "hidden";
 
 const FILTERS: { value: Filter; label: string }[] = [
@@ -70,7 +75,7 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
     return (rows ?? []).filter((r) => {
       if (filter === "shown" && (r.hiddenByTeacher || !r.visible)) return false;
       if (filter === "hidden" && !r.hiddenByTeacher) return false;
-      return !k || r.nickname.toLowerCase().includes(k) || who(r).toLowerCase().includes(k);
+      return !k || shownName(r).toLowerCase().includes(k) || who(r).toLowerCase().includes(k);
     });
   }, [rows, filter, q]);
 
@@ -78,7 +83,7 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
     <div className="bg-white rounded-lg shadow p-4">
       <h2 className="text-lg font-bold text-slate-800 mb-1">ランキング</h2>
       <p className="text-xs text-slate-500 mb-3">
-        ランキング（出世争い）に参加した生徒です。生徒どうしには ニックネーム・位・点数・正解数だけが見えます。
+        ランキング（出世争い）に参加している生徒です。登録した生徒は、ランキングを開くかアプリを使うと自動で参加し、ニックネームを入れるまでは「匿名 N」で出ます。生徒どうしには 名前（ニックネームか匿名 N）・位・点数・正解数だけが見えます。
         ふさわしくないニックネームは「非表示にする」で、ほかの生徒の画面から外せます（本人の画面には残り、外されたことが表示されます）。
       </p>
 
@@ -127,7 +132,9 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
               {shown.map((r) => (
                 <tr key={r.pid} className={r.hiddenByTeacher ? "bg-amber-50" : undefined}>
                   <td className="py-1.5 pr-3 whitespace-nowrap text-slate-700">{who(r)}</td>
-                  <td className="py-1.5 pr-3 font-medium text-slate-800 break-all">{r.nickname}</td>
+                  <td className="py-1.5 pr-3 font-medium break-all">
+                    {r.nickname ? <span className="text-slate-800">{r.nickname}</span> : <span className="text-slate-400">{shownName(r)}（ニックネームなし）</span>}
+                  </td>
                   <td className="py-1.5 pr-3 whitespace-nowrap text-slate-700">
                     {r.rank}
                     {r.post && <span className="text-slate-500">・{r.post}</span>}

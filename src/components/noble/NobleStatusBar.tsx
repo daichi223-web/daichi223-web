@@ -47,7 +47,7 @@ export default function NobleStatusBar({
     recordPromotion(stage.n);
   }, [stage.n]);
 
-  // ランキングに参加している端末だけ、位階の点数を送る（lib/ranking.ts）
+  // 位階の点数をランキングへ送る（登録した生徒は自動で参加。lib/ranking.ts）
   useEffect(() => {
     maybeSyncRankingProgress(score);
   }, [score]);

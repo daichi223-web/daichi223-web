@@ -10,6 +10,7 @@ import { requireStaff } from "./_requireStaff.js";
 import { loadIdentities, type Ident } from "./_usageIdentity.js";
 import { validateHidden } from "./_rankingInput.js";
 import { STAGES, rankFullName } from "../src/lib/nobleData.js";
+import { anonNumbers } from "../src/lib/rankingRules.js";
 
 function fail(res: VercelResponse, e: unknown) {
   const msg = e instanceof Error ? e.message : String(e);
@@ -20,7 +21,7 @@ function fail(res: VercelResponse, e: unknown) {
 type Row = {
   user_id: string;
   pid: string;
-  nickname: string;
+  nickname: string | null;
   visible: boolean;
   hidden_by_teacher: boolean;
   school: string;
@@ -53,6 +54,16 @@ export async function listRankingMembers(req: VercelRequest, res: VercelResponse
     } catch {
       // 組・番号が引けなくても一覧は返す（学校・学年は表に持っている）
     }
+    // 生徒の画面と同じ匿名の番号（学校・学年ごとに参加した順）
+    const groups = new Map<string, Row[]>();
+    for (const m of members) {
+      const k = `${m.school}|${m.grade}`;
+      groups.set(k, [...(groups.get(k) ?? []), m]);
+    }
+    const anonNo = new Map<string, number>();
+    for (const g of groups.values()) {
+      for (const [pid, no] of anonNumbers(g.map((m) => ({ pid: m.pid, createdAt: m.created_at })))) anonNo.set(pid, no);
+    }
     const rows = members
       .map((m) => {
         const id = identity.get(m.user_id);
@@ -63,6 +74,7 @@ export async function listRankingMembers(req: VercelRequest, res: VercelResponse
           cls: id?.cls ?? null,
           num: id?.num ?? null,
           nickname: m.nickname,
+          anonNo: anonNo.get(m.pid) ?? null,
           stageN: m.stage_n,
           rank: rankFullName(STAGES[m.stage_n - 1]?.rank ?? ""),
           post: m.post,

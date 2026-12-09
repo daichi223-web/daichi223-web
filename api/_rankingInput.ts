@@ -12,19 +12,18 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const obj = (raw: unknown) => (raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
 
-// ---- join / update ---------------------------------------------------------------
+// ---- update ------------------------------------------------------------------------
+// 参加は自動（ランキングを開いた・進みを送ったとき）なので join は無い。ニックネームは null か空で消す（匿名に戻る）
 
-export function validateJoin(raw: unknown): Result<{ nickname: string; key: string }> {
-  const c = checkNickname(obj(raw).nickname);
-  return c.ok ? { ok: true, value: { nickname: c.nickname, key: c.key } } : { ok: false, error: c.error };
-}
-
-export type UpdateInput = { nickname?: string; key?: string; visible?: boolean };
+export type UpdateInput = { nickname?: string | null; key?: string | null; visible?: boolean };
 
 export function validateUpdate(raw: unknown): Result<UpdateInput> {
   const b = obj(raw);
   const out: UpdateInput = {};
-  if (b.nickname !== undefined) {
+  if (b.nickname === null || (typeof b.nickname === "string" && b.nickname.trim() === "")) {
+    out.nickname = null;
+    out.key = null;
+  } else if (b.nickname !== undefined) {
     const c = checkNickname(b.nickname);
     if (!c.ok) return { ok: false, error: c.error };
     out.nickname = c.nickname;

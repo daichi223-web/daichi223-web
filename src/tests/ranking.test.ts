@@ -1,13 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   rankBoard, visibleRows, neighborsOf, findOvertakes, weeklyJimoku, jimokuText, chartLayout, stepsOf,
-  toggleRival, shouldSync, bandOf, weekStartIso, type RankPerson,
+  toggleRival, shouldSync, bandOf, weekStartIso, BOARD_TOP, STAGE_LIST_TOP, type RankPerson,
 } from '../lib/ranking';
 import {
-  checkNickname, nicknameKey, weekStartJst, scoreCapFor, hasNgWord, HISTORY_FROM_MS,
+  checkNickname, nicknameKey, weekStartJst, scoreCapFor, hasNgWord, HISTORY_FROM_MS, anonNumbers, displayName,
 } from '../lib/rankingRules';
 import {
-  validateJoin, validateUpdate, validateProgress, planProgress, planPromotions, isPostOfStage, postFor,
+  validateUpdate, validateProgress, planProgress, planPromotions, isPostOfStage, postFor,
   defaultPostOf, historyAt, tooSoon, validateHidden,
 } from '../../api/_rankingInput';
 import { STAGE_MIN_SCORE } from '../lib/nobleData';
@@ -54,8 +54,11 @@ describe('ニックネームの検査', () => {
     expect(nicknameKey('たろう')).not.toBe(nicknameKey('タロウ'));
   });
   it('API の入力検査', () => {
-    expect(validateJoin({ nickname: 'ゆき' })).toEqual({ ok: true, value: { nickname: 'ゆき', key: 'ゆき' } });
-    expect(validateJoin({}).ok).toBe(false);
+    // 参加は自動（join は無い）。ニックネームは update で入れ、null か空で消す（匿名に戻る）
+    expect(validateUpdate({ nickname: 'ゆき' })).toEqual({ ok: true, value: { nickname: 'ゆき', key: 'ゆき' } });
+    expect(validateUpdate({ nickname: null })).toEqual({ ok: true, value: { nickname: null, key: null } });
+    expect(validateUpdate({ nickname: '  ' })).toEqual({ ok: true, value: { nickname: null, key: null } });
+    expect(validateUpdate({ nickname: '匿名 3' }).ok).toBe(false);
     expect(validateUpdate({ visible: false })).toEqual({ ok: true, value: { visible: false } });
     expect(validateUpdate({ visible: 'no' }).ok).toBe(false);
     expect(validateUpdate({}).ok).toBe(false);
@@ -153,11 +156,15 @@ describe('ボードの並べ替え', () => {
     expect(rankBoard(people, 'stage').map((r) => r.person.pid)).toEqual(['c', 'b', 'a', 'd']);
   });
   it('上位30人＋離れていれば自分', () => {
-    const many = Array.from({ length: 40 }, (_, i) => person(`p${String(i).padStart(2, '0')}`, { total: 100 - i }));
+    const many = Array.from({ length: 60 }, (_, i) => person(`p${String(i).padStart(2, '0')}`, { total: 100 - i }));
     const rows = rankBoard(many, 'total');
-    expect(visibleRows(rows, 'p35')).toMatchObject({ me: { rank: 36 } });
-    expect(visibleRows(rows, 'p35').top).toHaveLength(30);
+    // 既定は上位50人（BOARD_TOP）＋入っていなければ自分
+    expect(visibleRows(rows, 'p55')).toMatchObject({ me: { rank: 56 } });
+    expect(visibleRows(rows, 'p55').top).toHaveLength(BOARD_TOP);
     expect(visibleRows(rows, 'p03').me).toBeNull();
+    // 出世争いの名簿は30人（STAGE_LIST_TOP）
+    expect(visibleRows(rows, 'p35', STAGE_LIST_TOP)).toMatchObject({ me: { rank: 36 } });
+    expect(visibleRows(rows, 'p35', STAGE_LIST_TOP).top).toHaveLength(STAGE_LIST_TOP);
   });
   it('すぐ上・すぐ下', () => {
     const rows = rankBoard(people, 'stage');
@@ -197,19 +204,27 @@ describe('昇進の線・追い越し・今週の除目', () => {
   it('図の座標：上が高い位・行の範囲・帯の色', () => {
     const L = chartLayout([{ person: a, role: 'me' }, { person: b, role: 'above' }], { nowMs: now });
     expect(L.rows[0].n).toBeGreaterThan(L.rows[L.rows.length - 1].n);
-    expect(L.rows.length).toBeGreaterThanOrEqual(7);
+    expect(L.rows.length).toBe(5); // 1段目〜いちばん上の人（4段目）の1つ上。下が尽きても上へは足さない
     expect(L.rows.every((r, i) => i === 0 || r.y > L.rows[i - 1].y)).toBe(true);
     const me = L.lines.find((l) => l.role === 'me')!;
     expect(me.points.map((p) => p.n)).toEqual([1, 2, 3, 4]);
     expect(me.d.startsWith('M')).toBe(true);
     expect(me.end.x).toBeCloseTo(L.nowX);
     expect(L.marks).toHaveLength(1);
-    // 角の官職：自分の線は全部、ほかの線は重ならないものだけ
+    // 角の官職：自分の線は全部（線の終わりの名前と重なる角は左上へ）。選んでいない人の線には出さない
     expect(L.labels.filter((l) => l.role === 'me').map((l) => l.text)).toEqual(['少録', '大允', '下国守']);
     expect(L.labels.length).toBeLessThanOrEqual(5);
     expect(L.width).toBeGreaterThan(200);
     expect(L.ticks.length).toBeGreaterThan(3); // 月の目盛り
     expect([bandOf(1), bandOf(7), bandOf(8), bandOf(11), bandOf(12), bandOf(21)]).toEqual(['hanada', 'hanada', 'hi', 'hi', 'kuro', 'kuro']);
+  });
+  it('図：縦はいちばん上の人の1つ上まで・タップで選んだ人の官職を出す', () => {
+    const top = Math.max(a.stageN, b.stageN);
+    const L = chartLayout([{ person: a, role: 'me' }, { person: b, role: 'top' }], { nowMs: now });
+    expect(L.rows[0].n).toBe(top + 1);
+    expect(L.labels.some((l) => l.pid === b.pid)).toBe(false);
+    const F = chartLayout([{ person: a, role: 'me' }, { person: b, role: 'top' }], { nowMs: now, focusPid: b.pid });
+    expect(F.labels.some((l) => l.pid === b.pid)).toBe(true);
   });
 });
 
@@ -225,5 +240,25 @@ describe('進みを送るかどうか（端末）', () => {
     expect(shouldSync(st, { score: 160, stageN: 5, post: '上国介' }, now + 5 * 60e3)).toBe(true);
     // 読み込み途中の低い点数は送らない
     expect(shouldSync(st, { score: 0, stageN: 1, post: '雑任' }, now + 3600e3)).toBe(false);
+  });
+});
+
+describe('匿名の表示（基本全員参加）', () => {
+  it('参加した順に 1, 2, 3…（同じ時刻なら pid の順）', () => {
+    const m = anonNumbers([
+      { pid: 'c', createdAt: '2026-12-09T03:00:00Z' },
+      { pid: 'b', createdAt: '2026-12-09T01:00:00Z' },
+      { pid: 'a', createdAt: '2026-12-09T03:00:00Z' },
+    ]);
+    expect([m.get('b'), m.get('a'), m.get('c')]).toEqual([1, 2, 3]);
+  });
+  it('ニックネームがあればそれ、無ければ「匿名 N」', () => {
+    expect(displayName('ゆき', 4)).toBe('ゆき');
+    expect(displayName(null, 4)).toBe('匿名 4');
+    expect(displayName('', 2)).toBe('匿名 2');
+  });
+  it('「匿名」はニックネームに使えない', () => {
+    expect(checkNickname('匿名 1').ok).toBe(false);
+    expect(checkNickname('とくめい').ok).toBe(true);
   });
 });
