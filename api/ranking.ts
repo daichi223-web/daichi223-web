@@ -191,41 +191,50 @@ async function correctCounts(key: string, userIds: string[], weekStartIso: strin
 const BACKFILL_TTL_MS = 10 * 60e3;
 const backfilledAt = new Map<string, number>();
 
-async function backfillMembers(school: string, grade: number): Promise<void> {
-  const key = `${school}|${grade}`;
+async function backfillMembers(): Promise<void> {
+  // 速くするため（2026-12-09 ユーザー「ランキングの読み込みに時間がかかる」）：行がまだ無い人のプロフィールだけを復号し、
+  // 学校・学年を問わず全員分の行を一度に作る。2回目からは行の無い人（新しく登録した人・学年の無い人・先生）だけを見る
+  const key = "all";
   const last = backfilledAt.get(key) ?? 0;
   if (Date.now() - last < BACKFILL_TTL_MS) return;
   backfilledAt.set(key, Date.now());
   try {
-    const profiles: { id: string; profile_enc: string | null; cohort: string | null }[] = [];
-    for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabaseAdmin.from("profiles").select("id, profile_enc, cohort").order("id", { ascending: true }).range(from, from + 999);
-      if (error) throw new Error(`profiles: ${error.message}`);
-      profiles.push(...((data ?? []) as typeof profiles));
-      if (!data || data.length < 1000) break;
-    }
-    const encKey = await getEncryptionKey();
-    const want: string[] = [];
-    for (const pr of profiles) {
-      if (!pr.profile_enc || schoolCode(pr.cohort) !== school) continue;
-      const plain = await decrypt(pr.profile_enc, encKey);
-      if (!plain) continue;
-      try {
-        const o = JSON.parse(plain) as { grade?: unknown; role?: unknown; email?: unknown };
-        if (o.role === "teacher" || (typeof o.email === "string" && isTeacherEmail(o.email))) continue;
-        if (o.grade === grade) want.push(pr.id);
-      } catch {
-        // 読めないプロフィールは飛ばす
-      }
-    }
-    if (want.length === 0) return;
     const have = new Set<string>();
-    for (let i = 0; i < want.length; i += 200) {
-      const { data, error } = await supabaseAdmin.from("ranking_members").select("user_id").in("user_id", want.slice(i, i + 200));
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabaseAdmin.from("ranking_members").select("user_id").order("user_id", { ascending: true }).range(from, from + 999);
       if (error) throw new Error(`ranking_members: ${error.message}`);
       for (const r of (data ?? []) as { user_id: string }[]) have.add(r.user_id);
+      if (!data || data.length < 1000) break;
     }
-    const rows = want.filter((id) => !have.has(id)).map((id) => ({ user_id: id, school, grade, post: defaultPostOf(1) }));
+    const ids: { id: string; cohort: string | null }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabaseAdmin.from("profiles").select("id, cohort").not("profile_enc", "is", null).order("id", { ascending: true }).range(from, from + 999);
+      if (error) throw new Error(`profiles: ${error.message}`);
+      ids.push(...((data ?? []) as typeof ids));
+      if (!data || data.length < 1000) break;
+    }
+    const missing = ids.filter((p) => !have.has(p.id));
+    if (missing.length === 0) return;
+    const encKey = await getEncryptionKey();
+    const rows: { user_id: string; school: string; grade: number; post: string }[] = [];
+    for (let i = 0; i < missing.length; i += 200) {
+      const { data, error } = await supabaseAdmin.from("profiles").select("id, profile_enc, cohort").in("id", missing.slice(i, i + 200).map((p) => p.id));
+      if (error) throw new Error(`profiles: ${error.message}`);
+      for (const pr of (data ?? []) as { id: string; profile_enc: string | null; cohort: string | null }[]) {
+        if (!pr.profile_enc) continue;
+        const plain = await decrypt(pr.profile_enc, encKey);
+        if (!plain) continue;
+        try {
+          const o = JSON.parse(plain) as { grade?: unknown; role?: unknown; email?: unknown };
+          if (o.role === "teacher" || (typeof o.email === "string" && isTeacherEmail(o.email))) continue;
+          const g = typeof o.grade === "number" && Number.isInteger(o.grade) && o.grade >= 1 && o.grade <= 6 ? o.grade : null;
+          if (g === null) continue;
+          rows.push({ user_id: pr.id, school: schoolCode(pr.cohort), grade: g, post: defaultPostOf(1) });
+        } catch {
+          // 読めないプロフィールは飛ばす
+        }
+      }
+    }
     for (let i = 0; i < rows.length; i += 200) {
       const chunk = rows.slice(i, i + 200);
       const { error } = await supabaseAdmin.from("ranking_members").upsert(chunk, { onConflict: "user_id", ignoreDuplicates: true });
@@ -332,7 +341,7 @@ async function readRecords(
 ): Promise<{ week: RecordPeriod[]; month: RecordPeriod[] }> {
   const out: { week: RecordPeriod[]; month: RecordPeriod[] } = { week: [], month: [] };
   try {
-    for (const period of ["week", "month"] as const) {
+    await Promise.all((["week", "month"] as const).map(async (period) => {
       const limit = period === "week" ? RECORD_SHOW_WEEKS : RECORD_SHOW_MONTHS;
       const { data: ps, error } = await supabaseAdmin
         .from("ranking_record_periods")
@@ -344,7 +353,7 @@ async function readRecords(
         .limit(limit);
       if (error) throw new Error(`ranking_record_periods: ${error.message}`);
       const starts = ((ps ?? []) as { period_start: string }[]).map((r) => r.period_start);
-      if (starts.length === 0) continue;
+      if (starts.length === 0) return;
       const { data, error: e2 } = await supabaseAdmin
         .from("ranking_records")
         .select("period_start, place, correct, user_id, ranking_members(pid, nickname, visible, hidden_by_teacher)")
@@ -376,7 +385,7 @@ async function readRecords(
         by.set(r.period_start, list);
       }
       out[period] = starts.map((start) => ({ start, rows: by.get(start) ?? [] }));
-    }
+    }));
   } catch (e) {
     console.error("[ranking] read records", e instanceof Error ? e.message : e);
   }
@@ -384,7 +393,7 @@ async function readRecords(
 }
 
 async function readBoard(school: string, grade: number, selfId: string | null) {
-  await backfillMembers(school, grade);
+  await backfillMembers();
 
   // 同じ学校・学年の参加者（1000行ずつ）
   const members: MemberRow[] = [];
@@ -410,31 +419,39 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
   const monthStartMs = monthStartJst(nowMs);
   const weekStart = new Date(weekStartMs).toISOString();
   const monthStart = new Date(monthStartMs).toISOString();
-  const counts = await correctCounts(`${school}|${grade}|${weekStart}|${monthStart}`, ids, weekStart, monthStart);
-
-  // 終わった週・月の上位10人を決めて残し、これまでの記録を読む
-  await closeRecords(school, grade, members.map((m) => m.user_id), weekStartMs, monthStartMs);
-  const records = await readRecords(school, grade, selfId, anonNo);
-
-  // 昇進の記録（同じ学校・学年の参加者の分。1000行ずつ）
-  const promos = new Map<string, [number, string, string][]>();
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabaseAdmin
-      .from("ranking_promotions")
-      .select("user_id, stage_n, post, at, ranking_members!inner(school, grade)")
-      .eq("ranking_members.school", school)
-      .eq("ranking_members.grade", grade)
-      .order("user_id", { ascending: true })
-      .order("stage_n", { ascending: true })
-      .range(from, from + 999);
-    if (error) throw new Error(`ranking_promotions: ${error.message}`);
-    for (const r of (data ?? []) as { user_id: string; stage_n: number; post: string | null; at: string }[]) {
-      const list = promos.get(r.user_id) ?? [];
-      list.push([r.stage_n, new Date(r.at).toISOString(), r.post ?? defaultPostOf(r.stage_n)]);
-      promos.set(r.user_id, list);
+  // 正解数・記録・昇進の記録は互いに関係しないので、同時に読む（2026-12-09 読み込みを速くする）
+  const loadPromos = async () => {
+    // 昇進の記録（同じ学校・学年の参加者の分。1000行ずつ）
+    const promos = new Map<string, [number, string, string][]>();
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabaseAdmin
+        .from("ranking_promotions")
+        .select("user_id, stage_n, post, at, ranking_members!inner(school, grade)")
+        .eq("ranking_members.school", school)
+        .eq("ranking_members.grade", grade)
+        .order("user_id", { ascending: true })
+        .order("stage_n", { ascending: true })
+        .range(from, from + 999);
+      if (error) throw new Error(`ranking_promotions: ${error.message}`);
+      for (const r of (data ?? []) as { user_id: string; stage_n: number; post: string | null; at: string }[]) {
+        const list = promos.get(r.user_id) ?? [];
+        list.push([r.stage_n, new Date(r.at).toISOString(), r.post ?? defaultPostOf(r.stage_n)]);
+        promos.set(r.user_id, list);
+      }
+      if (!data || data.length < 1000) break;
     }
-    if (!data || data.length < 1000) break;
-  }
+    return promos;
+  };
+  const loadRecords = async () => {
+    // 終わった週・月の上位10人を決めて残し、これまでの記録を読む
+    await closeRecords(school, grade, members.map((m) => m.user_id), weekStartMs, monthStartMs);
+    return await readRecords(school, grade, selfId, anonNo);
+  };
+  const [counts, records, promos] = await Promise.all([
+    correctCounts(`${school}|${grade}|${weekStart}|${monthStart}`, ids, weekStart, monthStart),
+    loadRecords(),
+    loadPromos(),
+  ]);
 
   const view = (m: MemberRow) => ({
     pid: m.pid,

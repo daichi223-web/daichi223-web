@@ -131,7 +131,34 @@ export async function fetchBoard(grade?: number): Promise<Board> {
   const board = (await resp.json()) as Board;
   // 参加者でない端末（未登録・先生）は進みを送らない
   markIneligible(board.status !== 'joined');
+  writeBoardCache(board, grade);
   return board;
+}
+
+// ---- 最後に読んだ板（開いた直後にすぐ出す。2026-12-09 ユーザー「ランキングの読み込みに時間がかかる」） ----
+const BOARD_CACHE_MAX_MS = 7 * 864e5;
+
+function writeBoardCache(board: Board, grade?: number): void {
+  if (board.status === 'ineligible') return;
+  try {
+    localStorage.setItem(STORAGE_KEYS.rankingBoardCache, JSON.stringify({ at: Date.now(), grade: grade ?? null, board }));
+  } catch {
+    // 入らなくても画面は動く
+  }
+}
+
+/** 最後に読んだ板（学年を選んで読んだ板は、同じ学年を開くときだけ使う） */
+export function readBoardCache(grade?: number): Board | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.rankingBoardCache);
+    if (!raw) return null;
+    const c = JSON.parse(raw) as { at: number; grade: number | null; board: Board };
+    if (!c?.board || typeof c.at !== 'number' || Date.now() - c.at > BOARD_CACHE_MAX_MS) return null;
+    if ((c.grade ?? null) !== (grade ?? null)) return null;
+    return c.board;
+  } catch {
+    return null;
+  }
 }
 
 /** 設定の変更。nickname を null か空にすると匿名に戻る */

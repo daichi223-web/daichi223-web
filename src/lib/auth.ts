@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { ensureAnonSession, resetAnonSessionCache } from './anonAuth';
 import { clearProfileCache } from './profile';
+import { STORAGE_KEYS } from './storageKeys';
 import { DOMAIN_HINT, emailDomainOk } from './schools';
 
 /**
@@ -120,6 +121,13 @@ export async function changePassword(password: string): Promise<AuthResult> {
 export async function signOutToAnonymous(): Promise<void> {
   await supabase.auth.signOut();
   clearProfileCache();
+  // 共用PCで次の人に前の人のランキング・出家の印を出さない
+  try {
+    localStorage.removeItem(STORAGE_KEYS.rankingBoardCache);
+    localStorage.removeItem(STORAGE_KEYS.rankingShukke);
+  } catch {
+    // 消せなくても続ける
+  }
   resetAnonSessionCache();
   await ensureAnonSession();
 }

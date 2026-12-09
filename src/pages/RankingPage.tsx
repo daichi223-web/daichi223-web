@@ -5,7 +5,7 @@ import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readPeakTiers } from '@/lib/peakTiers';
 import {
   BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
-  countOf, findOvertakes, jimokuText, jstMonthDay, type Records, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
+  countOf, findOvertakes, readBoardCache, jimokuText, jstMonthDay, type Records, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
   visibleRows, weeklyJimoku, writeRivals,
   type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
 } from '@/lib/ranking';
@@ -36,7 +36,9 @@ function localScore(): number {
 const rankName = (n: number) => rankFullName(STAGES[n - 1]?.rank ?? '');
 
 export default function RankingPage() {
-  const [board, setBoard] = useState<Board | null>(null);
+  // 最後に読んだ板をすぐ出し、裏で読み直す（2026-12-09 ユーザー「ランキングの読み込みに時間がかかる」）
+  const [board, setBoard] = useState<Board | null>(() => readBoardCache());
+  const [refreshing, setRefreshing] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<BoardKind>('week');
   const [rivals, setRivals] = useState<string[]>(() => readRivals());
@@ -44,6 +46,7 @@ export default function RankingPage() {
 
   const load = useCallback(async (grade?: number) => {
     setErr(null);
+    setRefreshing(true);
     try {
       const b = await fetchBoard(grade);
       setBoard(b);
@@ -51,14 +54,16 @@ export default function RankingPage() {
       if (b.status === 'joined') writeShukke(!b.me.visible && !b.me.hiddenByTeacher);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
   useEffect(() => {
-    // 開いたときに進みを送ってから読む（まだ参加の行が無ければ、ここでサーバーが匿名で作る。送れなくても読む）
+    // 進みの送信と板の読み込みを同時に始める（待ち合わせない）。進みを送れたら、自分の位を新しくするためにもう一度読む
     void (async () => {
-      await syncRankingProgress(localScore()).catch(() => undefined);
-      await load();
+      const [sent] = await Promise.all([syncRankingProgress(localScore()).catch(() => 'fail' as const), load()]);
+      if (sent === 'sent') await load();
     })();
   }, [load]);
 
@@ -95,6 +100,7 @@ export default function RankingPage() {
           </div>
         )}
         {!board && !err && <p className="text-[13px] text-rw-ink-soft">読み込み中…</p>}
+        {board && refreshing && !err && <p className="text-[11px] text-rw-ink-soft mb-2" role="status">新しい順位を読み込み中…（前に開いたときの順位を出しています）</p>}
         {board?.status === 'ineligible' && <Ineligible />}
         {board?.status === 'joined' && (
           <Joined board={board} tab={tab} setTab={setTab} rivals={rivals} onRival={onRival} note={note} reload={load} />
