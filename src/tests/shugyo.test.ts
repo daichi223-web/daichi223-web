@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SHUGYO_STEPS, nextShugyo, shugyoStepOf } from '../lib/shugyo';
+import { SHUGYO_STEPS, nextShugyo, shugyoProgress, shugyoStepOf } from '../lib/shugyo';
 
 describe('修行の道', () => {
   it('16段で、点数は下から上へ増える', () => {
@@ -15,5 +15,10 @@ describe('修行の道', () => {
     expect(nextShugyo(10)).toMatchObject({ need: 5 });
     expect(shugyoStepOf(3960).name).toBe('大僧正');
     expect(nextShugyo(3960)).toBeNull();
+  });
+  it('次の段までの進み', () => {
+    expect(shugyoProgress(0)).toMatchObject({ progress: 0, need: 15 });
+    expect(shugyoProgress(60).progress).toBe(50); // 伝灯住位40〜伝灯満位80 のまん中
+    expect(shugyoProgress(3960)).toMatchObject({ next: null, progress: 100 });
   });
 });

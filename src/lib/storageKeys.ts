@@ -20,6 +20,7 @@ export const STORAGE_KEYS = {
   manabinaoshiTerms: 'kobun.manabinaoshi.terms', // 学び始め: 「文法用語になれる」48語の済んだカードと最初の正誤（lib/kobun/grammarTerms）
   rankingIneligible: 'kobun.ranking.ineligible', // ランキング: 参加できなかった時刻（ms。lib/ranking.ts。12時間は進みを送らない。参加は自動＝2026-12-09）
   rankingSync: 'kobun.ranking.sync',            // ランキング: 最後に送った進み（{at, stageN, score, post, historySent}。送りすぎ対策。lib/ranking.ts）
+  rankingShukke: 'kobun.ranking.shukke',        // ランキング: 出家中なら '1'（ホームと学習履歴の位階を修行の段に替える。RankingPage が板を読んだとき・出家／還俗のときに書く。lib/shugyo.ts）
   rankingRivals: 'kobun.ranking.rivals',        // ランキング: 自分で選んだ好敵手（pid の配列・最大2人。lib/ranking.ts）
 
   // === 表示設定 (任意で export/import) ===

@@ -12,7 +12,9 @@
 //   * 僧綱 = 僧正（大僧正・僧正・権僧正）・僧都（大僧都・権大僧都・小僧都・権小僧都）・律師（Wikipedia en "Sōkan"）
 //   * 864年から 法印・法眼・法橋 を僧正・僧都・律師に当てた（JAANUS「僧位」）。
 //     貞観6年に常暁らが初めて「法橋上人位権律師」（大正大学 常暁の入唐求法）、「権僧正法印大和尚位」遍照（日本三代実録）
+import { useEffect, useState } from 'react';
 import { STAGE_MIN_SCORE } from './nobleData';
+import { STORAGE_KEYS } from './storageKeys';
 
 export type ShugyoStep = {
   n: number;
@@ -65,4 +67,50 @@ export function shugyoStepOf(score: number): ShugyoStep {
 export function nextShugyo(score: number): { step: ShugyoStep; need: number } | null {
   const next = SHUGYO_STEPS.find((s) => s.minScore > score);
   return next ? { step: next, need: next.minScore - score } : null;
+}
+
+/** 次の段までの進み（0〜100。いちばん上なら 100） */
+export function shugyoProgress(score: number): { step: ShugyoStep; next: ShugyoStep | null; need: number; progress: number } {
+  const step = shugyoStepOf(score);
+  const nx = nextShugyo(score);
+  if (!nx) return { step, next: null, need: 0, progress: 100 };
+  const span = nx.step.minScore - step.minScore;
+  return { step, next: nx.step, need: nx.need, progress: Math.max(0, Math.min(100, Math.floor(((score - step.minScore) / span) * 100))) };
+}
+
+// ---- 出家しているか（この端末に覚える。ランキングの画面が板を読んだとき・出家／還俗のときに書く） ----
+const SHUKKE_EVENT = 'kobun:shukke';
+
+export function readShukke(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.rankingShukke) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function writeShukke(on: boolean): void {
+  try {
+    if (on === readShukke()) return;
+    if (on) localStorage.setItem(STORAGE_KEYS.rankingShukke, '1');
+    else localStorage.removeItem(STORAGE_KEYS.rankingShukke);
+    window.dispatchEvent(new Event(SHUKKE_EVENT));
+  } catch {
+    // 覚えられなくても画面は動く
+  }
+}
+
+/** 出家しているか（ほかのタブ・画面で変わったら追いかける） */
+export function useShukke(): boolean {
+  const [on, setOn] = useState(readShukke);
+  useEffect(() => {
+    const f = () => setOn(readShukke());
+    window.addEventListener(SHUKKE_EVENT, f);
+    window.addEventListener('storage', f);
+    return () => {
+      window.removeEventListener(SHUKKE_EVENT, f);
+      window.removeEventListener('storage', f);
+    };
+  }, []);
+  return on;
 }

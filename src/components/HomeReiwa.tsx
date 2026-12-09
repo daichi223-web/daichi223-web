@@ -13,6 +13,7 @@ import {
 } from '@/lib/nobleData';
 import { recordPromotion } from '@/lib/promotionHistory';
 import { maybeSyncRankingProgress } from '@/lib/ranking';
+import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, shugyoProgress, useShukke } from '@/lib/shugyo';
 import { celebrationFrom } from '@/lib/teacherPromotions';
 import { usePortraitTone } from '@/lib/portraitTone';
 import { quizRangeHeadline, type QuizRange } from '@/lib/quizRange';
@@ -96,6 +97,9 @@ export default function HomeReiwa({
   const nobleNext = nobleStage ? nextStage(rankScore, nobleStage.n) : null;
   const noblePortrait = nobleStage ? portraitForStage(nobleStage.n, portraitTone) : null;
   const nobleProgress = nobleNext ? nobleNext.progress : 100;
+  // 出家している（ランキングで出家した）なら、位階の代わりに修行の段を出す（2026-12-09 ユーザー指示「修行の段もホームに」）
+  const shukke = useShukke();
+  const shugyo = shukke && nobleStage ? shugyoProgress(rankScore) : null;
 
   // 到達した階位を localStorage に記録 (昇進履歴用)。
   // 新しく上がっていたら、先生のあいさつを昇進のお祝いにする（2026-11-13 ユーザー指示「位階に応じて」）。
@@ -104,7 +108,8 @@ export default function HomeReiwa({
   useEffect(() => {
     if (!nobleStage) return;
     const c = celebrationFrom(recordPromotion(nobleStage.n));
-    if (c) setPromotion(c);
+    // 出家中は位階の昇進を祝わない（記録はする）
+    if (c && !shukke) setPromotion(c);
   }, [nobleStage?.n]);
 
   // 位階の点数をランキングへ送る（登録した生徒は自動で参加。参加できない端末は12時間送らない。段が変わればすぐ・ほかは5分に1回まで。lib/ranking.ts）。見た目は変えない
@@ -207,6 +212,15 @@ export default function HomeReiwa({
                     border: '1px solid rgba(255,255,255,0.3)',
                   }}
                 >
+                  {shugyo ? (
+                    <span
+                      className="absolute inset-0 flex items-center justify-center text-[22px] font-black"
+                      style={{ color: '#5b4a35', fontFamily: '"Noto Serif JP", serif' }}
+                      aria-label="修行中の僧"
+                    >
+                      僧
+                    </span>
+                  ) : (
                   <img
                     src={noblePortrait.thumb}
                     decoding="async"
@@ -222,26 +236,44 @@ export default function HomeReiwa({
                       pointerEvents: 'none',
                     }}
                   />
+                  )}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[9px] flex items-baseline gap-1">
-                    <span className="opacity-90 font-bold tracking-wider">{nobleStage.era}</span>
-                    <span className="opacity-70 font-mono text-[8px]">第{nobleStage.n}</span>
+                    <span className="opacity-90 font-bold tracking-wider">{shugyo ? '修行中' : nobleStage.era}</span>
+                    <span className="opacity-70 font-mono text-[8px]">{shugyo ? `${shugyo.step.n}/${SHUGYO_STEPS.length}` : `第${nobleStage.n}`}</span>
                   </div>
                   <div
                     className="text-[15px] font-black leading-none mt-0.5 truncate"
                     style={{ fontFamily: '"Noto Serif JP", serif' }}
                   >
-                    {rankFullName(nobleStage.rank)}
+                    {shugyo ? shugyo.step.name : rankFullName(nobleStage.rank)}
                   </div>
                   <div className="text-[9px] opacity-80 truncate mt-0.5">
-                    <PostName stage={nobleStage} />
+                    {shugyo ? SHUGYO_GROUP_LABEL[shugyo.step.group] : <PostName stage={nobleStage} />}
                   </div>
                 </div>
               </div>
 
-              {/* 次の昇進 */}
-              {nobleNext ? (
+              {/* 次の昇進（出家中は修行の次の段） */}
+              {shugyo ? (
+                shugyo.next ? (
+                  <div>
+                    <div className="flex items-center gap-1 text-[9px]">
+                      <span className="opacity-70">次</span>
+                      <span className="opacity-95 truncate flex-1 font-bold">{shugyo.next.name}</span>
+                      <span className="font-mono font-black">{shugyo.progress}%</span>
+                    </div>
+                    <div className="h-0.5 mt-0.5 rounded-full bg-white/25">
+                      <div className="h-full rounded-full transition-all" style={{ width: `${shugyo.progress}%`, background: 'var(--rw-pop)' }} />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-[10px] font-black" style={{ color: 'var(--rw-pop)' }}>
+                    🪷 修行の道をきわめた
+                  </div>
+                )
+              ) : nobleNext ? (
                 <div>
                   <div className="flex items-center gap-1 text-[9px]">
                     <span className="opacity-70">次</span>

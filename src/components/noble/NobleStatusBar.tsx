@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, shugyoProgress, useShukke } from '@/lib/shugyo';
 import { Link } from 'react-router-dom';
 import {
   effectiveStage,
@@ -42,6 +43,9 @@ export default function NobleStatusBar({
   const portrait = portraitForStage(stage.n, portraitTone);
   const tone = TIER_TONE[stage.era];
   const progress = next ? next.progress : 100;
+  // 出家している（ランキングで出家した）なら、位階の代わりに修行の段を出す（2026-12-09 ユーザー指示）
+  const shukke = useShukke();
+  const shugyo = shukke ? shugyoProgress(score) : null;
 
   useEffect(() => {
     recordPromotion(stage.n);
@@ -72,6 +76,15 @@ export default function NobleStatusBar({
           border: '1px solid rgba(60,40,20,0.2)',
         }}
       >
+        {shugyo ? (
+          <span
+            className="absolute inset-0 flex items-center justify-center text-[28px] font-black"
+            style={{ color: '#5b4a35', fontFamily: '"Noto Serif JP", serif' }}
+            aria-label="修行中の僧"
+          >
+            僧
+          </span>
+        ) : (
         <img
           src={portrait.thumb}
           decoding="async"
@@ -87,6 +100,7 @@ export default function NobleStatusBar({
             pointerEvents: 'none',
           }}
         />
+        )}
         <div
           className="absolute inset-0"
           style={{
@@ -104,10 +118,10 @@ export default function NobleStatusBar({
               className="text-[9px] font-black tracking-wider"
               style={{ color: tone.fg }}
             >
-              {stage.era}
+              {shugyo ? '出家・修行中' : stage.era}
             </span>
             <span className="text-[9px] font-mono text-rw-ink-soft">
-              第{stage.n}階
+              {shugyo ? `修行 ${shugyo.step.n}/${SHUGYO_STEPS.length}` : `第${stage.n}階`}
             </span>
           </div>
           <div className="flex items-baseline gap-1.5 mt-0.5">
@@ -115,16 +129,33 @@ export default function NobleStatusBar({
               className="text-base font-black leading-none truncate"
               style={{ color: tone.fg, fontFamily: '"Noto Serif JP", serif' }}
             >
-              {rankFullName(stage.rank)}
+              {shugyo ? shugyo.step.name : rankFullName(stage.rank)}
             </span>
             <span className="text-[10px] text-rw-ink-soft truncate">
-              <PostName stage={stage} />
+              {shugyo ? SHUGYO_GROUP_LABEL[shugyo.step.group] : <PostName stage={stage} />}
             </span>
           </div>
         </div>
 
-        {/* 次の昇進プログレス */}
-        {next ? (
+        {/* 次の昇進プログレス（出家中は修行の次の段） */}
+        {shugyo ? (
+          shugyo.next ? (
+            <div className="mt-1">
+              <div className="flex items-center gap-1.5 text-[9px] mb-0.5">
+                <span className="text-rw-ink-soft">次</span>
+                <span className="font-bold text-rw-ink truncate flex-1">{shugyo.next.name}</span>
+                <span className="font-mono font-black shrink-0" style={{ color: tone.accent }}>
+                  あと{shugyo.need}点
+                </span>
+              </div>
+              <div className="h-1 rounded-full" style={{ background: 'var(--rw-rule)' }}>
+                <div className="h-full rounded-full transition-all" style={{ width: `${shugyo.progress}%`, background: tone.accent }} />
+              </div>
+            </div>
+          ) : (
+            <div className="mt-1 text-[10px] font-black" style={{ color: tone.accent }}>🪷 修行の道をきわめた</div>
+          )
+        ) : next ? (
           <div className="mt-1">
             <div className="flex items-center gap-1.5 text-[9px] mb-0.5">
               <span className="text-rw-ink-soft">次</span>

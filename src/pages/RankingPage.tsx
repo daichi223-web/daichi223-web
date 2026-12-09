@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, nextShugyo, shugyoStepOf } from '@/lib/shugyo';
+import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, nextShugyo, shugyoStepOf, writeShukke } from '@/lib/shugyo';
 import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readPeakTiers } from '@/lib/peakTiers';
 import {
@@ -45,7 +45,10 @@ export default function RankingPage() {
   const load = useCallback(async (grade?: number) => {
     setErr(null);
     try {
-      setBoard(await fetchBoard(grade));
+      const b = await fetchBoard(grade);
+      setBoard(b);
+      // ホームの位階を修行の段に替えるかを端末に覚える
+      if (b.status === 'joined') writeShukke(!b.me.visible && !b.me.hiddenByTeacher);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     }
@@ -170,6 +173,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
         <ShugyoView score={Math.max(me.score, localScore())} reload={reload} />
       ) : (
       <>
+      {!me.hiddenByTeacher && <ShukkeButton reload={reload} />}
       <Tabs tab={tab} setTab={setTab} />
 
       {myRow && <MyRank row={myRow} kind={tab} count={rows.length} />}
@@ -206,13 +210,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       <p className="mt-3 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
         学年が上がったら、<Link to="/account" className="font-bold underline">登録の画面</Link>で学年・組・番号を登録し直してください。ランキングも新しい学年に移ります。
       </p>
-      {me.visible && (
-        <p className="mt-1.5 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
-          ランキングから外れたいときは、
-          <button type="button" onClick={openSettings} className="font-bold underline">出家する</button>
-          を選んでください。いつでも戻れます。
-        </p>
-      )}
+
     </>
   );
 }
@@ -323,7 +321,7 @@ function ShugyoView({ score, reload }: { score: number; reload: () => Promise<vo
           {next ? `次は「${next.step.name}」。あと ${next.need} 点。` : '修行の道をきわめました。'}
         </p>
         <p className="mt-1.5 text-[11px] leading-relaxed text-rw-ink-soft">
-          ランキングには並ばず、ほかの人の画面と記録にも出ません。単語を覚えるほど段が上がります（位階と同じ点数）。還俗すると、同じ点数の位階でランキングに戻ります。
+          ランキングには並ばず、ほかの人の画面と記録にも出ません。ホームの位階も修行の段になります。単語を覚えるほど段が上がります（位階と同じ点数）。還俗すると、同じ点数の位階でランキングに戻ります。
         </p>
         <ReturnButton reload={reload} />
       </div>
@@ -355,6 +353,39 @@ function ShugyoView({ score, reload }: { score: number; reload: () => Promise<vo
         段は、平安時代の僧の位（伝灯の位）と、僧を取りまとめた僧綱（律師・僧都・僧正）をもとにしています。
       </p>
     </section>
+  );
+}
+
+/** 出家する（ランキングから外れて修行の道へ。2026-12-09 ユーザー指示「出家するボタンをランキングのところに」） */
+function ShukkeButton({ reload }: { reload: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <div className="mb-2 flex items-center justify-end gap-2">
+      {err && <span className="text-[11px] font-bold" style={{ color: 'var(--rw-ng)' }}>{err}</span>}
+      <span className="text-[10.5px] text-rw-ink-soft">ランキングから外れて修行の道へ</span>
+      <button
+        type="button"
+        disabled={busy}
+        onClick={async () => {
+          if (!window.confirm('出家しますか？\nランキングと記録から外れ、ホームの位階は修行の段に変わります。いつでも還俗して戻れます。')) return;
+          setBusy(true);
+          setErr(null);
+          try {
+            await updateRanking({ visible: false });
+            await reload();
+          } catch (e) {
+            setErr(e instanceof RankingError ? e.message : '出家できませんでした');
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="shrink-0 text-[12px] font-bold px-3 py-1 rounded-full border-2 disabled:opacity-50"
+        style={{ borderColor: 'var(--rw-ink-soft)', color: 'var(--rw-ink)', background: 'var(--rw-paper)' }}
+      >
+        🪷 出家する
+      </button>
+    </div>
   );
 }
 
