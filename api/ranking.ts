@@ -33,6 +33,7 @@ import {
   tooSoon,
   defaultPostOf,
 } from "./_rankingInput.js";
+import { effectiveStage } from "../src/lib/nobleData.js";
 
 async function userFromRequest(req: VercelRequest): Promise<User | null> {
   const body = (req.method === "POST" ? req.body || {} : {}) as { _accessToken?: string };
@@ -392,6 +393,51 @@ async function readRecords(
   return out;
 }
 
+// ---- 位がまだ届いていない人の推定（2026-12-09 ユーザー指摘「人数少なくない？」→ おすすめを承認） ----
+// 位の点数は端末が計算して送るので、アプリの新しい版を開くまで届かない。届いていない人（progress_at が null）だけ、
+// DB の word_stats・srs_state から端末と同じ決まりで★を出して合計する（028 の ranking_estimate_scores。記述・多義語の
+// 正解の回数は端末にしか無いので入らず、1語★5まで＝実際より低めに出ることがある）。本人が開けば端末の点数に置き換わる。
+// 学校|学年ごとに10分に1回（このインスタンスのメモリ）。推定できなくても板は出す
+const ESTIMATE_TTL_MS = 10 * 60e3;
+const estimatedAt = new Map<string, number>();
+
+async function estimateUnsynced(school: string, grade: number, members: MemberRow[]): Promise<void> {
+  const key = `${school}|${grade}`;
+  if (Date.now() - (estimatedAt.get(key) ?? 0) < ESTIMATE_TTL_MS) return;
+  estimatedAt.set(key, Date.now());
+  const unsynced = members.filter((m) => m.progress_at === null);
+  if (unsynced.length === 0) return;
+  try {
+    const { data, error } = await supabaseAdmin.rpc("ranking_estimate_scores", { p_users: unsynced.map((m) => m.user_id) });
+    if (error) throw new Error(`ranking_estimate_scores: ${error.message}`);
+    const est = new Map(((data ?? []) as { user_id: string; score: number }[]).map((r) => [r.user_id, Math.max(0, Math.min(3960, r.score | 0))]));
+    const changes: { user_id: string; rank_score: number; stage_n: number; post: string }[] = [];
+    for (const m of unsynced) {
+      const score = est.get(m.user_id) ?? 0;
+      const stageN = effectiveStage(score).n;
+      const post = defaultPostOf(stageN);
+      if (m.rank_score === score && m.stage_n === stageN && (m.post ?? "") === post) continue;
+      changes.push({ user_id: m.user_id, rank_score: score, stage_n: stageN, post });
+    }
+    if (changes.length === 0) return;
+    const { error: e2 } = await supabaseAdmin.rpc("ranking_set_estimates", { p: changes });
+    if (e2) throw new Error(`ranking_set_estimates: ${e2.message}`);
+    // この板にもすぐ出す
+    const byId = new Map(changes.map((c) => [c.user_id, c]));
+    for (const m of members) {
+      const c = byId.get(m.user_id);
+      if (c && m.progress_at === null) {
+        m.rank_score = c.rank_score;
+        m.stage_n = c.stage_n;
+        m.post = c.post;
+      }
+    }
+  } catch (e) {
+    estimatedAt.delete(key);
+    console.error("[ranking] estimate", e instanceof Error ? e.message : e);
+  }
+}
+
 async function readBoard(school: string, grade: number, selfId: string | null) {
   await backfillMembers();
 
@@ -409,6 +455,8 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
     members.push(...((data ?? []) as MemberRow[]));
     if (!data || data.length < 1000) break;
   }
+  // 位がまだ届いていない人の位を学習の記録から推定する（届いた人には触れない）
+  await estimateUnsynced(school, grade, members);
   // 匿名の番号は、出ない人も含めた参加者全員で数える（ほかの人の設定で番号が変わらないように）
   const anonNo = anonNumbers(members.map((m) => ({ pid: m.pid, createdAt: m.created_at })));
   const shown = members.filter((m) => m.user_id === selfId || (m.visible && !m.hidden_by_teacher));
@@ -463,7 +511,7 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
     month: counts.get(m.user_id)?.month ?? 0,
     total: counts.get(m.user_id)?.total ?? 0,
     promotions: promos.get(m.user_id) ?? [],
-    /** 位階の点数がまだ一度も届いていない（アプリの新しい版をまだ開いていない）。届くまで無位・0点で並ぶ */
+    /** 位階の点数がまだ一度も届いていない（アプリの新しい版をまだ開いていない）。位は学習の記録からの推定 */
     unsynced: m.progress_at === null,
   });
 

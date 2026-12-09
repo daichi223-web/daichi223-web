@@ -474,7 +474,7 @@ export default function Teacher() {
               : "text-slate-600 hover:text-slate-800"
           }`}
         >
-          <span>ランキング</span>
+          <span>みんなの頑張り</span>
         </button>
         <button
           onClick={() => setActiveTab("noble")}

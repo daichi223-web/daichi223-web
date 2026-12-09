@@ -409,8 +409,8 @@ export default function StatsPage() {
             >
               <span className="text-3xl leading-none" aria-hidden>🏯</span>
               <span className="flex-1 min-w-0">
-                <span className="block text-[17px] font-black text-rw-ink" style={{ fontFamily: '"Noto Serif JP", serif' }}>ランキング</span>
-                <span className="block text-[11.5px] text-rw-ink-soft">同じ学年の出世争い・今週と累計の正解数</span>
+                <span className="block text-[17px] font-black text-rw-ink" style={{ fontFamily: '"Noto Serif JP", serif' }}>みんなの頑張り</span>
+                <span className="block text-[11.5px] text-rw-ink-soft">同じ学年の今週・今月・累計の正解数と出世争い</span>
               </span>
               <span className="shrink-0 text-[12px] font-bold" style={{ color: 'var(--rw-primary)' }}>見る ▶</span>
             </Link>

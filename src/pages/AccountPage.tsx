@@ -350,7 +350,7 @@ export default function AccountPage() {
           <section className="bg-rw-paper border border-rw-rule rounded-2xl p-4 mb-4">
             <h2 className="text-sm font-black text-rw-ink mb-1">学年が上がったら：学年・組・番号を登録し直す</h2>
             <p className="text-[11px] text-rw-ink-soft font-semibold mb-2.5 leading-snug">
-              新しい学年・組・番号にします。単語や文法の記録はそのまま残ります。ランキングは新しい学年に移ります。
+              新しい学年・組・番号にします。単語や文法の記録はそのまま残ります。みんなの頑張りは新しい学年に移ります。
             </p>
             {!redoOpen ? (
               <button

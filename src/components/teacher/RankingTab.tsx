@@ -81,9 +81,9 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
-      <h2 className="text-lg font-bold text-slate-800 mb-1">ランキング</h2>
+      <h2 className="text-lg font-bold text-slate-800 mb-1">みんなの頑張り</h2>
       <p className="text-xs text-slate-500 mb-3">
-        ランキング（出世争い）に並んでいる生徒です。登録した生徒は全員が「匿名 N」で並び、ニックネームを入れた生徒は名前を出して参加しています。生徒どうしには 名前（ニックネームか匿名 N）・位・点数・正解数だけが見えます。
+        みんなの頑張り（今週・今月・累計の正解数と出世争い）に並んでいる生徒です。登録した生徒は全員が「匿名 N」で並び、ニックネームを入れた生徒は名前を出して参加しています。生徒どうしには 名前（ニックネームか匿名 N）・位・点数・正解数だけが見えます。
         ふさわしくないニックネームは「非表示にする」で、ほかの生徒の画面から外せます（本人の画面には残り、外されたことが表示されます）。
       </p>
 

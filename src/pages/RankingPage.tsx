@@ -87,7 +87,7 @@ export default function RankingPage() {
           </Link>
           <div>
             <p className="text-[10px] font-black tracking-widest text-rw-ink-soft">同じ学校・同じ学年</p>
-            <h1 className="text-lg font-black text-rw-ink" style={SERIF}>ランキング</h1>
+            <h1 className="text-lg font-black text-rw-ink" style={SERIF}>みんなの頑張り</h1>
           </div>
         </div>
 
@@ -214,7 +214,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       <Settings me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
       {/* 2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」 */}
       <p className="mt-3 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
-        学年が上がったら、<Link to="/account" className="font-bold underline">登録の画面</Link>で学年・組・番号を登録し直してください。ランキングも新しい学年に移ります。
+        学年が上がったら、<Link to="/account" className="font-bold underline">登録の画面</Link>で学年・組・番号を登録し直してください。みんなの頑張りも新しい学年に移ります。
       </p>
 
     </>
@@ -264,7 +264,7 @@ function Viewer({ board, tab, setTab, onGrade }: {
     <>
       <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2.5">
         <p className="text-[12px] leading-relaxed text-rw-ink">
-          先生は見るだけで、ランキングには並びません。生徒の画面と同じものを、学年を選んで見られます（{board.school}）。
+          先生は見るだけで、みんなの頑張りには並びません。生徒の画面と同じものを、学年を選んで見られます（{board.school}）。
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {grades.map((g) => (
@@ -284,7 +284,7 @@ function Viewer({ board, tab, setTab, onGrade }: {
             </button>
           ))}
         </div>
-        <p className="mt-1.5 text-[10.5px] text-rw-ink-soft">生徒の年・組・番号は、教員画面の「ランキング」タブで見られます。</p>
+        <p className="mt-1.5 text-[10.5px] text-rw-ink-soft">生徒の年・組・番号は、教員画面の「みんなの頑張り」タブで見られます。</p>
       </div>
 
       <Tabs tab={tab} setTab={setTab} />
@@ -309,7 +309,9 @@ function Viewer({ board, tab, setTab, onGrade }: {
 /** 位がまだ届いていない人の案内（いなければ空） */
 function unsyncedNote(people: readonly { unsynced?: boolean }[]): string {
   const n = people.filter((p) => p.unsynced).length;
-  return n > 0 ? `位は、アプリの新しい版を開くと届きます。まだ届いていない${n}人は無位で並びます。` : '';
+  return n > 0
+    ? `「（推定）」の${n}人は、アプリの新しい版をまだ開いていないので、学習の記録から位を推定しています（記述・多義語の分は入らず、低めに出ることがあります）。開くと本当の位になります。`
+    : '';
 }
 
 /** 修行の道：出家した人は順位表に並ばず、自分の段が上がっていく */
@@ -327,7 +329,7 @@ function ShugyoView({ score, reload }: { score: number; reload: () => Promise<vo
           {next ? `次は「${next.step.name}」。あと ${next.need} 点。` : '修行の道をきわめました。'}
         </p>
         <p className="mt-1.5 text-[11px] leading-relaxed text-rw-ink-soft">
-          ランキングには並ばず、ほかの人の画面と記録にも出ません。ホームの位階も修行の段になります。単語を覚えるほど段が上がります（位階と同じ点数）。還俗すると、同じ点数の位階でランキングに戻ります。
+          みんなの頑張りには並ばず、ほかの人の画面と記録にも出ません。ホームの位階も修行の段になります。単語を覚えるほど段が上がります（位階と同じ点数）。還俗すると、同じ点数の位階でみんなの頑張りに戻ります。
         </p>
         <ReturnButton reload={reload} />
       </div>
@@ -369,12 +371,12 @@ function ShukkeButton({ reload }: { reload: () => Promise<void> }) {
   return (
     <div className="mb-2 flex items-center justify-end gap-2">
       {err && <span className="text-[11px] font-bold" style={{ color: 'var(--rw-ng)' }}>{err}</span>}
-      <span className="text-[10.5px] text-rw-ink-soft">ランキングから外れて修行の道へ</span>
+      <span className="text-[10.5px] text-rw-ink-soft">みんなの頑張りから外れて修行の道へ</span>
       <button
         type="button"
         disabled={busy}
         onClick={async () => {
-          if (!window.confirm('出家しますか？\nランキングと記録から外れ、ホームの位階は修行の段に変わります。いつでも還俗して戻れます。')) return;
+          if (!window.confirm('出家しますか？\nみんなの頑張りと記録から外れ、ホームの位階は修行の段に変わります。いつでも還俗して戻れます。')) return;
           setBusy(true);
           setErr(null);
           try {
@@ -419,7 +421,7 @@ function ReturnButton({ reload }: { reload: () => Promise<void> }) {
         className="text-[12px] font-bold px-3 py-1 rounded-full border-2 disabled:opacity-50"
         style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}
       >
-        ランキングに戻る（還俗）
+        みんなの頑張りに戻る（還俗）
       </button>
       {err && <span className="ml-2 font-bold" style={{ color: 'var(--rw-ng)' }}>{err}</span>}
     </span>
@@ -578,6 +580,7 @@ function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind;
             <span className="font-bold text-rw-ink" style={SERIF}>{rankName(p.stageN)}</span>
             <span className="mx-1">・</span>
             {p.post}
+            {p.unsynced && <span className="ml-1 text-[10px]">（推定）</span>}
           </span>
         )}
       </span>
@@ -751,6 +754,7 @@ function ShusseChart({ people, stageRows, me, rivals }: { people: RankPerson[]; 
             <span className="font-bold" style={SERIF}>{rankName(focusPerson.stageN)}</span>
             <span className="mx-1 text-rw-ink-soft">・</span>
             <span className="font-bold" style={SERIF}>{focusPerson.post}</span>
+            {focusPerson.unsynced && <span className="ml-1 text-[10.5px] text-rw-ink-soft">（推定）</span>}
             <span className="ml-1.5 text-[11px] text-rw-ink-soft tabular-nums">{focusPerson.score}点</span>
           </p>
           <button type="button" onClick={() => setFocus(null)} className="shrink-0 text-[11px] font-bold text-rw-ink-soft underline">
@@ -888,7 +892,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
             )}
           </div>
           <div>
-            <p className="text-[11px] font-bold text-rw-ink-soft">ランキングに</p>
+            <p className="text-[11px] font-bold text-rw-ink-soft">みんなの頑張りに</p>
             <div className="mt-1 flex gap-2">
               {[true, false].map((v) => (
                 <button
@@ -909,7 +913,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
               ))}
             </div>
             <p className="mt-1 text-[10.5px] leading-relaxed text-rw-ink-soft">
-              出家すると、ランキングには並ばず、修行の道（僧の段）を進みます。ほかの人のランキングと、週間・月間の記録にあなたは出ません（記録は「出家した人」と出ます）。自分の画面では、今までどおり自分の順位が見えます。いつでも戻れます。
+              出家すると、みんなの頑張りには並ばず、修行の道（僧の段）を進みます。ほかの人のみんなの頑張りと、週間・月間の記録にあなたは出ません（記録は「出家した人」と出ます）。自分の画面では、今までどおり自分の順位が見えます。いつでも戻れます。
             </p>
           </div>
           {msg && <p className="text-[12px] font-bold" style={{ color: msg.ok ? 'var(--rw-ok)' : 'var(--rw-ng)' }}>{msg.text}</p>}
