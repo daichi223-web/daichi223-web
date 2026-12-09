@@ -446,7 +446,7 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
     month: counts.get(m.user_id)?.month ?? 0,
     total: counts.get(m.user_id)?.total ?? 0,
     promotions: promos.get(m.user_id) ?? [],
-    /** 位階の点数がまだ一度も届いていない（アプリの新しい版をまだ開いていない）。出世争いには並べない */
+    /** 位階の点数がまだ一度も届いていない（アプリの新しい版をまだ開いていない）。届くまで無位・0点で並ぶ */
     unsynced: m.progress_at === null,
   });
 

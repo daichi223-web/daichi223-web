@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, nextShugyo, shugyoStepOf } from '@/lib/shugyo';
 import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readPeakTiers } from '@/lib/peakTiers';
 import {
-  BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stagePeopleOf, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
+  BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
   countOf, findOvertakes, jimokuText, jstMonthDay, type Records, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
   visibleRows, weeklyJimoku, writeRivals,
   type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
@@ -127,10 +128,13 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
   reload: () => Promise<void>;
 }) {
   const { me } = board;
+  // 出家（本人が外れた）＝順位表の代わりに修行の道（2026-12-09 ユーザー指示「修行という位置づけに」）
+  const shukke = !me.visible && !me.hiddenByTeacher;
   // 自分が「出ない」でも自分の画面には出す（サーバーが me を people に入れて返す）
   const people = useMemo(() => (board.people.some((p) => p.pid === me.pid) ? board.people : [...board.people, me]), [board.people, me]);
   // 出世争いは位が届いた人だけ（今週・累計は登録した生徒の全員）
-  const stagePeople = useMemo(() => stagePeopleOf(people, me.pid), [people, me.pid]);
+  // 出世争いも全員（2026-12-09 ユーザー指示「出世争いも全員」）。位がまだ届いていない人は無位・0点で並ぶ
+  const stagePeople = people;
   const rows = useMemo(() => rankBoard(tab === 'stage' ? stagePeople : people, tab), [people, stagePeople, tab]);
   const stageRows = useMemo(() => rankBoard(stagePeople, 'stage'), [stagePeople]);
   // 出世争いは自分の上20人・下10人だけ。その外は人数だけ（2026-12-09 ユーザー指示）
@@ -146,7 +150,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
 
   return (
     <>
-      {!me.named && !me.hiddenByTeacher && (
+      {!me.named && !me.hiddenByTeacher && !shukke && (
         <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2.5">
           <p className="text-[12px] leading-relaxed text-rw-ink">
             登録した生徒は全員が匿名で並んでいます。いまのあなたは「<span className="font-bold">{me.nickname}</span>」です。ニックネームを入れると、名前を出して参加できます。
@@ -156,15 +160,16 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
           </button>
         </div>
       )}
-      {(me.hiddenByTeacher || !me.visible) && (
+      {me.hiddenByTeacher && (
         <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2 text-[11.5px] leading-relaxed text-rw-ink-soft">
-          {me.hiddenByTeacher
-            ? '先生があなたのニックネームを表示しないようにしています。ほかの人の画面には出ていません。'
-            : 'いまは出家しています。ほかの人のランキングと記録には出ていません（自分の画面には出ます）。'}
-          {!me.hiddenByTeacher && <ReturnButton reload={reload} />}
+          先生があなたのニックネームを表示しないようにしています。ほかの人の画面には出ていません。
         </div>
       )}
 
+      {shukke ? (
+        <ShugyoView score={Math.max(me.score, localScore())} reload={reload} />
+      ) : (
+      <>
       <Tabs tab={tab} setTab={setTab} />
 
       {myRow && <MyRank row={myRow} kind={tab} count={rows.length} />}
@@ -173,7 +178,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
         {tab === 'week' && `今週（${jstMonthDay(Date.parse(board.weekStart))}（月）から）の正解数。もう一度の練習は数えません。`}
         {tab === 'month' && `${monthLabel(board.monthStart)}の正解数。もう一度の練習は数えません。`}
         {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
-        {tab === 'stage' && `位の高い順。同じ位は点数の順。あなたの上${STAGE_ABOVE}人と下${STAGE_BELOW}人を出します。位は、アプリを開いた人から並びます（${stagePeople.length}人／${people.length}人）。`}
+        {tab === 'stage' && `位の高い順。同じ位は点数の順。あなたの上${STAGE_ABOVE}人と下${STAGE_BELOW}人を出します。${unsyncedNote(people)}`}
         <span className="ml-1">☆で好敵手を選べます（{MAX_RIVALS}人まで）。</span>
       </p>
       {note && <p className="text-[11.5px] font-bold mb-2" style={{ color: 'var(--rw-ng)' }}>{note}</p>}
@@ -193,6 +198,8 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
 
       {tab === 'stage' && <Jimoku people={winPeople} weekStart={board.weekStart} />}
       {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} />}
+      </>
+      )}
 
       <Settings me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
       {/* 2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」 */}
@@ -245,7 +252,7 @@ function Viewer({ board, tab, setTab, onGrade }: {
   onGrade: (grade: number) => void;
 }) {
   const people = board.people;
-  const stagePeople = useMemo(() => stagePeopleOf(people, null), [people]);
+  const stagePeople = people;
   const rows = useMemo(() => rankBoard(tab === 'stage' ? stagePeople : people, tab), [people, stagePeople, tab]);
   const stageRows = useMemo(() => rankBoard(stagePeople, 'stage'), [stagePeople]);
   const grades = board.grades.includes(board.grade) ? board.grades : [...board.grades, board.grade].sort((a, b) => a - b);
@@ -282,7 +289,7 @@ function Viewer({ board, tab, setTab, onGrade }: {
         {tab === 'week' && `今週（${jstMonthDay(Date.parse(board.weekStart))}（月）から）の正解数。もう一度の練習は数えません。`}
         {tab === 'month' && `${monthLabel(board.monthStart)}の正解数。もう一度の練習は数えません。`}
         {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
-        {tab === 'stage' && `位の高い順。同じ位は点数の順。位は、アプリを開いた人から並びます（${stagePeople.length}人／${people.length}人）。`}
+        {tab === 'stage' && `位の高い順。同じ位は点数の順。${unsyncedNote(people)}`}
         {tab !== 'stage' && <span className="ml-1">{people.length}人</span>}
       </p>
 
@@ -292,6 +299,62 @@ function Viewer({ board, tab, setTab, onGrade }: {
       {tab === 'stage' && <Jimoku people={stagePeople} weekStart={board.weekStart} />}
       {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} />}
     </>
+  );
+}
+
+/** 位がまだ届いていない人の案内（いなければ空） */
+function unsyncedNote(people: readonly { unsynced?: boolean }[]): string {
+  const n = people.filter((p) => p.unsynced).length;
+  return n > 0 ? `位は、アプリの新しい版を開くと届きます。まだ届いていない${n}人は無位で並びます。` : '';
+}
+
+/** 修行の道：出家した人は順位表に並ばず、自分の段が上がっていく */
+function ShugyoView({ score, reload }: { score: number; reload: () => Promise<void> }) {
+  const cur = shugyoStepOf(score);
+  const next = nextShugyo(score);
+  let lastGroup = '';
+  return (
+    <section aria-label="修行の道" className="mb-4">
+      <div className="rounded-2xl border-2 px-4 py-3 mb-3" style={{ borderColor: 'var(--rw-primary)', background: 'var(--rw-primary-soft)' }}>
+        <p className="text-[11px] font-bold text-rw-ink-soft">出家して修行中</p>
+        <p className="text-[22px] font-black text-rw-ink leading-tight" style={SERIF}>{cur.name}</p>
+        <p className="mt-0.5 text-[12px] text-rw-ink">{cur.note}</p>
+        <p className="mt-1.5 text-[12px] font-bold text-rw-ink">
+          {next ? `次は「${next.step.name}」。あと ${next.need} 点。` : '修行の道をきわめました。'}
+        </p>
+        <p className="mt-1.5 text-[11px] leading-relaxed text-rw-ink-soft">
+          ランキングには並ばず、ほかの人の画面と記録にも出ません。単語を覚えるほど段が上がります（位階と同じ点数）。還俗すると、同じ点数の位階でランキングに戻ります。
+        </p>
+        <ReturnButton reload={reload} />
+      </div>
+      <ol className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
+        {[...SHUGYO_STEPS].reverse().map((s) => {
+          const head = s.group !== lastGroup ? SHUGYO_GROUP_LABEL[s.group] : null;
+          lastGroup = s.group;
+          const done = s.n < cur.n;
+          const here = s.n === cur.n;
+          return (
+            <li key={s.n}>
+              {head && <p className="px-3 pt-2 pb-1 text-[10.5px] font-black text-rw-ink-soft border-t border-rw-rule first:border-t-0 bg-rw-bg">{head}</p>}
+              <div
+                className="flex items-baseline gap-2 px-3 py-1.5 border-t border-rw-rule text-[12.5px]"
+                style={here ? { background: 'var(--rw-primary-soft)' } : undefined}
+              >
+                <span className="w-4 text-center font-black" style={{ color: done || here ? 'var(--rw-primary)' : 'var(--rw-rule)' }}>{done ? '✓' : here ? '▶' : '・'}</span>
+                <span className={`flex-1 font-bold ${done || here ? 'text-rw-ink' : 'text-rw-ink-soft'}`} style={SERIF}>
+                  {s.name}
+                  {here && <span className="ml-1 text-[10px] font-black" style={{ color: 'var(--rw-primary)' }}>いま</span>}
+                </span>
+                <span className="text-[11px] text-rw-ink-soft">{s.minScore}点</span>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      <p className="mt-1.5 px-1 text-[10.5px] leading-relaxed text-rw-ink-soft">
+        段は、平安時代の僧の位（伝灯の位）と、僧を取りまとめた僧綱（律師・僧都・僧正）をもとにしています。
+      </p>
+    </section>
   );
 }
 
@@ -809,7 +872,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
               ))}
             </div>
             <p className="mt-1 text-[10.5px] leading-relaxed text-rw-ink-soft">
-              出家すると、ほかの人のランキングと、週間・月間の記録にあなたは出ません（記録は「出家した人」と出ます）。自分の画面では、今までどおり自分の順位が見えます。いつでも戻れます。
+              出家すると、ランキングには並ばず、修行の道（僧の段）を進みます。ほかの人のランキングと、週間・月間の記録にあなたは出ません（記録は「出家した人」と出ます）。自分の画面では、今までどおり自分の順位が見えます。いつでも戻れます。
             </p>
           </div>
           {msg && <p className="text-[12px] font-bold" style={{ color: msg.ok ? 'var(--rw-ok)' : 'var(--rw-ng)' }}>{msg.text}</p>}

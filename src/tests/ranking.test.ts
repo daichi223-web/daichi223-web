@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   rankBoard, visibleRows, neighborsOf, findOvertakes, weeklyJimoku, jimokuText, chartLayout, stepsOf,
-  toggleRival, shouldSync, bandOf, weekStartIso, BOARD_TOP, STAGE_LIST_TOP, stagePeopleOf, stageWindow, type RankPerson,
+  toggleRival, shouldSync, bandOf, weekStartIso, BOARD_TOP, STAGE_LIST_TOP, stageWindow, type RankPerson,
 } from '../lib/ranking';
 import {
   checkNickname, nicknameKey, weekStartJst, scoreCapFor, hasNgWord, HISTORY_FROM_MS, anonNumbers, displayName,
@@ -263,13 +263,6 @@ describe('匿名の表示（基本全員参加）', () => {
   });
 });
 
-describe('出世争いに並べる人', () => {
-  it('位が届いていない人は外す（自分はいつも入れる）', () => {
-    const ps = [person('a', {}), { ...person('b', {}), unsynced: true }, { ...person('c', {}), unsynced: true }];
-    expect(stagePeopleOf(ps, 'c').map((p) => p.pid)).toEqual(['a', 'c']);
-    expect(stagePeopleOf(ps, null).map((p) => p.pid)).toEqual(['a']);
-  });
-});
 
 describe('出世争いの窓（自分の上20人・下10人、その外は人数だけ）', () => {
   const many = Array.from({ length: 60 }, (_, i) => person(`p${String(i).padStart(2, '0')}`, { stageN: 1, score: 1000 - i }));

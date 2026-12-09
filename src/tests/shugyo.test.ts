@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { SHUGYO_STEPS, nextShugyo, shugyoStepOf } from '../lib/shugyo';
+
+describe('修行の道', () => {
+  it('16段で、点数は下から上へ増える', () => {
+    expect(SHUGYO_STEPS).toHaveLength(16);
+    for (let i = 1; i < SHUGYO_STEPS.length; i++) expect(SHUGYO_STEPS[i].minScore).toBeGreaterThan(SHUGYO_STEPS[i - 1].minScore);
+    expect(SHUGYO_STEPS[0]).toMatchObject({ name: '得度（沙弥）', minScore: 0 });
+    expect(SHUGYO_STEPS[15].name).toBe('大僧正');
+  });
+  it('点数から段と次まで', () => {
+    expect(shugyoStepOf(0).n).toBe(1);
+    expect(shugyoStepOf(14).n).toBe(1);
+    expect(shugyoStepOf(15).n).toBe(2);
+    expect(nextShugyo(10)).toMatchObject({ need: 5 });
+    expect(shugyoStepOf(3960).name).toBe('大僧正');
+    expect(nextShugyo(3960)).toBeNull();
+  });
+});
