@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import FeedbackTab from "../components/teacher/FeedbackTab";
+import RankingTab from "../components/teacher/RankingTab";
 import { dataParser } from "../utils/dataParser";
 import bundledTextsIndex from "../data/textsIndex.json";
 import bundledKobunQ from "../data/kobunQ.v2.slim.json";
@@ -82,7 +83,7 @@ async function callAPI(path: string, body?: any) {
 
 export default function Teacher() {
   const [token, setToken] = useState<string | null>(() => getToken());
-  const [activeTab, setActiveTab] = useState<"answers" | "candidates" | "analytics" | "texts" | "noble" | "quizrange" | "usage" | "guest" | "feedback">("usage");
+  const [activeTab, setActiveTab] = useState<"answers" | "candidates" | "analytics" | "texts" | "noble" | "quizrange" | "usage" | "guest" | "feedback" | "ranking">("usage");
   const [rows, setRows] = useState<any[]>([]);
   const [candidates, setCandidates] = useState<any[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -466,6 +467,16 @@ export default function Teacher() {
           <span>要望</span>
         </button>
         <button
+          onClick={() => setActiveTab("ranking")}
+          className={`shrink-0 whitespace-nowrap px-2 sm:px-4 py-2 text-sm sm:text-base font-medium transition ${
+            activeTab === "ranking"
+              ? "text-blue-600 border-b-2 border-blue-600"
+              : "text-slate-600 hover:text-slate-800"
+          }`}
+        >
+          <span>ランキング</span>
+        </button>
+        <button
           onClick={() => setActiveTab("noble")}
           className={`shrink-0 whitespace-nowrap px-2 sm:px-4 py-2 text-sm sm:text-base font-medium transition ${
             activeTab === "noble"
@@ -759,6 +770,7 @@ export default function Teacher() {
       {activeTab === "quizrange" && <QuizRangeView />}
       {activeTab === "guest" && <GuestAccessView />}
       {activeTab === "feedback" && <FeedbackTab callAPI={callAPI} />}
+      {activeTab === "ranking" && <RankingTab callAPI={callAPI} />}
 
       {activeTab === "noble" && <NoblePreviewView />}
 

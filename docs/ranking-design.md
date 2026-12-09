@@ -1,0 +1,79 @@
+# ランキング（出世争い）の設計
+
+2026-12-09 作成。生徒の要望「ほかのみんなの学習状況や位を見られるように。競うものがあるとモチベになる」に、教員（ユーザー）が決めた形で応える。
+
+## 1. 決めたこと（ユーザー決定）
+
+| 項目 | 決定 |
+|---|---|
+| 表示名 | ニックネーム（生徒が自由に決める）。出たくない生徒は出ない。先生が教員画面から不適切なものを非表示にできる |
+| 比べる範囲 | 同じ学校・同じ学年 |
+| ボード | 今週の正解数（月曜0時 JST で区切る）／累計の正解数／出世争い（位階） |
+| 出世争いの図 | 国語便覧「貴族の出世の例」の形：縦＝位階（上が正一位）、横＝日付、昇進ごとの階段の線。線は 自分（太線）＋すぐ上＋すぐ下＋自分で選んだ好敵手（最大2人）。昇進の角にそのとき名乗った官職を小さく縦書き。追い越しは「○○が△△を追い越した」。帯の色は 四位以上＝黒・五位＝緋・六位以下＝縹 |
+| 図の下 | 任官の名簿（位の高い順。同じ位は点数順。ニックネーム・位・官職）と「今週の除目」（「○○、従五位下に叙す（少納言）」） |
+| 位階の点数 | 端末の点数を送り、サーバーが上限を検査して最高値を保つ（★の条件の一部＝多義語・記述の正解回数は端末にしかないため。ホームの表示と一致させる）。上限 = min(3960, 12 × word_stats で correct>0 の qid の数) |
+| 正解数 | learning_events の action='answer' かつ correct=true。「もう一度」の再出題（単語 ctx.retry・ドリル ctx.role=retry）は数えない |
+
+## 2. 表（`supabase/migrations/024_ranking.sql`）
+
+- `ranking_members`：user_id（PK・auth.users を on delete cascade）、pid（画面に出す公開 ID）、nickname（1〜12字）、nickname_key（重複判定用）、visible、hidden_by_teacher、school（学校コード）、grade、rank_score（0〜3960）、stage_n、post（30字まで）、progress_at（送りすぎ対策）、created_at、updated_at。
+  一意：(school, grade, nickname_key)。
+- `ranking_promotions`：user_id（ranking_members を on delete cascade）、stage_n、post、at。一意：(user_id, stage_n)＝段ごとに最初に届いた1行。
+- 関数 `ranking_correct_counts(p_users text[], p_week_start timestamptz)` → (user_id, week, total)。生徒の絞り込みは `user_id in (select unnest(p_users))`（023 の教訓）。
+- 関数 `ranking_score_cap(p_user text)` → int。
+- RLS 有効・policy なし・anon/authenticated から revoke。関数は service_role だけ実行できる。
+- 個人情報：メール・組・番号は持たない。学校コードと学年だけを、参加時・更新時に本人の profiles 行から復号して平文で持つ。
+
+**適用**：`supabase db query --linked -f supabase/migrations/024_ranking.sql`（db push は使わない）。2026-12-09 時点では未適用。流すまで /api/ranking は 500 になる。
+
+## 3. API
+
+### 生徒用 `api/ranking.ts`（関数1本。action で分ける）
+
+| 呼び方 | 中身 |
+|---|---|
+| GET `?action=board` | 未参加なら `not-joined`（登録していない・お試し・学年の無い人は `ineligible`）。参加済みなら、本人の行の学校・学年で visible かつ先生が非表示にしていない人（自分は常に入る）を返す。各人 `{ pid, nickname, stageN, score, post, week, total, promotions: [[段, 時刻, 官職]] }`、`me`（visible・hiddenByTeacher つき）、`weekStart`。user_id は返さない |
+| POST `join { nickname }` | 匿名・profiles の無い人・学年の無い人は 403。ニックネームの検査と重複の確認（同じ学校・学年。大小・全半角・空白を同一視）。すでに行があればニックネームを変えて「出る」に戻す |
+| POST `update { nickname?, visible? }` | ニックネームの変更・出る／出ない。学校・学年も取り直す |
+| POST `progress { score, stageN, post, history? }` | score を上限で切り詰めて最高値を保つ。段はサーバーで `effectiveStage(score)` から出し直す（端末の stageN は使わない）。官職はその段で名乗れるものだけ（外れたら既定）。まだ記録の無い段の昇進を ranking_promotions に入れる（history の時刻は 2025-04-01〜今だけ使い、無ければ「より上の段の時刻」か今）。同じ人は20秒に1回（429） |
+
+- 入力検査の純関数は `api/_rankingInput.ts`、画面と共通の決まり（ニックネームの検査・NG 語・週の始まり）は `src/lib/rankingRules.ts`（import なしの純関数。api から `../src/lib/rankingRules.js` で読む）。
+- 位階の判定は `src/lib/nobleData.ts` を api から直接 import する（`import type` だけなので Vercel の関数でも読める）。官職の候補は `src/lib/kanshokuData.ts`（受領の「国名＋守／介」は形と段で判定。国の一覧は kanshoku.ts にあり react を読むので api では使わない）。
+- 正解数は `ranking_correct_counts` を呼び、関数インスタンスのメモリに「学校|学年|週の始まり」ごと60秒覚える（新しく参加した人がいれば数え直す）。
+- 関数の数：api 直下の非 `_` ファイルは 8→9本（Vercel Hobby の上限は12本）。
+
+### 教員用（`api/teacher.ts` の ROUTES）
+
+- `listRankingMembers`（`api/_teacher_ranking.ts`）：年・組・番号（`_usageIdentity.ts` の loadIdentities）とニックネーム・位・官職・点数・visible・hidden_by_teacher。
+- `setRankingHidden { pid, hidden }`。
+- 画面 = 教員画面のタブ「ランキング」（`src/components/teacher/RankingTab.tsx`）。
+
+## 4. 画面
+
+- `/ranking`（`src/pages/RankingPage.tsx`、lazy）。入口は学習履歴の位階の欄（`NobleStatsDashboard.tsx` の官職の行の下）に1行。ホーム（HomeReiwa）の見た目は変えていない。
+- 未登録・お試し：「登録した生徒だけが参加できます」。未参加：参加カード（注意書き3つ）。参加済み：タブ「今週」「累計」「出世争い」。一覧は上位30人＋自分（離れていれば ⋮ で区切る）。各行に好敵手の☆（2人まで。端末に保存）。
+- 出世争い：図（SVG。位の列は固定、図は横に送れる。開いたときは右端＝今）、追い越しの一言（新しい3件）、任官の名簿、今週の除目。設定：ニックネームを変える・出る／出ない。
+- 純関数は `src/lib/ranking.ts`（並べ替えと同順位 1,2,2,4／すぐ上・すぐ下／追い越し／今週の除目／図の座標）。テスト `src/tests/ranking.test.ts`。
+
+### 進みの送信
+
+- 位階の点数を計算している3か所（`HomeReiwa.tsx`・`NobleStatusBar.tsx`・`NobleStatsDashboard.tsx` の recordPromotion の隣）で `maybeSyncRankingProgress(score)`。参加している端末（`kobun.ranking.joined`）だけ送る。
+- 段が上がったらすぐ、そうでなければ5分に1回まで。前に送った点数より低いとき（読み込み途中など）・何も変わっていないときは送らない。最後に送った値は `kobun.ranking.sync`。
+- 参加した直後に端末の昇進の記録（readPromotionHistory）を1回送る（官職はその段で今選んでいるもの＝displayPost）。
+- 失敗しても画面は止めない（投げない）。
+
+## 5. 不正への考え方
+
+- 位階の点数は端末の計算を信じる部分がある（多義語・記述の正解回数が端末にしかないため）。上限（12 × 正解したことのある qid の数）で大きな水増しは防ぐが、上限の範囲での水増しは防げない。最高値を保つので、端末を消しても下がらない。
+- 正解数はサーバーの learning_events から数えるので、端末からは直接いじれない（ただし learning_events は本人が insert できる表なので、API を直接叩けば正解の行を足せる。今は検出していない）。
+- ニックネームは NFKC・制御文字・URL らしさ・小さな NG 語表で機械的に弾き、足りない分は先生の非表示で補う。
+- 返すのは pid・ニックネーム・位・点数・官職・正解数だけ。
+
+## 6. 未決・課題
+
+- 024 の本番適用・デプロイ・実機での確認（手元は仮の接続先と作った板のデータで撮影しただけ）。
+- 累計の正解数の集計は学年の全員の learning_events を数える。人数と記録が増えて遅くなったら、日ごとの集計表に切り替える。
+- 学年が上がったとき（4月）にプロフィールの学年が変わると、次に進みを送った時点で新しい学年の板に移る。移った先に同じニックネームがいれば、元の学年に残る（409 を避けるため）。年度替わりの扱いは未決。
+- 「やめる」（行の削除）は作っていない。出ない（visible=false）で代える。
+- NG 語の表は小さい（docs と `rankingRules.ts` の NG_WORDS）。必要に応じて先生と足す。
+- 教員（学年の無い登録）は参加できない。

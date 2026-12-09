@@ -1,0 +1,104 @@
+// 教員画面「ランキング」タブの API（参加者の一覧と、先生による非表示）。/api/teacher の束ね口から呼ぶ。設計 = docs/ranking-design.md
+//
+//   GET  /api/teacher?action=listRankingMembers               → { rows: [...] }
+//   POST /api/teacher  body: { action: "setRankingHidden", pid, hidden }  → { ok: true }
+//
+// 生徒は 学校コード＋年・組・番号（api/_usageIdentity.ts）とニックネームで見せる。メールアドレス・user_id は返さない。
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { supabaseAdmin } from "./_supabaseAdmin.js";
+import { requireStaff } from "./_requireStaff.js";
+import { loadIdentities, type Ident } from "./_usageIdentity.js";
+import { validateHidden } from "./_rankingInput.js";
+import { STAGES, rankFullName } from "../src/lib/nobleData.js";
+
+function fail(res: VercelResponse, e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (msg === "PERMISSION_DENIED") return res.status(401).json({ error: "unauthorized" });
+  return res.status(500).json({ error: msg });
+}
+
+type Row = {
+  user_id: string;
+  pid: string;
+  nickname: string;
+  visible: boolean;
+  hidden_by_teacher: boolean;
+  school: string;
+  grade: number;
+  rank_score: number;
+  stage_n: number;
+  post: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export async function listRankingMembers(req: VercelRequest, res: VercelResponse) {
+  try {
+    await requireStaff(req);
+    const members: Row[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabaseAdmin
+        .from("ranking_members")
+        .select("user_id, pid, nickname, visible, hidden_by_teacher, school, grade, rank_score, stage_n, post, created_at, updated_at")
+        .order("user_id", { ascending: true })
+        .range(from, from + 999);
+      if (error) return res.status(500).json({ error: error.message });
+      members.push(...((data ?? []) as Row[]));
+      if (!data || data.length < 1000) break;
+    }
+
+    let identity = new Map<string, Ident>();
+    try {
+      identity = (await loadIdentities()).identity;
+    } catch {
+      // 組・番号が引けなくても一覧は返す（学校・学年は表に持っている）
+    }
+    const rows = members
+      .map((m) => {
+        const id = identity.get(m.user_id);
+        return {
+          pid: m.pid,
+          school: m.school,
+          grade: m.grade,
+          cls: id?.cls ?? null,
+          num: id?.num ?? null,
+          nickname: m.nickname,
+          stageN: m.stage_n,
+          rank: rankFullName(STAGES[m.stage_n - 1]?.rank ?? ""),
+          post: m.post,
+          score: m.rank_score,
+          visible: m.visible,
+          hiddenByTeacher: m.hidden_by_teacher,
+          createdAt: m.created_at,
+          updatedAt: m.updated_at,
+        };
+      })
+      .sort(
+        (a, b) =>
+          a.school.localeCompare(b.school) ||
+          a.grade - b.grade ||
+          (a.cls ?? 99) - (b.cls ?? 99) ||
+          (a.num ?? 99) - (b.num ?? 99),
+      );
+    return res.status(200).json({ rows });
+  } catch (e) {
+    return fail(res, e);
+  }
+}
+
+export async function setRankingHidden(req: VercelRequest, res: VercelResponse) {
+  try {
+    if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
+    await requireStaff(req);
+    const v = validateHidden(req.body);
+    if (!v.ok) return res.status(400).json({ error: v.error });
+    const { error } = await supabaseAdmin
+      .from("ranking_members")
+      .update({ hidden_by_teacher: v.value.hidden, updated_at: new Date().toISOString() })
+      .eq("pid", v.value.pid);
+    if (error) return res.status(500).json({ error: error.message });
+    return res.status(200).json({ ok: true });
+  } catch (e) {
+    return fail(res, e);
+  }
+}

@@ -8,6 +8,7 @@ import {
   TIER_TONE,
 } from '@/lib/nobleData';
 import { recordPromotion } from '@/lib/promotionHistory';
+import { maybeSyncRankingProgress } from '@/lib/ranking';
 import { usePortraitTone } from '@/lib/portraitTone';
 import { PostName } from './KanshokuPicker';
 
@@ -45,6 +46,11 @@ export default function NobleStatusBar({
   useEffect(() => {
     recordPromotion(stage.n);
   }, [stage.n]);
+
+  // ランキングに参加している端末だけ、位階の点数を送る（lib/ranking.ts）
+  useEffect(() => {
+    maybeSyncRankingProgress(score);
+  }, [score]);
 
   const Inner = (
     <div

@@ -18,6 +18,9 @@ export const STORAGE_KEYS = {
   dojoLessonDone: 'kobun.dojo.lessonDone',      // 文法道場: 「先生と学ぶ」レッスンを最後まで終えた単元の ID の一覧（lib/kobun/dojoLocal）
   gardenRuns: 'kobun.garden.runs',              // 読解の庭: 教材ごとの分類の一覧・花が咲いた日・満開の日（lib/garden.ts）
   manabinaoshiTerms: 'kobun.manabinaoshi.terms', // 学び始め: 「文法用語になれる」48語の済んだカードと最初の正誤（lib/kobun/grammarTerms）
+  rankingJoined: 'kobun.ranking.joined',        // ランキング: この端末で参加した印（'1'。lib/ranking.ts。参加している端末だけ進みを送る）
+  rankingSync: 'kobun.ranking.sync',            // ランキング: 最後に送った進み（{at, stageN, score, post, historySent}。送りすぎ対策。lib/ranking.ts）
+  rankingRivals: 'kobun.ranking.rivals',        // ランキング: 自分で選んだ好敵手（pid の配列・最大2人。lib/ranking.ts）
 
   // === 表示設定 (任意で export/import) ===
   noblShowKakejiku: 'kobun.noble.showKakejiku', // 装束 (掛軸) ヒーローの開閉状態

@@ -1,0 +1,90 @@
+// ランキング（出世争い）の決まりのうち、サーバー（api/ranking.ts・api/_rankingInput.ts）と画面（src/lib/ranking.ts）の両方で使うもの。
+// 純関数だけ。ほかのファイルを import しない（api から ../src/lib/rankingRules.js で読むため）。設計 = docs/ranking-design.md
+
+export const NICKNAME_MAX = 12;
+/** 位階の点数の最大（330語 × ★12） */
+export const RANK_SCORE_MAX = 3960;
+
+/** 位階の点数の上限 = min(3960, 12 × 正解したことのある qid の数)。SQL の ranking_score_cap と同じ式 */
+export function scoreCapFor(correctQidCount: number): number {
+  const n = Number.isFinite(correctQidCount) ? Math.max(0, Math.floor(correctQidCount)) : 0;
+  return Math.min(RANK_SCORE_MAX, 12 * n);
+}
+
+/** ニックネームを整える：NFKC・前後の空白を除く・中の連続した空白を1つに */
+export function normalizeNickname(raw: string): string {
+  return raw.normalize('NFKC').trim().replace(/\s+/g, ' ');
+}
+
+/** 文字数（サロゲートペアを1字に数える。SQL の char_length と同じ） */
+export function charLength(s: string): number {
+  return [...s].length;
+}
+
+/** 重複の判定に使う形：大小・全半角（NFKC）・空白を同一視する */
+export function nicknameKey(nickname: string): string {
+  return normalizeNickname(nickname).toLowerCase().replace(/\s+/g, '');
+}
+
+// 見えない文字・制御文字・行区切り・私用領域
+const CONTROL_RE = /[\p{Cc}\p{Cf}\p{Co}\p{Cs}\p{Zl}\p{Zp}]/u;
+// URL・メール・SNS の ID らしいもの
+const URL_RE =
+  /(https?:|:\/\/|www\.|[a-z0-9-]+\.(com|net|org|jp|io|me|ly|co|app|dev|info|xyz|link|page|gl|to|tv|cc|site)\b|@[a-z0-9_.]{2,}|[a-z0-9._-]+@[a-z0-9-]+)/i;
+
+/**
+ * 小さな NG 語の表（ひらがなに寄せ、記号と空白を除いた形で部分一致を見る）。
+ * 人の名前に入りうる短い語（かす・ぶす など）は誤って弾くので入れない。足りない分は先生の「非表示」で補う。
+ */
+export const NG_WORDS: readonly string[] = [
+  'しね', '死ね', 'ころす', '殺す', 'ころせ', '殺せ', 'ばか', '馬鹿', 'あほ', '阿呆', 'きもい', 'きしょい', 'うざい',
+  'がいじ', 'ちんこ', 'ちんぽ', 'まんこ', 'うんこ', 'せっくす', 'えろ', 'おっぱい', 'れいぷ',
+  'fuck', 'shit', 'bitch', 'sex', 'porn', 'dick',
+  // なりすまし
+  '運営', '管理者', 'admin', '先生',
+];
+
+/** カタカナをひらがなに寄せる */
+function toHiragana(s: string): string {
+  return s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
+
+/** NG 語の判定用の形（NFKC・小文字・ひらがな・記号と空白を除く） */
+export function ngFoldKey(s: string): string {
+  return toHiragana(s.normalize('NFKC').toLowerCase()).replace(/[\s\p{P}\p{S}ー〜~_]/gu, '');
+}
+
+export function hasNgWord(s: string): boolean {
+  const k = ngFoldKey(s);
+  return NG_WORDS.some((w) => k.includes(ngFoldKey(w)));
+}
+
+export type NicknameCheck = { ok: true; nickname: string; key: string } | { ok: false; error: string };
+
+/** ニックネームの検査（利用者に見せてよい短い理由を返す）。重複は DB を見ないと分からないので別 */
+export function checkNickname(raw: unknown): NicknameCheck {
+  if (typeof raw !== 'string') return { ok: false, error: 'ニックネームを書いてください' };
+  if (CONTROL_RE.test(raw.normalize('NFKC'))) return { ok: false, error: '使えない文字が入っています' };
+  const nickname = normalizeNickname(raw);
+  const len = charLength(nickname);
+  if (len < 1) return { ok: false, error: 'ニックネームを書いてください' };
+  if (len > NICKNAME_MAX) return { ok: false, error: `${NICKNAME_MAX}字までです` };
+  if (URL_RE.test(nickname)) return { ok: false, error: 'URL やメールのような文字は使えません' };
+  if (hasNgWord(nickname)) return { ok: false, error: 'そのニックネームは使えません' };
+  return { ok: true, nickname, key: nicknameKey(nickname) };
+}
+
+const DAY_MS = 864e5;
+const JST_MS = 9 * 3600e3;
+
+/** その時刻を含む週（月曜0時 JST はじまり）の始まりの時刻（ms epoch） */
+export function weekStartJst(nowMs: number): number {
+  const jst = new Date(nowMs + JST_MS);
+  const dow = jst.getUTCDay(); // 0=日
+  const back = (dow + 6) % 7; // 月曜から何日たったか
+  const day0 = Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate()) - back * DAY_MS;
+  return day0 - JST_MS;
+}
+
+/** 端末の昇進の記録の時刻として受け付ける範囲の始まり（2025-04-01 0時 JST）。これより前と未来は使わない */
+export const HISTORY_FROM_MS = Date.UTC(2025, 3, 1) - JST_MS;

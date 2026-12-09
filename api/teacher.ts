@@ -22,6 +22,7 @@ import usageAreas from "./_teacher_usageAreas.js";
 import usageStumbles from "./_teacher_usageStumbles.js";
 import usageWritingAnswers from "./_teacher_usageWritingAnswers.js";
 import { listFeedback, setFeedbackStatus } from "./_teacher_feedback.js";
+import { listRankingMembers, setRankingHidden } from "./_teacher_ranking.js";
 import { guestLogin, guestCheck, getGuestAccess, setGuestAccess } from "./_guest.js";
 
 type Handler = (req: VercelRequest, res: VercelResponse) => Promise<unknown> | unknown;
@@ -43,6 +44,9 @@ const ROUTES: Record<string, Handler> = {
   // まちがい・要望（生徒が全ページ下部から送ったもの）。api/_teacher_feedback.ts
   listFeedback,
   setFeedbackStatus,
+  // ランキング（出世争い）の参加者の一覧と、先生による非表示。api/_teacher_ranking.ts
+  listRankingMembers,
+  setRankingHidden,
   // お試し（ゲスト）のパスワード。guestLogin・guestCheck は認証不要、残り2つは教員のみ（api/_guest.ts）
   guestLogin,
   guestCheck,

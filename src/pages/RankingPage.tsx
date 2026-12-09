@@ -1,0 +1,574 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { STAGES, rankFullName } from '@/lib/nobleData';
+import { readPeakTiers } from '@/lib/peakTiers';
+import {
+  BAND_COLOR, MAX_RIVALS, NICKNAME_MAX, RankingError, chartLayout, checkNickname, fetchBoard, findOvertakes, jimokuText,
+  joinRanking, jstMonthDay, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
+  visibleRows, weeklyJimoku, writeRivals,
+  type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
+} from '@/lib/ranking';
+
+/**
+ * ランキング（/ranking。2026-12-09 ユーザー指示。設計 = docs/ranking-design.md）。
+ * 同じ学校・同じ学年で、今週の正解数／累計の正解数／出世争い（位階）を比べる。出るのはニックネーム・位・点数・正解数だけ。
+ * 出世争いは国語便覧の「貴族の出世の例」の図のように、縦＝位（上が正一位）・横＝日付の階段の線で見せる。
+ */
+
+const SERIF = { fontFamily: '"Noto Serif JP", serif' };
+const TABS: { id: BoardKind; label: string }[] = [
+  { id: 'week', label: '今週' },
+  { id: 'total', label: '累計' },
+  { id: 'stage', label: '出世争い' },
+];
+
+/** この端末の位階の点数（ホームと同じ：peak-lock 済みの★の合計） */
+function localScore(): number {
+  let s = 0;
+  for (const v of Object.values(readPeakTiers())) s += v;
+  return s;
+}
+
+const rankName = (n: number) => rankFullName(STAGES[n - 1]?.rank ?? '');
+
+export default function RankingPage() {
+  const [board, setBoard] = useState<Board | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [tab, setTab] = useState<BoardKind>('week');
+  const [rivals, setRivals] = useState<string[]>(() => readRivals());
+  const [note, setNote] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setErr(null);
+    try {
+      setBoard(await fetchBoard());
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    // 参加している端末なら、開いたときに進みを送ってから読む（送れなくても読む）
+    void (async () => {
+      await syncRankingProgress(localScore()).catch(() => undefined);
+      await load();
+    })();
+  }, [load]);
+
+  const onRival = (pid: string) => {
+    const r = toggleRival(rivals, pid);
+    if (r.full) {
+      setNote(`好敵手は${MAX_RIVALS}人までです。ほかの人の☆を外してから選んでください`);
+      return;
+    }
+    setNote(null);
+    setRivals(r.rivals);
+    writeRivals(r.rivals);
+  };
+
+  return (
+    <div className="min-h-dvh bg-rw-bg pb-40">
+      <div className="max-w-2xl mx-auto px-4 pt-4">
+        <div className="flex items-center gap-3 mb-3">
+          <Link to="/stats" className="shrink-0 w-9 h-9 inline-flex items-center justify-center rounded-full border-2 border-rw-ink text-rw-ink font-black" aria-label="学習履歴へ戻る">
+            ←
+          </Link>
+          <div>
+            <p className="text-[10px] font-black tracking-widest text-rw-ink-soft">同じ学校・同じ学年</p>
+            <h1 className="text-lg font-black text-rw-ink" style={SERIF}>ランキング</h1>
+          </div>
+        </div>
+
+        {err && (
+          <div className="rounded-xl border border-rw-rule bg-rw-paper px-3 py-3 mb-3">
+            <p className="text-[13px] text-rw-ink">読み込めませんでした。時間をおいてもう一度開いてください。</p>
+            <button type="button" onClick={() => void load()} className="mt-2 text-[12px] font-bold px-3 py-1 rounded-full border-2 border-rw-rule text-rw-ink-soft">
+              もう一度
+            </button>
+          </div>
+        )}
+        {!board && !err && <p className="text-[13px] text-rw-ink-soft">読み込み中…</p>}
+        {board?.status === 'ineligible' && <Ineligible />}
+        {board?.status === 'not-joined' && <JoinCard onJoined={() => void load()} />}
+        {board?.status === 'joined' && (
+          <Joined board={board} tab={tab} setTab={setTab} rivals={rivals} onRival={onRival} note={note} reload={load} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Ineligible() {
+  return (
+    <div className="rounded-2xl border border-rw-rule bg-rw-paper px-4 py-4">
+      <p className="text-[14px] font-black text-rw-ink" style={SERIF}>登録した生徒だけが参加できます</p>
+      <p className="mt-1.5 text-[12px] leading-relaxed text-rw-ink-soft">
+        学校のメールで登録すると、同じ学年の人と正解数や位を比べられます。お試しの端末では参加できません。
+      </p>
+      <Link to="/account" className="inline-block mt-3 text-[12px] font-bold px-3 py-1.5 rounded-full border-2" style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}>
+        登録の画面へ
+      </Link>
+    </div>
+  );
+}
+
+function JoinCard({ onJoined }: { onJoined: () => void }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const submit = async () => {
+    const c = checkNickname(name);
+    if (!c.ok) {
+      setErr(c.error);
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      await joinRanking(c.nickname, localScore());
+      onJoined();
+    } catch (e) {
+      setErr(e instanceof RankingError ? e.message : '参加できませんでした。時間をおいてもう一度試してください');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="rounded-2xl border border-rw-rule bg-rw-paper px-4 py-4">
+      <p className="text-[15px] font-black text-rw-ink" style={SERIF}>ランキングに参加する</p>
+      <p className="mt-1 text-[12px] leading-relaxed text-rw-ink-soft">
+        同じ学校・同じ学年の参加者どうしで、今週の正解数・累計の正解数・位（出世争い）を比べます。
+      </p>
+      <ul className="mt-2.5 space-y-1 text-[12px] leading-relaxed text-rw-ink">
+        <li>・本名や、誰か分かる名前は使わないでください。</li>
+        <li>・ほかの人に出るのは、ニックネーム・位・点数・正解数だけです。</li>
+        <li>・いつでも「出ない」に変えられます。</li>
+      </ul>
+      <label className="block mt-3 text-[11px] font-bold text-rw-ink-soft" htmlFor="rk-nick">
+        ニックネーム（{NICKNAME_MAX}字まで）
+      </label>
+      <div className="mt-1 flex gap-2">
+        <input
+          id="rk-nick"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={NICKNAME_MAX * 2}
+          autoComplete="off"
+          className="flex-1 min-w-0 px-3 py-2 rounded-xl border-2 border-rw-rule bg-rw-bg text-[14px] text-rw-ink"
+          placeholder="例：朧月夜"
+        />
+        <button
+          type="button"
+          disabled={busy || name.trim() === ''}
+          onClick={() => void submit()}
+          className="shrink-0 px-4 py-2 rounded-xl font-black text-[13px] text-white disabled:opacity-50"
+          style={{ background: 'var(--rw-primary)' }}
+        >
+          参加する
+        </button>
+      </div>
+      {err && <p className="mt-1.5 text-[12px] font-bold" style={{ color: 'var(--rw-ng)' }}>{err}</p>}
+      <p className="mt-2 text-[10.5px] leading-relaxed text-rw-ink-soft">
+        先生は、ふさわしくないニックネームを表示しないようにできます。
+      </p>
+    </div>
+  );
+}
+
+type JoinedBoard = Extract<Board, { status: 'joined' }>;
+
+function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
+  board: JoinedBoard;
+  tab: BoardKind;
+  setTab: (t: BoardKind) => void;
+  rivals: string[];
+  onRival: (pid: string) => void;
+  note: string | null;
+  reload: () => Promise<void>;
+}) {
+  const { me } = board;
+  // 自分が「出ない」でも自分の画面には出す（サーバーが me を people に入れて返す）
+  const people = useMemo(() => (board.people.some((p) => p.pid === me.pid) ? board.people : [...board.people, me]), [board.people, me]);
+  const rows = useMemo(() => rankBoard(people, tab), [people, tab]);
+  const stageRows = useMemo(() => rankBoard(people, 'stage'), [people]);
+
+  return (
+    <>
+      {(me.hiddenByTeacher || !me.visible) && (
+        <p className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2 text-[11.5px] leading-relaxed text-rw-ink-soft">
+          {me.hiddenByTeacher
+            ? '先生があなたのニックネームを表示しないようにしています。ほかの人の画面には出ていません。'
+            : 'いまは「出ない」にしています。ほかの人の画面には出ていません（自分の画面には出ます）。'}
+        </p>
+      )}
+
+      <div className="flex gap-1.5 mb-3" role="tablist">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className="flex-1 px-2 py-2 rounded-xl border-2 text-[13px] font-black"
+            style={{
+              borderColor: tab === t.id ? 'var(--rw-primary)' : 'var(--rw-rule)',
+              background: tab === t.id ? 'var(--rw-primary-soft)' : 'var(--rw-paper)',
+              color: tab === t.id ? 'var(--rw-primary)' : 'var(--rw-ink)',
+              ...SERIF,
+            }}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <p className="text-[11px] text-rw-ink-soft mb-2">
+        {tab === 'week' && `今週（${jstMonthDay(Date.parse(board.weekStart))}（月）から）の正解数。もう一度の練習は数えません。`}
+        {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
+        {tab === 'stage' && '位の高い順。同じ位は点数の順。'}
+        <span className="ml-1">☆で好敵手を選べます（{MAX_RIVALS}人まで）。</span>
+      </p>
+      {note && <p className="text-[11.5px] font-bold mb-2" style={{ color: 'var(--rw-ng)' }}>{note}</p>}
+
+      {tab === 'stage' && (
+        <ShusseChart people={people} stageRows={stageRows} me={me} rivals={rivals} />
+      )}
+
+      {tab === 'stage' && (
+        <h2 className="mt-5 mb-1.5 text-[14px] font-black text-rw-ink" style={SERIF}>任官の名簿</h2>
+      )}
+      <BoardList rows={rows} kind={tab} mePid={me.pid} rivals={rivals} onRival={onRival} />
+
+      {tab === 'stage' && <Jimoku people={people} weekStart={board.weekStart} />}
+
+      <Settings me={me} reload={reload} />
+    </>
+  );
+}
+
+function BoardList({ rows, kind, mePid, rivals, onRival }: {
+  rows: RankedRow[];
+  kind: BoardKind;
+  mePid: string;
+  rivals: string[];
+  onRival: (pid: string) => void;
+}) {
+  const { top, me } = visibleRows(rows, mePid, 30);
+  if (rows.length === 0) return <p className="text-[12px] text-rw-ink-soft">まだ参加者がいません。</p>;
+  return (
+    <ol className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
+      {top.map((r) => (
+        <Row key={r.person.pid} r={r} kind={kind} mine={r.person.pid === mePid} rival={rivals.includes(r.person.pid)} onRival={onRival} />
+      ))}
+      {me && (
+        <>
+          <li className="px-3 py-0.5 text-center text-[12px] text-rw-ink-soft border-t border-rw-rule" aria-hidden>⋮</li>
+          <Row r={me} kind={kind} mine rival={false} onRival={onRival} />
+        </>
+      )}
+    </ol>
+  );
+}
+
+function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind; mine: boolean; rival: boolean; onRival: (pid: string) => void }) {
+  const p = r.person;
+  return (
+    <li
+      className="flex items-center gap-2 px-3 py-2 border-t border-rw-rule first:border-t-0"
+      style={mine ? { background: 'var(--rw-primary-soft)' } : undefined}
+    >
+      <span className="w-7 shrink-0 text-right text-[13px] font-black text-rw-ink tabular-nums" style={SERIF}>{r.rank}</span>
+      <span className="flex-1 min-w-0">
+        <span className="block truncate text-[13.5px] font-bold text-rw-ink">
+          {p.nickname}
+          {mine && <span className="ml-1.5 text-[9.5px] font-black px-1.5 py-px rounded-full align-middle" style={{ background: 'var(--rw-primary)', color: '#fff' }}>自分</span>}
+        </span>
+        {kind === 'stage' && (
+          <span className="block truncate text-[11px] text-rw-ink-soft">
+            <span className="font-bold text-rw-ink" style={SERIF}>{rankName(p.stageN)}</span>
+            <span className="mx-1">・</span>
+            {p.post}
+          </span>
+        )}
+      </span>
+      <span className="shrink-0 text-right tabular-nums">
+        {kind === 'stage' ? (
+          <span className="text-[12px] font-bold text-rw-ink-soft">{p.score}<span className="text-[10px] ml-0.5">点</span></span>
+        ) : (
+          <span className="text-[14px] font-black text-rw-ink">{kind === 'week' ? p.week : p.total}<span className="text-[10px] ml-0.5 font-bold text-rw-ink-soft">問</span></span>
+        )}
+      </span>
+      {mine ? (
+        <span className="w-7 shrink-0" />
+      ) : (
+        <button
+          type="button"
+          onClick={() => onRival(p.pid)}
+          aria-pressed={rival}
+          aria-label={rival ? `${p.nickname} を好敵手から外す` : `${p.nickname} を好敵手にする`}
+          className="w-7 h-7 shrink-0 inline-flex items-center justify-center rounded-full text-[16px] leading-none"
+          style={{ color: rival ? '#b58800' : 'var(--rw-ink-soft)', opacity: rival ? 1 : 0.55 }}
+        >
+          {rival ? '★' : '☆'}
+        </button>
+      )}
+    </li>
+  );
+}
+
+const ROLE_STYLE: Record<LineRole, { color: string; width: number; dash?: string; label: string }> = {
+  me: { color: 'var(--rw-primary)', width: 3.5, label: '自分' },
+  above: { color: '#2e4d6b', width: 1.8, label: 'すぐ上' },
+  below: { color: '#2e5c3a', width: 1.8, label: 'すぐ下' },
+  rival: { color: '#8a5a00', width: 1.8, dash: '5 3', label: '好敵手' },
+};
+
+const BAND_TINT = 0.16;
+const LABEL_W = 58;
+
+function ShusseChart({ people, stageRows, me, rivals }: { people: RankPerson[]; stageRows: RankedRow[]; me: RankMe; rivals: string[] }) {
+  const nowMs = useMemo(() => Date.now(), []);
+  const input = useMemo(() => {
+    const { above, below } = neighborsOf(stageRows, me.pid);
+    const list: { person: RankPerson; role: LineRole }[] = [{ person: me, role: 'me' }];
+    const seen = new Set([me.pid]);
+    const add = (p: RankPerson | null | undefined, role: LineRole) => {
+      if (!p || seen.has(p.pid)) return;
+      seen.add(p.pid);
+      list.push({ person: p, role });
+    };
+    add(above, 'above');
+    add(below, 'below');
+    for (const pid of rivals) add(people.find((p) => p.pid === pid), 'rival');
+    return list;
+  }, [stageRows, me, rivals, people]);
+  const L = useMemo(() => chartLayout(input, { nowMs }), [input, nowMs]);
+  const overtakes = useMemo(() => findOvertakes(input.map((i) => i.person), nowMs).slice(0, 3), [input, nowMs]);
+
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [L.width]);
+
+  // 線の後ろ（自分は最後に描いていちばん上に）
+  const drawOrder = [...L.lines].sort((a, b) => (a.role === 'me' ? 1 : 0) - (b.role === 'me' ? 1 : 0));
+
+  return (
+    <section aria-label="出世争いの図" className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
+      <div className="flex">
+        {/* 位の列（送っても残す） */}
+        <svg width={LABEL_W} height={L.height} className="shrink-0 border-r border-rw-rule" aria-hidden>
+          {L.rows.map((r) => (
+            <g key={r.n}>
+              <rect x={0} y={r.yTop} width={LABEL_W} height={L.rowH} fill={BAND_COLOR[r.band]} opacity={BAND_TINT + 0.08} />
+              <text x={LABEL_W - 5} y={r.y + 3.5} textAnchor="end" fontSize={10.5} fontWeight={r.n === me.stageN ? 900 : 700} fill="var(--rw-ink)" style={SERIF}>
+                {r.label}
+              </text>
+            </g>
+          ))}
+        </svg>
+        <div ref={scrollRef} className="flex-1 min-w-0 overflow-x-auto">
+          <svg width={L.width} height={L.height} role="img" aria-label="昇進の階段の図">
+            {L.rows.map((r) => (
+              <rect key={r.n} x={0} y={r.yTop} width={L.width} height={L.rowH} fill={BAND_COLOR[r.band]} opacity={r.n % 2 ? BAND_TINT : BAND_TINT * 0.6} />
+            ))}
+            {L.ticks.map((t, i) => (
+              <g key={i}>
+                <line x1={t.x} x2={t.x} y1={L.top} y2={L.axisY} stroke="var(--rw-rule)" strokeWidth={1} />
+                <text x={t.x} y={L.axisY + 13} textAnchor={t.x < 14 ? "start" : "middle"} fontSize={9.5} fill="var(--rw-ink-soft)">{t.label}</text>
+              </g>
+            ))}
+            <line x1={L.nowX} x2={L.nowX} y1={L.top} y2={L.axisY} stroke="var(--rw-ink-soft)" strokeDasharray="2 3" strokeWidth={1} />
+            {drawOrder.map((line) => {
+              const s = ROLE_STYLE[line.role];
+              return (
+                <g key={line.pid}>
+                  <path d={line.d} fill="none" stroke="var(--rw-paper)" strokeWidth={s.width + 3} strokeLinejoin="round" opacity={0.9} />
+                  <path d={line.d} fill="none" stroke={s.color} strokeWidth={s.width} strokeDasharray={s.dash} strokeLinejoin="round" strokeLinecap="round" />
+                  <text
+                    x={line.end.x + 5}
+                    y={line.nameY + 3.5}
+                    fontSize={10}
+                    fontWeight={line.role === 'me' ? 900 : 700}
+                    fill={s.color}
+                    stroke="var(--rw-paper)"
+                    strokeWidth={2.5}
+                    style={{ paintOrder: 'stroke' }}
+                  >
+                    {line.nickname.length > 6 ? `${line.nickname.slice(0, 6)}…` : line.nickname}
+                  </text>
+                </g>
+              );
+            })}
+            {L.labels.map((lb, i) => (
+              <text
+                key={i}
+                x={lb.x}
+                y={lb.y}
+                textAnchor="end"
+                fontSize={8.5}
+                fontWeight={lb.role === 'me' ? 800 : 600}
+                fill={ROLE_STYLE[lb.role].color}
+                stroke="var(--rw-paper)"
+                strokeWidth={2.5}
+                style={{ writingMode: 'vertical-rl', textOrientation: 'upright', paintOrder: 'stroke', ...SERIF }}
+              >
+                {lb.text}
+              </text>
+            ))}
+            {L.marks.map((m, i) => (
+              <g key={i}>
+                <circle cx={m.x} cy={m.y} r={4.5} fill="#b58800" stroke="var(--rw-paper)" strokeWidth={1.5} />
+                <title>{m.text}</title>
+              </g>
+            ))}
+          </svg>
+        </div>
+      </div>
+      <div className="px-3 py-2 border-t border-rw-rule">
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-[10.5px] text-rw-ink-soft">
+          {(['me', 'above', 'below', 'rival'] as LineRole[])
+            .filter((r) => L.lines.some((l) => l.role === r))
+            .map((r) => (
+              <span key={r} className="inline-flex items-center gap-1">
+                <svg width={18} height={6} aria-hidden>
+                  <line x1={0} x2={18} y1={3} y2={3} stroke={ROLE_STYLE[r].color} strokeWidth={ROLE_STYLE[r].width} strokeDasharray={ROLE_STYLE[r].dash} />
+                </svg>
+                {ROLE_STYLE[r].label}
+              </span>
+            ))}
+          <span className="inline-flex items-center gap-1">
+            <span className="inline-block w-2.5 h-2.5 rounded-full" style={{ background: '#b58800' }} />追い越し
+          </span>
+        </div>
+        <p className="mt-1 text-[10px] leading-relaxed text-rw-ink-soft">
+          帯の色は袍の色：<span style={{ color: BAND_COLOR.kuro }}>■</span>四位以上＝黒・<span style={{ color: BAND_COLOR.hi }}>■</span>五位＝緋・<span style={{ color: BAND_COLOR.hanada }}>■</span>六位以下＝縹。角の小さな字はそのとき名乗った官職。
+        </p>
+        {overtakes.length > 0 && (
+          <ul className="mt-1.5 space-y-0.5">
+            {overtakes.map((o, i) => (
+              <li key={i} className="text-[11.5px] text-rw-ink">
+                <span className="text-rw-ink-soft mr-1.5 tabular-nums">{jstMonthDay(o.at)}</span>
+                {o.byName}が{o.overName}を追い越した
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Jimoku({ people, weekStart }: { people: RankPerson[]; weekStart: string }) {
+  const items = useMemo(() => weeklyJimoku(people, weekStart), [people, weekStart]);
+  return (
+    <section className="mt-5">
+      <h2 className="mb-1.5 text-[14px] font-black text-rw-ink" style={SERIF}>今週の除目</h2>
+      {items.length === 0 ? (
+        <p className="text-[12px] text-rw-ink-soft">今週はまだ昇進した人がいません。</p>
+      ) : (
+        <ul className="rounded-2xl border border-rw-rule bg-rw-paper px-3 py-2 space-y-1">
+          {items.slice(0, 30).map((it) => (
+            <li key={it.pid} className="text-[12.5px] leading-relaxed text-rw-ink" style={SERIF}>
+              <span className="text-[10.5px] text-rw-ink-soft mr-1.5 tabular-nums" style={{ fontFamily: 'inherit' }}>{jstMonthDay(it.at)}</span>
+              {jimokuText(it)}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function Settings({ me, reload }: { me: RankMe; reload: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(me.nickname);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const save = async (patch: { nickname?: string; visible?: boolean }) => {
+    if (patch.nickname !== undefined) {
+      const c = checkNickname(patch.nickname);
+      if (!c.ok) {
+        setMsg({ ok: false, text: c.error });
+        return;
+      }
+      patch = { nickname: c.nickname };
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      await updateRanking(patch);
+      setMsg({ ok: true, text: '変えました' });
+      await reload();
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof RankingError ? e.message : '変えられませんでした' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="mt-6 rounded-2xl border border-rw-rule bg-rw-paper">
+      <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between px-4 py-2.5 text-[12px] font-bold text-rw-ink-soft">
+        <span>設定（ニックネーム・出る／出ない）</span>
+        <span>{open ? '▴' : '▾'}</span>
+      </button>
+      {open && (
+        <div className="px-4 pb-4 border-t border-rw-rule pt-3 space-y-4">
+          <div>
+            <label className="block text-[11px] font-bold text-rw-ink-soft" htmlFor="rk-rename">ニックネームを変える（{NICKNAME_MAX}字まで）</label>
+            <div className="mt-1 flex gap-2">
+              <input
+                id="rk-rename"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={NICKNAME_MAX * 2}
+                autoComplete="off"
+                className="flex-1 min-w-0 px-3 py-1.5 rounded-xl border-2 border-rw-rule bg-rw-bg text-[13px] text-rw-ink"
+              />
+              <button
+                type="button"
+                disabled={busy || name.trim() === '' || name === me.nickname}
+                onClick={() => void save({ nickname: name })}
+                className="shrink-0 px-3 py-1.5 rounded-xl border-2 text-[12px] font-bold disabled:opacity-50"
+                style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}
+              >
+                変える
+              </button>
+            </div>
+            <p className="mt-1 text-[10.5px] text-rw-ink-soft">本名や、誰か分かる名前は使わないでください。</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-bold text-rw-ink-soft">ほかの人の画面に</p>
+            <div className="mt-1 flex gap-2">
+              {[true, false].map((v) => (
+                <button
+                  key={String(v)}
+                  type="button"
+                  disabled={busy || me.visible === v}
+                  onClick={() => void save({ visible: v })}
+                  aria-pressed={me.visible === v}
+                  className="flex-1 px-3 py-1.5 rounded-xl border-2 text-[12px] font-bold"
+                  style={{
+                    borderColor: me.visible === v ? 'var(--rw-primary)' : 'var(--rw-rule)',
+                    background: me.visible === v ? 'var(--rw-primary-soft)' : 'var(--rw-paper)',
+                    color: me.visible === v ? 'var(--rw-primary)' : 'var(--rw-ink)',
+                  }}
+                >
+                  {v ? '出る' : '出ない'}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[10.5px] leading-relaxed text-rw-ink-soft">
+              「出ない」にすると、ほかの人のランキングにあなたは出ません。自分の画面では、今までどおり自分の順位が見えます。
+            </p>
+          </div>
+          {msg && <p className="text-[12px] font-bold" style={{ color: msg.ok ? 'var(--rw-ok)' : 'var(--rw-ng)' }}>{msg.text}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
