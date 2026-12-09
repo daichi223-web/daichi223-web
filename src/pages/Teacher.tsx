@@ -16,6 +16,7 @@ import {
   PORTRAITS,
   PART_CHARTS,
   portraitForStage,
+  rankFullName,
   robeColorOf,
   TIER_TONE,
   type Tier,
@@ -2029,7 +2030,7 @@ function NoblePreviewView() {
                     {s.era}
                   </span>
                   <span className="text-base font-black" style={{ fontFamily: '"Noto Serif JP", serif' }}>
-                    {s.rank}
+                    {rankFullName(s.rank)}
                   </span>
                   <span className="ml-auto text-[10px] font-mono text-slate-500">
                     {STAGE_MIN_SCORE[s.n - 1]}点〜

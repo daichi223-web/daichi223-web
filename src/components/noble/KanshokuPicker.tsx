@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { Stage } from '../../lib/nobleData';
+import { rankFullName, type Stage } from '../../lib/nobleData';
 import { defaultPost, kaisetsuFor, postOptions, readChosenPost, useDisplayPost, writeChosenPost, type PostOption } from '../../lib/kanshoku';
 
 // 官職を選ぶシート（2026-11-17 ユーザー指示「位階で中国守・大国とかを選べるように」「官位も選べるように。蔵人など有名どころを」）。
@@ -48,7 +48,7 @@ export function KanshokuPicker({ stage, open, onClose }: { stage: Stage; open: b
       <div className="relative w-full sm:max-w-md max-h-[85dvh] overflow-y-auto bg-rw-paper rounded-t-2xl sm:rounded-2xl border-2 border-rw-ink p-4">
         <div className="flex items-start gap-2">
           <div className="flex-1">
-            <p className="text-[10px] font-black tracking-widest text-rw-ink-soft">第{stage.n}階 ・ {stage.rank}</p>
+            <p className="text-[10px] font-black tracking-widest text-rw-ink-soft">第{stage.n}階 ・ {rankFullName(stage.rank)}</p>
             <h2 className="text-base font-black text-rw-ink">名乗る官職を選ぶ</h2>
             <p className="text-[11px] text-rw-ink-soft mt-0.5">この位の人が就いた官職です。いま：<b className="text-rw-ink">{current}</b></p>
           </div>

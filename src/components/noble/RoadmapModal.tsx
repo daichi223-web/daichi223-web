@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { STAGES, robeColorOf } from '@/lib/nobleData';
+import { STAGES, rankFullName, robeColorOf } from '@/lib/nobleData';
 
 // 出世絵巻 — 21 階全図。現在の階位にスクロール、過去はくすませて表示。
 type Props = {
@@ -105,7 +105,7 @@ export default function RoadmapModal({ currentN, onClose }: Props) {
                       className="font-black text-base tracking-wide text-rw-ink"
                       style={{ fontFamily: '"Noto Serif JP", serif' }}
                     >
-                      {s.rank}
+                      {rankFullName(s.rank)}
                     </span>
                     <span
                       className="text-[8px] font-black tracking-widest px-1.5 py-0.5 border"

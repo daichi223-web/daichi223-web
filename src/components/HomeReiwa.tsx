@@ -9,6 +9,7 @@ import {
   effectiveStage,
   nextStage,
   portraitForStage,
+  rankFullName,
 } from '@/lib/nobleData';
 import { recordPromotion } from '@/lib/promotionHistory';
 import { celebrationFrom } from '@/lib/teacherPromotions';
@@ -225,7 +226,7 @@ export default function HomeReiwa({
                     className="text-[15px] font-black leading-none mt-0.5 truncate"
                     style={{ fontFamily: '"Noto Serif JP", serif' }}
                   >
-                    {nobleStage.rank}
+                    {rankFullName(nobleStage.rank)}
                   </div>
                   <div className="text-[9px] opacity-80 truncate mt-0.5">
                     <PostName stage={nobleStage} />
@@ -240,7 +241,7 @@ export default function HomeReiwa({
                     <span className="opacity-70">次</span>
                     <span className="opacity-95 truncate flex-1 font-bold">
                       {nobleNext.stage.milestone && <span>★</span>}
-                      {nobleNext.stage.rank}
+                      {rankFullName(nobleNext.stage.rank)}
                     </span>
                     <span className="font-mono font-black">{nobleProgress}%</span>
                   </div>

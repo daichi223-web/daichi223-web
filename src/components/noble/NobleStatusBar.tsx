@@ -4,6 +4,7 @@ import {
   effectiveStage,
   nextStage,
   portraitForStage,
+  rankFullName,
   TIER_TONE,
 } from '@/lib/nobleData';
 import { recordPromotion } from '@/lib/promotionHistory';
@@ -108,7 +109,7 @@ export default function NobleStatusBar({
               className="text-base font-black leading-none truncate"
               style={{ color: tone.fg, fontFamily: '"Noto Serif JP", serif' }}
             >
-              {stage.rank}
+              {rankFullName(stage.rank)}
             </span>
             <span className="text-[10px] text-rw-ink-soft truncate">
               <PostName stage={stage} />
@@ -123,7 +124,7 @@ export default function NobleStatusBar({
               <span className="text-rw-ink-soft">次</span>
               <span className="font-bold text-rw-ink truncate flex-1">
                 {next.stage.milestone && <span style={{ color: tone.accent }}>★</span>}
-                {next.stage.rank}
+                {rankFullName(next.stage.rank)}
               </span>
               <span
                 className="font-mono font-black shrink-0"

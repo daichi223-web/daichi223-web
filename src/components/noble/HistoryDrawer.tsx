@@ -1,5 +1,6 @@
 import { readPromotionHistory, type PromotionRecord } from '@/lib/promotionHistory';
 import { useEffect, useState } from 'react';
+import { rankFullName } from '@/lib/nobleData';
 
 // 昇進履歴ドロワー — promotionHistory.ts から実データを読み出して表示。
 // 過去にどの位階を経由してきたかを時系列で見せる。
@@ -69,7 +70,7 @@ export default function HistoryDrawer({ onClose }: Props) {
                 </div>
                 <div>
                   <div className="text-xs font-bold text-rw-ink">
-                    {h.rank} ・ {h.post}
+                    {rankFullName(h.rank)} ・ {h.post}
                   </div>
                   <div className="text-[10px] text-rw-ink-soft tracking-wider mt-0.5">
                     {h.era}

@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { STAGES, TIER_TONE, robeColorOf } from '@/lib/nobleData';
+import { STAGES, TIER_TONE, rankFullName, robeColorOf } from '@/lib/nobleData';
 import { CAREER_ROUTES, CAREER_TERMS, NYOBO } from '@/lib/kanshokuData';
 import { KEITO, cellPosts, keitoSpan } from '@/lib/kanniKeito';
 import { PROVINCES, SHINNO_NINKOKU, kaisetsuFor, type ProvinceGrade } from '@/lib/kanshoku';
-import { rankFullName } from '@/lib/teacherPromotions';
 import { readMyStage } from '@/lib/myStage';
 
 /**

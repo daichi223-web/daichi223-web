@@ -1,4 +1,5 @@
 import { pickVariant, type TeacherId } from './teachers';
+import { rankFullName } from './nobleData';
 
 // 昇進のお祝いの台詞（2026-11-13 ユーザー指示「昇進したときにも、ホームに戻るとお祝いの台詞を言ってくれるといいな」「位階に応じて」）。
 // 昇進したあとホームに戻ると、季節のあいさつの代わりに、選んでいる先生がこの台詞を1行で言う（components/quiz/TeacherGreeting.tsx）。
@@ -19,11 +20,8 @@ export function promotionKeyFor(n: number): PromotionKey {
   return 'jige';
 }
 
-/** 位の略記を読める形に：「従五下」→「従五位下」、「正一」→「正一位」。無位・八位・七位はそのまま */
-export function rankFullName(rank: string): string {
-  const m = /^(従|正)([一二三四五六七八九])(上|下)?$/.exec(rank);
-  return m ? `${m[1]}${m[2]}位${m[3] ?? ''}` : rank;
-}
+// 位の略記を読める形にする関数は nobleData に置いた（ほかの画面も使うため）。ここからも今までどおり import できる。
+export { rankFullName };
 
 // ---- 台詞（apply_promo.py が書き換える。ここから） ----
 export const TEACHER_PROMOTIONS: Partial<Record<TeacherId, Record<PromotionKey, string[]>>> = {

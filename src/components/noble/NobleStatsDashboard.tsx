@@ -12,6 +12,7 @@ import {
   effectiveStage,
   nextStage,
   portraitForStage,
+  rankFullName,
   robeColorOf,
   TIER_TONE,
 } from '@/lib/nobleData';
@@ -102,7 +103,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
       <div className="px-4 py-2.5 border-b border-rw-rule flex items-center gap-2">
         <span className="flex-1 min-w-0 text-[12px] text-rw-ink truncate">
           <span className="text-[10px] font-bold text-rw-ink-soft mr-1.5">官職</span>
-          <span className="font-black" style={{ fontFamily: '"Noto Serif JP", serif' }}>{stage.rank}</span>
+          <span className="font-black" style={{ fontFamily: '"Noto Serif JP", serif' }}>{rankFullName(stage.rank)}</span>
           <span className="mx-1 text-rw-ink-soft">・</span>
           <span className="font-bold"><PostName stage={stage} /></span>
         </span>
@@ -225,8 +226,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
                 className="text-sm font-black tracking-wide text-rw-ink"
                 style={{ fontFamily: '"Noto Serif JP", serif' }}
               >
-                {stage.rank}
-                {stage.rank.length === 1 ? '位' : ''}
+                {rankFullName(stage.rank)}
                 <span className="text-[10px] text-rw-ink-soft font-normal ml-2">
                   <PostName stage={stage} />
                 </span>
@@ -365,7 +365,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
               {next.stage.milestone && (
                 <span style={{ color: '#c9a25a' }}>★ </span>
               )}
-              {next.stage.rank}
+              {rankFullName(next.stage.rank)}
               <span className="text-[10px] text-rw-ink-soft font-normal ml-1.5">
                 {next.stage.post.split('・')[0]}
               </span>
@@ -559,7 +559,7 @@ function ZukanModal({ currentStageN, onClose }: { currentStageN: number; onClose
                     style={{ borderColor: 'rgba(106,82,53,0.25)' }}
                   >
                     <span>
-                      {STAGES[p.fromN - 1].rank} 〜 {STAGES[p.toN - 1].rank}
+                      {rankFullName(STAGES[p.fromN - 1].rank)} 〜 {rankFullName(STAGES[p.toN - 1].rank)}
                     </span>
                     <span>
                       第 {p.fromN} – {p.toN} 階

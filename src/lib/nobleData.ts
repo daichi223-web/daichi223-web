@@ -182,6 +182,12 @@ export const STAGE_MIN_SCORE: readonly number[] = [
   3650,                                         // 極位 (第21階)
 ];
 
+/** 位の略記を読める形に：「従五下」→「従五位下」、「正一」→「正一位」。無位・八位・七位はそのまま（STAGES の rank は略記のまま持つ） */
+export function rankFullName(rank: string): string {
+  const m = /^(従|正)([一二三四五六七八九])(上|下)?$/.exec(rank);
+  return m ? `${m[1]}${m[2]}位${m[3] ?? ''}` : rank;
+}
+
 // 点数で到達している最高ステージ。
 export function effectiveStage(score: number): Stage {
   let best = STAGES[0];

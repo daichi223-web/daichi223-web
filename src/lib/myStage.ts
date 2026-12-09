@@ -1,4 +1,4 @@
-import { effectiveStage } from './nobleData';
+import { effectiveStage, rankFullName } from './nobleData';
 import { rankScoreOf } from './fieldMastery';
 import { readPeakTiers } from './peakTiers';
 
@@ -6,7 +6,7 @@ import { readPeakTiers } from './peakTiers';
 // 点数 = localStorage の peak-lock 済み ★（kobun.noble.peakTiers）の合計。ホーム／学習履歴が直近に計算した値と一致する。
 // 別端末・初回・localStorage 消去直後は 0 点＝第1階になる。クイズのセッション中は更新しない（割り切り。docs に書く）。
 
-export type MyStage = { n: number; rank: string; post: string };
+export type MyStage = { n: number; rank: string; post: string }; // rank は表示用の「従五位下」の形
 
 const FIRST: MyStage = { n: 1, rank: '無位', post: '雑任' };
 
@@ -14,7 +14,7 @@ export function readMyStage(): MyStage {
   try {
     if (typeof window === 'undefined') return { ...FIRST };
     const stage = effectiveStage(rankScoreOf(Object.values(readPeakTiers())));
-    return { n: stage.n, rank: stage.rank, post: stage.post };
+    return { n: stage.n, rank: rankFullName(stage.rank), post: stage.post };
   } catch {
     return { ...FIRST };
   }
