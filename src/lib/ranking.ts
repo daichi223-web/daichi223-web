@@ -35,7 +35,14 @@ export type RankPerson = {
   week: number;
   total: number;
   promotions: Promotion[];
+  /** 位階の点数がまだ届いていない（アプリの新しい版をまだ開いていない）。出世争いには並べない */
+  unsynced?: boolean;
 };
+
+/** 出世争いに並べる人：位が届いている人（自分はいつも入れる） */
+export function stagePeopleOf<T extends RankPerson>(people: readonly T[], mePid: string | null): T[] {
+  return people.filter((p) => !p.unsynced || p.pid === mePid);
+}
 
 /** named = 自分でニックネームを入れた（false なら nickname は「匿名 N」） */
 export type RankMe = RankPerson & { named: boolean; visible: boolean; hiddenByTeacher: boolean };

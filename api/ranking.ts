@@ -180,7 +180,66 @@ async function correctCounts(key: string, userIds: string[], weekStartIso: strin
 // ---- 読み出し ------------------------------------------------------------------------
 
 /** 学校・学年の板（selfId の人は「出ない」・非表示でも入れる） */
+// ---- 登録済みの生徒は全員並べる（2026-12-09 ユーザー指示「参加してなくても匿名のランキングを見せる」「参加を必要としない」） ----
+// 学年は暗号化したプロフィールの中にしか無いので、全員分を復号して、同じ学校・学年の生徒で行の無い人に匿名の行を作る。
+// 先生（role teacher・@spec.ed.jp）と学年の無い人は入れない。重いので学校|学年ごとに10分に1回（このインスタンスのメモリ）
+const BACKFILL_TTL_MS = 10 * 60e3;
+const backfilledAt = new Map<string, number>();
+
+async function backfillMembers(school: string, grade: number): Promise<void> {
+  const key = `${school}|${grade}`;
+  const last = backfilledAt.get(key) ?? 0;
+  if (Date.now() - last < BACKFILL_TTL_MS) return;
+  backfilledAt.set(key, Date.now());
+  try {
+    const profiles: { id: string; profile_enc: string | null; cohort: string | null }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabaseAdmin.from("profiles").select("id, profile_enc, cohort").order("id", { ascending: true }).range(from, from + 999);
+      if (error) throw new Error(`profiles: ${error.message}`);
+      profiles.push(...((data ?? []) as typeof profiles));
+      if (!data || data.length < 1000) break;
+    }
+    const encKey = await getEncryptionKey();
+    const want: string[] = [];
+    for (const pr of profiles) {
+      if (!pr.profile_enc || schoolCode(pr.cohort) !== school) continue;
+      const plain = await decrypt(pr.profile_enc, encKey);
+      if (!plain) continue;
+      try {
+        const o = JSON.parse(plain) as { grade?: unknown; role?: unknown; email?: unknown };
+        if (o.role === "teacher" || (typeof o.email === "string" && isTeacherEmail(o.email))) continue;
+        if (o.grade === grade) want.push(pr.id);
+      } catch {
+        // 読めないプロフィールは飛ばす
+      }
+    }
+    if (want.length === 0) return;
+    const have = new Set<string>();
+    for (let i = 0; i < want.length; i += 200) {
+      const { data, error } = await supabaseAdmin.from("ranking_members").select("user_id").in("user_id", want.slice(i, i + 200));
+      if (error) throw new Error(`ranking_members: ${error.message}`);
+      for (const r of (data ?? []) as { user_id: string }[]) have.add(r.user_id);
+    }
+    const rows = want.filter((id) => !have.has(id)).map((id) => ({ user_id: id, school, grade, post: defaultPostOf(1) }));
+    for (let i = 0; i < rows.length; i += 200) {
+      const chunk = rows.slice(i, i + 200);
+      const { error } = await supabaseAdmin.from("ranking_members").upsert(chunk, { onConflict: "user_id", ignoreDuplicates: true });
+      if (!error) continue;
+      // 1件でも入らない行（消えたアカウントのプロフィールなど）があると全部止まるので、1人ずつ入れ直して入る人だけ入れる
+      for (const r of chunk) {
+        const { error: e1 } = await supabaseAdmin.from("ranking_members").upsert(r, { onConflict: "user_id", ignoreDuplicates: true });
+        if (e1) console.error("[ranking] backfill row", e1.message);
+      }
+    }
+  } catch (e) {
+    // 作れなくても板は出す（次の機会に作り直す）
+    backfilledAt.delete(key);
+    console.error("[ranking] backfill", e instanceof Error ? e.message : e);
+  }
+}
+
 async function readBoard(school: string, grade: number, selfId: string | null) {
+  await backfillMembers(school, grade);
 
   // 同じ学校・学年の参加者（1000行ずつ）
   const members: MemberRow[] = [];
@@ -234,6 +293,8 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
     week: counts.get(m.user_id)?.week ?? 0,
     total: counts.get(m.user_id)?.total ?? 0,
     promotions: promos.get(m.user_id) ?? [],
+    /** 位階の点数がまだ一度も届いていない（アプリの新しい版をまだ開いていない）。出世争いには並べない */
+    unsynced: m.progress_at === null,
   });
 
   return { weekStart, shown, view };
@@ -256,7 +317,8 @@ async function board(user: User, req: VercelRequest, res: VercelResponse) {
   // 先生：自分の学校の、参加者のいる学年から選んで見る（並ばない）。?grade= が無ければ自分の学年→いちばん下の学年
   const { data, error } = await supabaseAdmin.from("ranking_members").select("grade").eq("school", v.school).limit(5000);
   if (error) throw new Error(`ranking_members: ${error.message}`);
-  const grades = [...new Set(((data ?? []) as { grade: number }[]).map((r) => r.grade))].sort((x, y) => x - y);
+  // 1〜3年はいつも選べる（行はその学年を開いたときに作られる）。ほかに行のある学年があれば足す
+  const grades = [...new Set([1, 2, 3, ...((data ?? []) as { grade: number }[]).map((r) => r.grade)])].sort((x, y) => x - y);
   const q = Number(Array.isArray(req.query?.grade) ? req.query.grade[0] : req.query?.grade);
   const grade =
     Number.isInteger(q) && q >= 1 && q <= 6 ? q : v.grade !== null && grades.includes(v.grade) ? v.grade : grades[0] ?? v.grade ?? 1;

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readPeakTiers } from '@/lib/peakTiers';
 import {
-  BAND_COLOR, BOARD_TOP, CHART_TOP, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
+  BAND_COLOR, BOARD_TOP, CHART_TOP, stagePeopleOf, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
   findOvertakes, jimokuText, jstMonthDay, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
   visibleRows, weeklyJimoku, writeRivals,
   type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
@@ -105,7 +105,7 @@ function Ineligible() {
     <div className="rounded-2xl border border-rw-rule bg-rw-paper px-4 py-4">
       <p className="text-[14px] font-black text-rw-ink" style={SERIF}>登録した生徒だけが参加できます</p>
       <p className="mt-1.5 text-[12px] leading-relaxed text-rw-ink-soft">
-        学校のメールで登録すると、同じ学年の人と正解数や位を比べられます（登録した生徒は全員が参加します）。お試しの端末では参加できません。
+        学校のメールで登録すると、同じ学年の人と正解数や位を比べられます（登録した生徒は全員が匿名で並び、ニックネームを入れると名前を出して参加できます）。お試しの端末では参加できません。
       </p>
       <Link to="/account" className="inline-block mt-3 text-[12px] font-bold px-3 py-1.5 rounded-full border-2" style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}>
         登録の画面へ
@@ -128,8 +128,10 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
   const { me } = board;
   // 自分が「出ない」でも自分の画面には出す（サーバーが me を people に入れて返す）
   const people = useMemo(() => (board.people.some((p) => p.pid === me.pid) ? board.people : [...board.people, me]), [board.people, me]);
-  const rows = useMemo(() => rankBoard(people, tab), [people, tab]);
-  const stageRows = useMemo(() => rankBoard(people, 'stage'), [people]);
+  // 出世争いは位が届いた人だけ（今週・累計は登録した生徒の全員）
+  const stagePeople = useMemo(() => stagePeopleOf(people, me.pid), [people, me.pid]);
+  const rows = useMemo(() => rankBoard(tab === 'stage' ? stagePeople : people, tab), [people, stagePeople, tab]);
+  const stageRows = useMemo(() => rankBoard(stagePeople, 'stage'), [stagePeople]);
   const myRow = rows.find((r) => r.person.pid === me.pid) ?? null;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLElement>(null);
@@ -143,10 +145,10 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       {!me.named && !me.hiddenByTeacher && (
         <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2.5">
           <p className="text-[12px] leading-relaxed text-rw-ink">
-            いまは「<span className="font-bold">{me.nickname}</span>」の名前で出ています。ニックネームを入れると、その名前で出ます。
+            登録した生徒は全員が匿名で並んでいます。いまのあなたは「<span className="font-bold">{me.nickname}</span>」です。ニックネームを入れると、名前を出して参加できます。
           </p>
           <button type="button" onClick={openSettings} className="mt-1.5 text-[12px] font-bold px-3 py-1 rounded-full border-2" style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}>
-            ニックネームを入れる
+            名前を出して参加する
           </button>
         </div>
       )}
@@ -165,13 +167,13 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       <p className="text-[11px] text-rw-ink-soft mb-2">
         {tab === 'week' && `今週（${jstMonthDay(Date.parse(board.weekStart))}（月）から）の正解数。もう一度の練習は数えません。`}
         {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
-        {tab === 'stage' && '位の高い順。同じ位は点数の順。'}
+        {tab === 'stage' && `位の高い順。同じ位は点数の順。位は、アプリを開いた人から並びます（${stagePeople.length}人／${people.length}人）。`}
         <span className="ml-1">☆で好敵手を選べます（{MAX_RIVALS}人まで）。</span>
       </p>
       {note && <p className="text-[11.5px] font-bold mb-2" style={{ color: 'var(--rw-ng)' }}>{note}</p>}
 
       {tab === 'stage' && (
-        <ShusseChart people={people} stageRows={stageRows} me={me} rivals={rivals} />
+        <ShusseChart people={stagePeople} stageRows={stageRows} me={me} rivals={rivals} />
       )}
 
       {tab === 'stage' && (
@@ -179,7 +181,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       )}
       <BoardList rows={rows} kind={tab} mePid={me.pid} rivals={rivals} onRival={onRival} top={tab === 'stage' ? STAGE_LIST_TOP : BOARD_TOP} />
 
-      {tab === 'stage' && <Jimoku people={people} weekStart={board.weekStart} />}
+      {tab === 'stage' && <Jimoku people={stagePeople} weekStart={board.weekStart} />}
 
       <Settings me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
       {/* 2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」 */}
@@ -225,8 +227,9 @@ function Viewer({ board, tab, setTab, onGrade }: {
   onGrade: (grade: number) => void;
 }) {
   const people = board.people;
-  const rows = useMemo(() => rankBoard(people, tab), [people, tab]);
-  const stageRows = useMemo(() => rankBoard(people, 'stage'), [people]);
+  const stagePeople = useMemo(() => stagePeopleOf(people, null), [people]);
+  const rows = useMemo(() => rankBoard(tab === 'stage' ? stagePeople : people, tab), [people, stagePeople, tab]);
+  const stageRows = useMemo(() => rankBoard(stagePeople, 'stage'), [stagePeople]);
   const grades = board.grades.includes(board.grade) ? board.grades : [...board.grades, board.grade].sort((a, b) => a - b);
   return (
     <>
@@ -260,14 +263,14 @@ function Viewer({ board, tab, setTab, onGrade }: {
       <p className="text-[11px] text-rw-ink-soft mb-2">
         {tab === 'week' && `今週（${jstMonthDay(Date.parse(board.weekStart))}（月）から）の正解数。もう一度の練習は数えません。`}
         {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
-        {tab === 'stage' && '位の高い順。同じ位は点数の順。'}
-        <span className="ml-1">{people.length}人</span>
+        {tab === 'stage' && `位の高い順。同じ位は点数の順。位は、アプリを開いた人から並びます（${stagePeople.length}人／${people.length}人）。`}
+        {tab !== 'stage' && <span className="ml-1">{people.length}人</span>}
       </p>
 
-      {tab === 'stage' && people.length > 0 && <ShusseChart people={people} stageRows={stageRows} me={null} rivals={[]} />}
+      {tab === 'stage' && stagePeople.length > 0 && <ShusseChart people={stagePeople} stageRows={stageRows} me={null} rivals={[]} />}
       {tab === 'stage' && <h2 className="mt-5 mb-1.5 text-[14px] font-black text-rw-ink" style={SERIF}>任官の名簿</h2>}
       <BoardList rows={rows} kind={tab} mePid="" rivals={[]} top={tab === 'stage' ? STAGE_LIST_TOP : BOARD_TOP} />
-      {tab === 'stage' && <Jimoku people={people} weekStart={board.weekStart} />}
+      {tab === 'stage' && <Jimoku people={stagePeople} weekStart={board.weekStart} />}
     </>
   );
 }
@@ -304,7 +307,7 @@ function BoardList({ rows, kind, mePid, rivals, onRival, top: topN }: {
   top: number;
 }) {
   const { top, me } = visibleRows(rows, mePid, topN);
-  if (rows.length === 0) return <p className="text-[12px] text-rw-ink-soft">まだ参加者がいません。</p>;
+  if (rows.length === 0) return <p className="text-[12px] text-rw-ink-soft">まだ誰もいません。</p>;
   return (
     <ol className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
       {top.map((r) => (
@@ -604,14 +607,14 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
   return (
     <section ref={sectionRef} className="mt-6 rounded-2xl border border-rw-rule bg-rw-paper scroll-mt-4">
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between px-4 py-2.5 text-[12px] font-bold text-rw-ink-soft">
-        <span>設定（ニックネーム・出る／出ない）</span>
+        <span>設定（名前を出して参加・出る／出ない）</span>
         <span>{open ? '▴' : '▾'}</span>
       </button>
       {open && (
         <div className="px-4 pb-4 border-t border-rw-rule pt-3 space-y-4">
           <div>
             <label className="block text-[11px] font-bold text-rw-ink-soft" htmlFor="rk-rename">
-              {me.named ? 'ニックネームを変える' : 'ニックネームを入れる'}（{NICKNAME_MAX}字まで。入れるまでは「{me.named ? '匿名' : me.nickname}」で出ます）
+              {me.named ? 'ニックネームを変える' : 'ニックネームを入れて、名前を出して参加する'}（{NICKNAME_MAX}字まで。入れるまでは「{me.named ? '匿名' : me.nickname}」で出ます）
             </label>
             <div className="mt-1 flex gap-2">
               <input
