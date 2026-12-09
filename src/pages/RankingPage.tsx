@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readPeakTiers } from '@/lib/peakTiers';
 import {
-  BAND_COLOR, BOARD_TOP, CHART_TOP, stagePeopleOf, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
+  BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stagePeopleOf, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
   findOvertakes, jimokuText, jstMonthDay, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
   visibleRows, weeklyJimoku, writeRivals,
   type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
@@ -132,6 +132,9 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
   const stagePeople = useMemo(() => stagePeopleOf(people, me.pid), [people, me.pid]);
   const rows = useMemo(() => rankBoard(tab === 'stage' ? stagePeople : people, tab), [people, stagePeople, tab]);
   const stageRows = useMemo(() => rankBoard(stagePeople, 'stage'), [stagePeople]);
+  // 出世争いは自分の上20人・下10人だけ。その外は人数だけ（2026-12-09 ユーザー指示）
+  const win = useMemo(() => stageWindow(stageRows, me.pid), [stageRows, me.pid]);
+  const winPeople = useMemo(() => win.rows.map((r) => r.person), [win]);
   const myRow = rows.find((r) => r.person.pid === me.pid) ?? null;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const settingsRef = useRef<HTMLElement>(null);
@@ -167,21 +170,25 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       <p className="text-[11px] text-rw-ink-soft mb-2">
         {tab === 'week' && `今週（${jstMonthDay(Date.parse(board.weekStart))}（月）から）の正解数。もう一度の練習は数えません。`}
         {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
-        {tab === 'stage' && `位の高い順。同じ位は点数の順。位は、アプリを開いた人から並びます（${stagePeople.length}人／${people.length}人）。`}
+        {tab === 'stage' && `位の高い順。同じ位は点数の順。あなたの上${STAGE_ABOVE}人と下${STAGE_BELOW}人を出します。位は、アプリを開いた人から並びます（${stagePeople.length}人／${people.length}人）。`}
         <span className="ml-1">☆で好敵手を選べます（{MAX_RIVALS}人まで）。</span>
       </p>
       {note && <p className="text-[11.5px] font-bold mb-2" style={{ color: 'var(--rw-ng)' }}>{note}</p>}
 
       {tab === 'stage' && (
-        <ShusseChart people={stagePeople} stageRows={stageRows} me={me} rivals={rivals} />
+        <ShusseChart people={winPeople} stageRows={win.rows} me={me} rivals={rivals} />
       )}
 
       {tab === 'stage' && (
         <h2 className="mt-5 mb-1.5 text-[14px] font-black text-rw-ink" style={SERIF}>任官の名簿</h2>
       )}
-      <BoardList rows={rows} kind={tab} mePid={me.pid} rivals={rivals} onRival={onRival} top={tab === 'stage' ? STAGE_LIST_TOP : BOARD_TOP} />
+      {tab === 'stage' ? (
+        <StageWindowList win={win} mePid={me.pid} rivals={rivals} onRival={onRival} />
+      ) : (
+        <BoardList rows={rows} kind={tab} mePid={me.pid} rivals={rivals} onRival={onRival} top={BOARD_TOP} />
+      )}
 
-      {tab === 'stage' && <Jimoku people={stagePeople} weekStart={board.weekStart} />}
+      {tab === 'stage' && <Jimoku people={winPeople} weekStart={board.weekStart} />}
 
       <Settings me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
       {/* 2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」 */}
@@ -272,6 +279,30 @@ function Viewer({ board, tab, setTab, onGrade }: {
       <BoardList rows={rows} kind={tab} mePid="" rivals={[]} top={tab === 'stage' ? STAGE_LIST_TOP : BOARD_TOP} />
       {tab === 'stage' && <Jimoku people={stagePeople} weekStart={board.weekStart} />}
     </>
+  );
+}
+
+/** 出世争いの名簿：自分の上20人・自分・下10人。その外は人数だけ */
+function StageWindowList({ win, mePid, rivals, onRival }: {
+  win: { rows: RankedRow[]; hiddenAbove: number; hiddenBelow: number };
+  mePid: string;
+  rivals: string[];
+  onRival: (pid: string) => void;
+}) {
+  if (win.rows.length === 0) return <p className="text-[12px] text-rw-ink-soft">まだ誰もいません。</p>;
+  const more = (n: number, where: string) => (
+    <li className="px-3 py-2 text-center text-[12px] font-bold text-rw-ink-soft border-t border-rw-rule first:border-t-0 bg-rw-bg">
+      {where}に {n}人
+    </li>
+  );
+  return (
+    <ol className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
+      {win.hiddenAbove > 0 && more(win.hiddenAbove, 'さらに上')}
+      {win.rows.map((r) => (
+        <Row key={r.person.pid} r={r} kind="stage" mine={r.person.pid === mePid} rival={rivals.includes(r.person.pid)} onRival={onRival} />
+      ))}
+      {win.hiddenBelow > 0 && more(win.hiddenBelow, 'さらに下')}
+    </ol>
   );
 }
 
@@ -374,7 +405,7 @@ const ROLE_STYLE: Record<LineRole, { color: string; width: number; dash?: string
   above: { color: '#2e4d6b', width: 1.8, label: 'すぐ上' },
   below: { color: '#2e5c3a', width: 1.8, label: 'すぐ下' },
   rival: { color: '#8a5a00', width: 1.8, dash: '5 3', label: '好敵手' },
-  top: { color: '#7b8494', width: 1.1, label: `上位${CHART_TOP}人` },
+  top: { color: '#7b8494', width: 1.1, label: '近くの人' },
 };
 
 const BAND_TINT = 0.16;
@@ -398,8 +429,15 @@ function ShusseChart({ people, stageRows, me, rivals }: { people: RankPerson[]; 
       add(below, 'below');
     }
     for (const pid of rivals) add(people.find((p) => p.pid === pid), 'rival');
-    // 上位の人（細く薄い線。2026-12-09 ユーザー「出世争いはトップ20くらいと自分の位置」→ 線が読める数として CHART_TOP 人）
-    for (const r of stageRows.slice(0, CHART_TOP)) add(r.person, 'top');
+    if (me) {
+      // 自分の近くの人（細く薄い線。窓の中で、すぐ上 CHART_NEAR_ABOVE 人・すぐ下 CHART_NEAR_BELOW 人）
+      const i = stageRows.findIndex((r) => r.person.pid === me.pid);
+      for (const r of stageRows.slice(Math.max(0, i - CHART_NEAR_ABOVE), i)) add(r.person, 'top');
+      for (const r of stageRows.slice(i + 1, i + 1 + CHART_NEAR_BELOW)) add(r.person, 'top');
+    } else {
+      // 先生の画面：上位の人（線が読める数として CHART_TOP 人）
+      for (const r of stageRows.slice(0, CHART_TOP)) add(r.person, 'top');
+    }
     return list;
   }, [stageRows, me, rivals, people]);
   // タップで選んだ人（線か名前）。選んだ人の線の角には官職をすべて出し、図の下に今の位・官職を出す。もう一度タップで自分に戻る

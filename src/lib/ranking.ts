@@ -20,6 +20,12 @@ export const BOARD_TOP = 50;
 export const STAGE_LIST_TOP = 30;
 /** 出世争いの図に線を引く上位の人数（多いと線と名前が重なって読めない。自分・すぐ上・すぐ下・好敵手は別に足す） */
 export const CHART_TOP = 10;
+/** 出世争いの名簿：自分より上の人数・下の人数（2026-12-09 ユーザー指示「自分の上位20人と下位10人。さらにその上に何人いるかは数字だけ」） */
+export const STAGE_ABOVE = 20;
+export const STAGE_BELOW = 10;
+/** 出世争いの図に薄い線を引く、自分のすぐ上・すぐ下の人数（窓の中から。多いと線と名前が重なって読めない） */
+export const CHART_NEAR_ABOVE = 8;
+export const CHART_NEAR_BELOW = 4;
 
 // ---- 型 ---------------------------------------------------------------------------
 
@@ -293,6 +299,22 @@ export function visibleRows(rows: readonly RankedRow[], mePid: string, top = BOA
   const head = rows.slice(0, top);
   if (head.some((r) => r.person.pid === mePid)) return { top: head, me: null };
   return { top: head, me: rows.find((r) => r.person.pid === mePid) ?? null };
+}
+
+/**
+ * 出世争いの窓：自分より上 above 人・自分・下 below 人。窓より上と下の人は人数だけ（名前は出さない）。
+ * 自分がいなければ上から above + 1 + below 人
+ */
+export function stageWindow(
+  rows: readonly RankedRow[],
+  mePid: string | null,
+  above = STAGE_ABOVE,
+  below = STAGE_BELOW,
+): { rows: RankedRow[]; hiddenAbove: number; hiddenBelow: number } {
+  const i = mePid ? rows.findIndex((r) => r.person.pid === mePid) : -1;
+  const from = i < 0 ? 0 : Math.max(0, i - above);
+  const to = i < 0 ? Math.min(rows.length, above + 1 + below) : Math.min(rows.length, i + 1 + below);
+  return { rows: rows.slice(from, to), hiddenAbove: from, hiddenBelow: rows.length - to };
 }
 
 /** 出世争いの順で、すぐ上・すぐ下の人 */
