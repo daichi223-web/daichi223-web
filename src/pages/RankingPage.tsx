@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, nextShugyo, shugyoStepOf, writeShukke } from '@/lib/shugyo';
 import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readPeakTiers } from '@/lib/peakTiers';
+import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
 import {
   BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
   countOf, findOvertakes, readBoardCache, jimokuText, jstMonthDay, type Records, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
@@ -827,6 +828,20 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
   const [name, setName] = useState(me.named ? me.nickname : '');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  /** 決める前の確かめのシートに出している名前（2026-12-10 ユーザー指示：公序良俗に反しないかを考えさせる） */
+  const [pending, setPending] = useState<string | null>(null);
+  const closePending = useCallback(() => setPending(null), []);
+
+  /** 「決める／変える」：機械の検査を通ったら、保存の前に確かめのシートを開く */
+  const askNickname = () => {
+    const c = checkNickname(name);
+    if (!c.ok) {
+      setMsg({ ok: false, text: c.error });
+      return;
+    }
+    setMsg(null);
+    setPending(c.nickname);
+  };
 
   const save = async (patch: { nickname?: string | null; visible?: boolean }) => {
     if (patch.nickname === null) {
@@ -877,7 +892,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
               <button
                 type="button"
                 disabled={busy || name.trim() === '' || (me.named && name === me.nickname)}
-                onClick={() => void save({ nickname: name })}
+                onClick={askNickname}
                 className="shrink-0 px-3 py-1.5 rounded-xl border-2 text-[12px] font-bold disabled:opacity-50"
                 style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}
               >
@@ -918,6 +933,17 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
           </div>
           {msg && <p className="text-[12px] font-bold" style={{ color: msg.ok ? 'var(--rw-ok)' : 'var(--rw-ng)' }}>{msg.text}</p>}
         </div>
+      )}
+      {pending !== null && (
+        <NicknameCheckSheet
+          nickname={pending}
+          onClose={closePending}
+          onConfirm={() => {
+            const nickname = pending;
+            setPending(null);
+            void save({ nickname });
+          }}
+        />
       )}
     </section>
   );

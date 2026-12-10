@@ -309,3 +309,15 @@ describe('今月と記録', () => {
     expect(rankBoard([b, a], 'month')[0].person.pid).toBe('a');
   });
 });
+
+describe('ニックネームを決める前の確かめ', () => {
+  it('全部にチェックが付いたときだけ決められる', async () => {
+    const { NICKNAME_PLEDGES, allPledged } = await import('../lib/nicknamePledge');
+    expect(NICKNAME_PLEDGES.length).toBeGreaterThanOrEqual(5);
+    expect(new Set(NICKNAME_PLEDGES.map((p) => p.id)).size).toBe(NICKNAME_PLEDGES.length);
+    expect(allPledged(new Set())).toBe(false);
+    const ids = NICKNAME_PLEDGES.map((p) => p.id);
+    expect(allPledged(new Set(ids.slice(1)))).toBe(false);
+    expect(allPledged(new Set(ids))).toBe(true);
+  });
+});
