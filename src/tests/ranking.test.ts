@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   rankBoard, visibleRows, neighborsOf, findOvertakes, weeklyJimoku, jimokuText, chartLayout, stepsOf,
-  toggleRival, shouldSync, bandOf, weekStartIso, BOARD_TOP, STAGE_LIST_TOP, stageWindow, type RankPerson,
+  toggleRival, shouldSync, bandOf, weekStartIso, BOARD_TOP, STAGE_LIST_TOP, stageWindow, classNumberLabel, type RankPerson,
 } from '../lib/ranking';
 import {
   checkNickname, nicknameKey, weekStartJst, scoreCapFor, hasNgWord, HISTORY_FROM_MS, anonNumbers, displayName,
@@ -319,5 +319,13 @@ describe('ニックネームを決める前の確かめ', () => {
     const ids = NICKNAME_PLEDGES.map((p) => p.id);
     expect(allPledged(new Set(ids.slice(1)))).toBe(false);
     expect(allPledged(new Set(ids))).toBe(true);
+  });
+});
+
+describe('先生の画面の組・番号', () => {
+  it('組・番号があれば「1組12番」、無ければ空（生徒の返事には無い）', () => {
+    expect(classNumberLabel({ cls: 1, num: 12 })).toBe('1組12番');
+    expect(classNumberLabel({ cls: 3, num: null })).toBe('3組');
+    expect(classNumberLabel({})).toBe('');
   });
 });

@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, type ReactNode } from "react";
+import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import vocabIndex from "@/data/vocabIndex.json";
 import bundledKobunQ from "@/data/kobunQ.v2.slim.json";
@@ -139,8 +139,16 @@ export default function VocabHome() {
     return Array.from(set).sort((a, b) => (a === "追加" ? 1 : b === "追加" ? -1 : parseInt(a) - parseInt(b)));
   }, [rows, order]);
 
+  // 上に貼りつく帯（検索・並び・索引）の実際の高さの分だけ下げて止める。
+  // 2026-12-11「索引から語に飛べない」：前は 150px 固定で、スマホでは帯が 170px 以上あり（索引が2段に折り返す）、
+  // 行の見出し（か・な…）が帯の下に隠れて、どこに飛んだか分からなかった
+  const stickyRef = useRef<HTMLDivElement>(null);
   const jump = (key: string) => {
-    document.getElementById(sectionId(key))?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const el = document.getElementById(sectionId(key));
+    if (!el) return;
+    const band = stickyRef.current?.getBoundingClientRect().height ?? 150;
+    const top = el.getBoundingClientRect().top + window.scrollY - band - 8;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   };
 
   return (
@@ -157,7 +165,7 @@ export default function VocabHome() {
         </header>
 
         {/* 検索・並び・索引の帯（上に貼りつく） */}
-        <div className="sticky top-0 z-10 -mx-5 px-5 pt-2 pb-2 bg-rw-bg border-b border-rw-rule">
+        <div ref={stickyRef} className="sticky top-0 z-10 -mx-5 px-5 pt-2 pb-2 bg-rw-bg border-b border-rw-rule">
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}

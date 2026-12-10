@@ -14,7 +14,8 @@
 // * 本人確認は Bearer トークン（ヘッダ、または POST のボディの _accessToken）。api/feedback.ts と同じ
 // * 参加できるのは登録した生徒だけ（匿名ユーザー・profiles の無い人・学年の無い人は 403）
 // * 比べる範囲は同じ学校・同じ学年。学校コードと学年は 参加・update・progress のたびに本人のプロフィールから取り直す（1行の復号）
-// * 返すのは pid・ニックネーム・位・点数・官職・正解数だけ。user_id・メール・組・番号は返さない
+// * 返すのは pid・ニックネーム・位・点数・官職・正解数だけ。user_id・メールは返さない。
+//   組・番号は先生（viewer）の返事にだけ付ける（2026-12-11 ユーザー指示「教員は何組何番かわかるようにして」）。生徒の返事には付けない
 // * 位階の点数は端末から届いた値を上限（ranking_score_cap）で切り詰め、最高値を保つ。段はサーバーで出し直す
 // * 正解数は ranking_correct_counts を呼び、学校|学年ごとに60秒このインスタンスのメモリに覚える
 // * エラー時にニックネームなどの中身はログへ出さない
@@ -73,6 +74,30 @@ async function viewerOf(user: User): Promise<Viewer | null> {
   const school = schoolCode(data.cohort);
   if (o.role === "teacher" || isTeacherEmail(user.email)) return { kind: "teacher", school, grade };
   return grade === null ? null : { kind: "student", school, grade };
+}
+
+/** 先生の画面に出す、生徒の組・番号（読めない人は入れない）。出ている人の分だけ復号する */
+async function classNumbersOf(userIds: string[]): Promise<Map<string, { cls: number | null; num: number | null }>> {
+  const out = new Map<string, { cls: number | null; num: number | null }>();
+  if (userIds.length === 0) return out;
+  const key = await getEncryptionKey();
+  const int = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : null);
+  for (let i = 0; i < userIds.length; i += 200) {
+    const { data, error } = await supabaseAdmin.from("profiles").select("id, profile_enc").in("id", userIds.slice(i, i + 200));
+    if (error) throw new Error(`profiles: ${error.message}`);
+    for (const p of (data ?? []) as { id: string; profile_enc: string | null }[]) {
+      if (!p.profile_enc) continue;
+      const plain = await decrypt(p.profile_enc, key);
+      if (!plain) continue;
+      try {
+        const o = JSON.parse(plain) ?? {};
+        out.set(p.id, { cls: int(o.class), num: int(o.number) });
+      } catch {
+        // 読めない人は組・番号なしで出す
+      }
+    }
+  }
+  return out;
 }
 
 /** 参加できる生徒の学校・学年（先生・学年の無い人は null） */
@@ -543,7 +568,15 @@ async function board(user: User, req: VercelRequest, res: VercelResponse) {
   const grade =
     Number.isInteger(q) && q >= 1 && q <= 6 ? q : v.grade !== null && grades.includes(v.grade) ? v.grade : grades[0] ?? v.grade ?? 1;
   const { weekStart, monthStart, records, shown, view } = await readBoard(v.school, grade, null);
-  return res.status(200).json({ status: "viewer", school: v.school, grade, grades, weekStart, monthStart, records, people: shown.map(view) });
+  // 先生には組・番号も出す（読めなくても板は返す）
+  let cn = new Map<string, { cls: number | null; num: number | null }>();
+  try {
+    cn = await classNumbersOf(shown.map((m) => m.user_id));
+  } catch (e) {
+    console.error("[ranking] class numbers", e instanceof Error ? e.message : e);
+  }
+  const people = shown.map((m) => ({ ...view(m), cls: cn.get(m.user_id)?.cls ?? null, num: cn.get(m.user_id)?.num ?? null }));
+  return res.status(200).json({ status: "viewer", school: v.school, grade, grades, weekStart, monthStart, records, people });
 }
 
 // ---- 書き込み ------------------------------------------------------------------------

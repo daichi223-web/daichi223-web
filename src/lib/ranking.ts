@@ -45,7 +45,15 @@ export type RankPerson = {
   promotions: Promotion[];
   /** 位階の点数がまだ届いていない（アプリの新しい版をまだ開いていない）。届くまで無位・0点で並ぶ */
   unsynced?: boolean;
+  /** 組・番号。先生の画面（viewer）の返事にだけある（2026-12-11 ユーザー指示「教員は何組何番かわかるようにして」） */
+  cls?: number | null;
+  num?: number | null;
 };
+
+/** 先生の画面に出す「1組12番」（組・番号が無ければ空） */
+export function classNumberLabel(p: { cls?: number | null; num?: number | null }): string {
+  return `${p.cls != null ? `${p.cls}組` : ''}${p.num != null ? `${p.num}番` : ''}`;
+}
 
 /** named = 自分でニックネームを入れた（false なら nickname は「匿名 N」） */
 export type RankMe = RankPerson & { named: boolean; visible: boolean; hiddenByTeacher: boolean };

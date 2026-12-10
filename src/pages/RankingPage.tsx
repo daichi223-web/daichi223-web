@@ -7,7 +7,7 @@ import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
 import {
   BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
   countOf, findOvertakes, readBoardCache, jimokuText, jstMonthDay, type Records, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
-  visibleRows, weeklyJimoku, writeRivals,
+  visibleRows, weeklyJimoku, writeRivals, classNumberLabel,
   type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
 } from '@/lib/ranking';
 
@@ -285,7 +285,7 @@ function Viewer({ board, tab, setTab, onGrade }: {
             </button>
           ))}
         </div>
-        <p className="mt-1.5 text-[10.5px] text-rw-ink-soft">生徒の年・組・番号は、教員画面の「みんなの頑張り」タブで見られます。</p>
+        <p className="mt-1.5 text-[10.5px] text-rw-ink-soft">名前の横の組・番号は、先生の画面だけに出ています（生徒の画面には出ません）。</p>
       </div>
 
       <Tabs tab={tab} setTab={setTab} />
@@ -574,6 +574,7 @@ function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind;
       <span className="flex-1 min-w-0">
         <span className="block truncate text-[13.5px] font-bold text-rw-ink">
           {p.nickname}
+          {classNumberLabel(p) && <span className="ml-1.5 text-[11px] font-bold text-rw-ink-soft tabular-nums">{classNumberLabel(p)}</span>}
           {mine && <span className="ml-1.5 text-[9.5px] font-black px-1.5 py-px rounded-full align-middle" style={{ background: 'var(--rw-primary)', color: '#fff' }}>自分</span>}
         </span>
         {kind === 'stage' && (
@@ -751,6 +752,7 @@ function ShusseChart({ people, stageRows, me, rivals }: { people: RankPerson[]; 
         <div className="px-3 py-2 border-t border-rw-rule flex items-center gap-2 bg-rw-bg">
           <p className="flex-1 min-w-0 text-[12.5px] leading-snug text-rw-ink">
             <span className="font-black" style={SERIF}>{focusPerson.nickname}</span>
+            {classNumberLabel(focusPerson) && <span className="ml-1 text-[11px] font-bold text-rw-ink-soft tabular-nums">{classNumberLabel(focusPerson)}</span>}
             <span className="mx-1.5 text-rw-ink-soft">いま</span>
             <span className="font-bold" style={SERIF}>{rankName(focusPerson.stageN)}</span>
             <span className="mx-1 text-rw-ink-soft">・</span>
