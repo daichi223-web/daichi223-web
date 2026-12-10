@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import bundledKobunQ from '@/data/kobunQ.v2.slim.json';
 import whyJson from '@/data/vocab-why.json';
@@ -99,6 +99,12 @@ export default function VocabCard() {
       ),
     [lemma],
   );
+
+  // 語を開いたら、いちばん上から見せる（2026-12-11「索引から押してもその単語に飛べない」：
+  // 単語一覧の下のほうで押すと、一覧のスクロール位置のままカードが開き、語の名前が画面の外にあった）
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+  }, [lemma]);
 
   // 「つづきから」用に最後に開いた語を記録
   useEffect(() => {
