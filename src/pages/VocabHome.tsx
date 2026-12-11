@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useRef, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigationType, useSearchParams } from "react-router-dom";
+import { FloatingBackButton, FLOATING_BACK_SPACE } from "@/components/FloatingBackButton";
 import vocabIndex from "@/data/vocabIndex.json";
 import bundledKobunQ from "@/data/kobunQ.v2.slim.json";
 import vocabWhy from "@/data/vocab-why.json";
@@ -57,6 +58,20 @@ type Order = "kana" | "number";
 const LAST_KEY = "kobun-vocab-last-lemma";
 const sectionId = (key: string) => `vocab-idx-${key}`;
 
+// 一覧の見え方（検索語・並び・品詞・位置）。単語カードから戻ったときに元に戻す。タブを閉じれば消える
+const VIEW_KEY = "kobun-vocab-home-view";
+interface SavedView { q: string; order: Order; cat: string; y: number }
+function readSavedView(): SavedView | null {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? "null") as SavedView | null;
+    if (!v || typeof v.y !== "number" || (v.order !== "kana" && v.order !== "number")) return null;
+    return { q: String(v.q ?? ""), order: v.order, cat: String(v.cat ?? "すべて"), y: v.y };
+  } catch { return null; }
+}
+function writeSavedView(v: SavedView) {
+  try { sessionStorage.setItem(VIEW_KEY, JSON.stringify(v)); } catch { /* noop */ }
+}
+
 export default function VocabHome() {
   // ---- 実データから行を構築（1回）----
   const rows = useMemo<WordRow[]>(() => {
@@ -88,9 +103,25 @@ export default function VocabHome() {
   // ---- 選択状態 ----
   // ホームの「単語一覧」の検索窓から来たときは ?q= で絞り込んだ状態で開く（2026-11-15）
   const [searchParams] = useSearchParams();
-  const [q, setQ] = useState(() => searchParams.get("q") ?? "");
-  const [order, setOrder] = useState<Order>("kana");
-  const [cat, setCat] = useState<string>("すべて");
+  // 単語カードから「戻る」で来たとき（POP）は、離れたときの検索語・並び・品詞・位置に戻す（2026-12-11）
+  const navType = useNavigationType();
+  const [saved] = useState<SavedView | null>(() => (navType === "POP" ? readSavedView() : null));
+  const [q, setQ] = useState(() => searchParams.get("q") ?? saved?.q ?? "");
+  const [order, setOrder] = useState<Order>(() => saved?.order ?? "kana");
+  const [cat, setCat] = useState<string>(() => saved?.cat ?? "すべて");
+  useEffect(() => {
+    if (!saved) return;
+    const id = requestAnimationFrame(() => window.scrollTo(0, saved.y));
+    return () => cancelAnimationFrame(id);
+  }, [saved]);
+  useEffect(() => {
+    const save = () => writeSavedView({ q, order, cat, y: window.scrollY });
+    window.addEventListener("scroll", save, { passive: true });
+    return () => window.removeEventListener("scroll", save);
+  }, [q, order, cat]);
+  useEffect(() => {
+    writeSavedView({ q, order, cat, y: window.scrollY });
+  }, [q, order, cat]);
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [last, setLast] = useState<string | null>(null);
 
@@ -165,7 +196,9 @@ export default function VocabHome() {
 
   return (
     <div className="min-h-dvh bg-rw-bg">
-      <div className="max-w-2xl mx-auto px-5 py-6">
+      <div className="max-w-2xl mx-auto px-5 py-6" style={{ paddingBottom: FLOATING_BACK_SPACE }}>
+        {/* 右下の戻る（右手の親指で押せる所）。左上の「← ホーム」と同じくホームへ */}
+        <FloatingBackButton to="/" label="ホームへ戻る" />
         <header className="mb-3">
           <Link to="/" className="text-sm font-semibold text-rw-ink-soft hover:text-rw-ink transition-colors">
             ← ホーム

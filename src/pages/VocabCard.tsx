@@ -20,6 +20,7 @@ import { addAsk, askKey, buildCardMenu, isMenuEmpty, type CardAsk } from '@/lib/
 import { makeReturnTo, quizUrlWithReturn, wordCardBack } from '@/lib/returnTo';
 import { distinguishRows, ruleShowsMeaning } from '@/lib/kobun/vocabIndexList';
 import { DeciderTypeTag } from '@/components/kobun/DeciderTypeTag';
+import { FloatingBackButton, FLOATING_BACK_SPACE } from '@/components/FloatingBackButton';
 
 // 単語理解カード（B型：核から意味を見ていく／案1「なぜ」ラベル帯）。
 // 「問う前に読んで理解する場所」。答え合わせ後のパネル(WordInsightPanel)とは別に、
@@ -331,7 +332,9 @@ export default function VocabCard() {
     <div className="min-h-dvh" style={{ background: QUIZ_BACKGROUND_COLORS[backgroundColor]?.bg ?? 'var(--rw-bg)' }}>
       {/* 和柄の背景（単語クイズと同じ設定）。固定の SVG を z 0 に敷き、中身は relative z-[1] で上に出す */}
       <QuizBackground pattern={background} color={backgroundColor} />
-      <div className="relative z-[1] max-w-2xl mx-auto px-4 py-6">
+      <div className="relative z-[1] max-w-2xl mx-auto px-4 py-6" style={{ paddingBottom: FLOATING_BACK_SPACE }}>
+        {/* 右下の戻る（右手の親指で押せる所）。単語一覧から来たら一覧の同じ所へ戻る */}
+        <FloatingBackButton to={back.path} label={back.label.replace(/^←\s*/, "") + "へ戻る"} historyBack />
         <header className="mb-4">
           <Link to={back.path} className="text-sm font-semibold text-rw-ink-soft hover:text-rw-ink transition-colors">
             {back.label}
