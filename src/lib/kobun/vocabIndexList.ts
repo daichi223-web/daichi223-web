@@ -102,6 +102,83 @@ export function kanaRowOf(lemma: string): string {
   return OTHER_ROW;
 }
 
+// ---- フリックで引く索引（2026-12-11、ユーザー指示「引けるが飛べない」「ふりっくで」「なるべく早く索引検索できるように」）----
+// 行（あ・か…）のボタンを押したまま払うと、スマホの文字入力と同じ向きの字（左＝い・上＝う・右＝え・下＝お）へ飛ぶ。
+// 一覧の見出しは行ではなく字（あ・い・う…）ごとにする。
+
+/** 行ごとのフリックの字：[中央, 左, 上, 右, 下]。空は字なし（や行の左右など） */
+export const FLICK_KANA: Readonly<Record<string, readonly [string, string, string, string, string]>> = {
+  あ: ['あ', 'い', 'う', 'え', 'お'],
+  か: ['か', 'き', 'く', 'け', 'こ'],
+  さ: ['さ', 'し', 'す', 'せ', 'そ'],
+  た: ['た', 'ち', 'つ', 'て', 'と'],
+  な: ['な', 'に', 'ぬ', 'ね', 'の'],
+  は: ['は', 'ひ', 'ふ', 'へ', 'ほ'],
+  ま: ['ま', 'み', 'む', 'め', 'も'],
+  や: ['や', '', 'ゆ', '', 'よ'],
+  ら: ['ら', 'り', 'る', 'れ', 'ろ'],
+  // わ行はスマホの配列（左＝を・上＝ん）に、古文の ゐ・ゑ を右・下に足す
+  わ: ['わ', 'を', 'ん', 'ゐ', 'ゑ'],
+};
+
+export type FlickDir = 'center' | 'left' | 'up' | 'right' | 'down';
+const DIR_INDEX: Record<FlickDir, number> = { center: 0, left: 1, up: 2, right: 3, down: 4 };
+
+/** 指の動き（押した所からのずれ）から払った向き。threshold 未満は中央 */
+export function flickDir(dx: number, dy: number, threshold = 16): FlickDir {
+  if (Math.hypot(dx, dy) < threshold) return 'center';
+  if (Math.abs(dx) >= Math.abs(dy)) return dx < 0 ? 'left' : 'right';
+  return dy < 0 ? 'up' : 'down';
+}
+
+/** 五十音の字の並び（索引の見出しの順）。最後に OTHER_ROW */
+export const KANA_ORDER: readonly string[] = [
+  ...KANA_ROWS.flatMap((row) => {
+    const f = FLICK_KANA[row];
+    // わ行は わ・ゐ・ゑ・を・ん の順
+    return row === 'わ' ? ['わ', 'ゐ', 'ゑ', 'を', 'ん'] : [f[0], f[1], f[2], f[3], f[4]].filter(Boolean);
+  }),
+  OTHER_ROW,
+];
+
+const SMALL_TO_LARGE: Record<string, string> = {
+  ぁ: 'あ', ぃ: 'い', ぅ: 'う', ぇ: 'え', ぉ: 'お', ゕ: 'か', ゖ: 'け', っ: 'つ', ゃ: 'や', ゅ: 'ゆ', ょ: 'よ', ゎ: 'わ',
+};
+
+/** 語の頭の字（索引の見出し）。カタカナ・濁点・小さい字はならす。かなで始まらなければ OTHER_ROW */
+export function kanaOf(lemma: string): string {
+  let c = indexBase(lemma).charAt(0);
+  if (!c) return OTHER_ROW;
+  const code = c.charCodeAt(0);
+  if (code >= 0x30a1 && code <= 0x30f6) c = String.fromCharCode(code - 0x60);
+  c = c.normalize('NFD').charAt(0);
+  c = SMALL_TO_LARGE[c] ?? c;
+  return KANA_ORDER.includes(c) ? c : OTHER_ROW;
+}
+
+/** その字の行（あ・か…）。OTHER_ROW はそのまま */
+export function rowOfKana(kana: string): string {
+  for (const row of KANA_ROWS) if (FLICK_KANA[row].includes(kana)) return row;
+  return OTHER_ROW;
+}
+
+/**
+ * 行のボタンを払った向きから、飛ぶ先の字を決める。
+ * その字に語が無ければ、同じ行の後ろの字→前の字の順で語のある字へ。行に語が無ければ null
+ */
+export function flickTarget(row: string, dir: FlickDir, available: ReadonlySet<string>): string | null {
+  if (row === OTHER_ROW) return available.has(OTHER_ROW) ? OTHER_ROW : null;
+  const f = FLICK_KANA[row];
+  if (!f) return null;
+  const want = f[DIR_INDEX[dir]] || f[0];
+  if (available.has(want)) return want;
+  const inRow = KANA_ORDER.filter((k) => rowOfKana(k) === row);
+  const i = inRow.indexOf(want);
+  for (let j = i + 1; j < inRow.length; j++) if (available.has(inRow[j])) return inRow[j];
+  for (let j = i - 1; j >= 0; j--) if (available.has(inRow[j])) return inRow[j];
+  return null;
+}
+
 const collator = new Intl.Collator('ja');
 /** 五十音順の比較（先頭の～は無視） */
 export function compareKana(a: string, b: string): number {

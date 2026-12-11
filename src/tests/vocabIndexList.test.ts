@@ -3,6 +3,12 @@ import bundledKobunQ from '../data/kobunQ.v2.slim.json';
 import {
   distinguishRows,
   kanaRowOf,
+  kanaOf,
+  rowOfKana,
+  flickDir,
+  flickTarget,
+  FLICK_KANA,
+  KANA_ORDER,
   compareKana,
   numberBandOf,
   OTHER_ROW,
@@ -109,5 +115,53 @@ describe('索引', () => {
     expect(numberBandOf(50)).toBe('1–50');
     expect(numberBandOf(51)).toBe('51–100');
     expect(numberBandOf(9999)).toBe('追加');
+  });
+});
+
+describe('フリックの索引（2026-12-11）', () => {
+  it('払った向きはスマホの文字入力と同じ（左＝い・上＝う・右＝え・下＝お）', () => {
+    expect(flickDir(0, 0)).toBe('center');
+    expect(flickDir(5, -4)).toBe('center');
+    expect(flickDir(-30, 3)).toBe('left');
+    expect(flickDir(2, -30)).toBe('up');
+    expect(flickDir(30, -5)).toBe('right');
+    expect(flickDir(-4, 30)).toBe('down');
+    expect(FLICK_KANA['あ']).toEqual(['あ', 'い', 'う', 'え', 'お']);
+  });
+
+  it('語の頭の字をならす（カタカナ・濁点・小さい字・～）', () => {
+    expect(kanaOf('おどろく')).toBe('お');
+    expect(kanaOf('ゲに')).toBe('け');
+    expect(kanaOf('ぐす')).toBe('く');
+    expect(kanaOf('～あへず')).toBe('あ');
+    expect(kanaOf('ゐる')).toBe('ゐ');
+    expect(kanaOf('行幸')).toBe(OTHER_ROW);
+  });
+
+  it('飛ぶ先：語の無い字は同じ行の後ろ→前の字へ。や行の左右は中央', () => {
+    const av = new Set(['か', 'こ', 'や', 'よ']);
+    expect(flickTarget('か', 'left', av)).toBe('こ'); // き が無い → 後ろの こ
+    expect(flickTarget('か', 'down', av)).toBe('こ');
+    expect(flickTarget('か', 'center', av)).toBe('か');
+    expect(flickTarget('や', 'left', av)).toBe('や');
+    expect(flickTarget('や', 'up', av)).toBe('よ'); // ゆ が無い → よ
+    expect(flickTarget('さ', 'center', av)).toBeNull();
+    expect(flickTarget('な', 'down', new Set(['な']))).toBe('な'); // の が無く後ろも無い → 前の な
+  });
+
+  it('実データ：かなで始まる語はすべて KANA_ORDER のどれかの字に入り、その字へ飛べる', () => {
+    const lemmas = Array.from(new Set(ALL.map((s) => s.lemma)));
+    const av = new Set(lemmas.map(kanaOf));
+    for (const l of lemmas) {
+      const k = kanaOf(l);
+      expect(KANA_ORDER).toContain(k);
+      if (k !== OTHER_ROW) expect(kanaRowOf(l)).toBe(rowOfKana(k));
+    }
+    for (const k of av) {
+      if (k === OTHER_ROW) continue;
+      const row = rowOfKana(k);
+      const dirs = ['center', 'left', 'up', 'right', 'down'] as const;
+      expect(dirs.some((d) => flickTarget(row, d, av) === k)).toBe(true);
+    }
   });
 });

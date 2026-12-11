@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect, useRef, type ReactNode } from "react";
+import { useMemo, useState, useEffect, useRef, type ReactNode, type PointerEvent as ReactPointerEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import vocabIndex from "@/data/vocabIndex.json";
 import bundledKobunQ from "@/data/kobunQ.v2.slim.json";
@@ -7,10 +7,16 @@ import {
   distinguishRows,
   senseLabel,
   kanaRowOf,
+  kanaOf,
   compareKana,
   numberBandOf,
+  flickDir,
+  flickTarget,
+  FLICK_KANA,
+  KANA_ORDER,
   KANA_ROWS,
   OTHER_ROW,
+  type FlickDir,
   ruleShowsMeaning,
   type DistinguishRow,
   type DistinguishSense,
@@ -122,10 +128,14 @@ export default function VocabHome() {
     );
     const map = new Map<string, WordRow[]>();
     for (const r of sorted) {
-      const k = order === "kana" ? kanaRowOf(r.lemma) : numberBandOf(r.group);
+      // 五十音は字（あ・い・う…）ごとの見出し（2026-12-11。行ごとだと「あ」だけで106語・約8画面あった）
+      const k = order === "kana" ? kanaOf(r.lemma) : numberBandOf(r.group);
       map.set(k, [...(map.get(k) ?? []), r]);
     }
-    return map;
+    if (order !== "kana") return map;
+    const ordered = new Map<string, WordRow[]>();
+    for (const k of KANA_ORDER) if (map.has(k)) ordered.set(k, map.get(k)!);
+    return ordered;
   }, [filtered, order]);
 
   // 帯に並べる見出し（語の無い行も並べて押せなくする＝索引の形を保つ）
@@ -143,13 +153,15 @@ export default function VocabHome() {
   // 2026-12-11「索引から語に飛べない」：前は 150px 固定で、スマホでは帯が 170px 以上あり（索引が2段に折り返す）、
   // 行の見出し（か・な…）が帯の下に隠れて、どこに飛んだか分からなかった
   const stickyRef = useRef<HTMLDivElement>(null);
+  // 2026-12-11「なるべく早く」：なめらかに送らず、すぐその位置に出す
   const jump = (key: string) => {
     const el = document.getElementById(sectionId(key));
     if (!el) return;
     const band = stickyRef.current?.getBoundingClientRect().height ?? 150;
     const top = el.getBoundingClientRect().top + window.scrollY - band - 8;
-    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+    window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
   };
+  const available = useMemo(() => new Set(sections.keys()), [sections]);
 
   return (
     <div className="min-h-dvh bg-rw-bg">
@@ -178,6 +190,9 @@ export default function VocabHome() {
             <Pill on={order === "number"} onClick={() => setOrder("number")}>番号</Pill>
             <span className="ml-auto text-[11px] font-black text-rw-accent">{filtered.length}語</span>
           </div>
+          {order === "kana" ? (
+            <FlickIndex tabs={tabs} available={available} onJump={jump} />
+          ) : (
           <nav aria-label="索引" className="flex flex-wrap gap-1 mt-2">
             {tabs.map((t) => {
               const has = sections.has(t);
@@ -187,15 +202,14 @@ export default function VocabHome() {
                   type="button"
                   disabled={!has}
                   onClick={() => jump(t)}
-                  className={`font-black rounded-md border text-center ${
-                    order === "kana" ? "text-[14px] w-8 h-8" : "text-[11px] px-2 h-7"
-                  } ${has ? "border-rw-ink text-rw-ink bg-rw-paper" : "border-rw-rule text-rw-rule bg-transparent"}`}
+                  className={`font-black rounded-md border text-center text-[11px] px-2 h-7 ${has ? "border-rw-ink text-rw-ink bg-rw-paper" : "border-rw-rule text-rw-rule bg-transparent"}`}
                 >
                   {t}
                 </button>
               );
             })}
           </nav>
+          )}
         </div>
 
         {/* 品詞の絞り込み・つづき */}
@@ -235,6 +249,126 @@ export default function VocabHome() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * 五十音の索引：行（あ・か…）のボタン。押して離すと行の先頭の字、押したまま払うと
+ * スマホの文字入力と同じ向きの字（左＝い・上＝う・右＝え・下＝お）へ飛ぶ。
+ * 押しているあいだは指のまわりに十字で字を出す。キーボードで押したときは行の先頭へ
+ */
+function FlickIndex({
+  tabs,
+  available,
+  onJump,
+}: {
+  tabs: string[];
+  available: ReadonlySet<string>;
+  onJump: (kana: string) => void;
+}) {
+  const [flick, setFlick] = useState<{ row: string; x0: number; y0: number; cx: number; cy: number; dir: FlickDir } | null>(null);
+
+  const rowHas = (row: string) => flickTarget(row, "center", available) !== null;
+
+  const onDown = (row: string) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!rowHas(row)) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const r = e.currentTarget.getBoundingClientRect();
+    // 十字が画面からはみ出さないように中心を寄せる（払う向きは指の動きで決める）
+    const cx = Math.min(Math.max(r.left + r.width / 2, 72), window.innerWidth - 72);
+    const cy = Math.max(r.top + r.height / 2, 72);
+    setFlick({ row, x0: e.clientX, y0: e.clientY, cx, cy, dir: "center" });
+  };
+  const onMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!flick) return;
+    const dir = flick.row === OTHER_ROW ? "center" : flickDir(e.clientX - flick.x0, e.clientY - flick.y0);
+    if (dir !== flick.dir) setFlick({ ...flick, dir });
+  };
+  const onUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (!flick) return;
+    const dir = flick.row === OTHER_ROW ? "center" : flickDir(e.clientX - flick.x0, e.clientY - flick.y0);
+    const to = flickTarget(flick.row, dir, available);
+    setFlick(null);
+    if (to) onJump(to);
+  };
+
+  const CELL = 46;
+  const cells: { dir: FlickDir; dx: number; dy: number }[] = [
+    { dir: "center", dx: 0, dy: 0 },
+    { dir: "left", dx: -CELL, dy: 0 },
+    { dir: "up", dx: 0, dy: -CELL },
+    { dir: "right", dx: CELL, dy: 0 },
+    { dir: "down", dx: 0, dy: CELL },
+  ];
+  const idx: Record<FlickDir, number> = { center: 0, left: 1, up: 2, right: 3, down: 4 };
+
+  return (
+    <>
+      <nav aria-label="索引（押したまま払うと い・う・え・お）" className="flex flex-wrap gap-1 mt-2">
+        {tabs.map((row) => {
+          const has = rowHas(row);
+          return (
+            <button
+              key={row}
+              type="button"
+              disabled={!has}
+              onPointerDown={onDown(row)}
+              onPointerMove={onMove}
+              onPointerUp={onUp}
+              onPointerCancel={() => setFlick(null)}
+              onContextMenu={(e) => e.preventDefault()}
+              onClick={(e) => {
+                // キーボード（Enter・Space）で押したときだけ。指・マウスは onPointerUp で飛ぶ
+                if (e.detail === 0) {
+                  const to = flickTarget(row, "center", available);
+                  if (to) onJump(to);
+                }
+              }}
+              style={{ touchAction: "none", WebkitTouchCallout: "none", WebkitUserSelect: "none", userSelect: "none" }}
+              className={`font-black rounded-md border text-center text-[15px] w-9 h-9 ${
+                flick?.row === row
+                  ? "border-rw-ink bg-rw-ink text-rw-paper"
+                  : has
+                    ? "border-rw-ink text-rw-ink bg-rw-paper"
+                    : "border-rw-rule text-rw-rule bg-transparent"
+              }`}
+            >
+              {row === OTHER_ROW ? "他" : row}
+            </button>
+          );
+        })}
+      </nav>
+      <p className="text-[10.5px] font-bold text-rw-ink-soft mt-1">押したまま払うと い・う・え・お（スマホの文字入力と同じ向き）</p>
+      {flick && flick.row !== OTHER_ROW && (
+        <div aria-hidden className="fixed z-50 pointer-events-none" style={{ left: flick.cx, top: flick.cy }}>
+          {cells.map((c) => {
+            const kana = FLICK_KANA[flick.row]?.[idx[c.dir]] ?? "";
+            if (!kana) return null;
+            const on = flick.dir === c.dir;
+            const has = available.has(kana);
+            return (
+              <div
+                key={c.dir}
+                className="absolute flex items-center justify-center rounded-lg border-2 font-black shadow-lg"
+                style={{
+                  width: CELL - 4,
+                  height: CELL - 4,
+                  left: c.dx - (CELL - 4) / 2,
+                  top: c.dy - (CELL - 4) / 2,
+                  fontSize: on ? 22 : 18,
+                  background: on ? "var(--rw-accent)" : "var(--rw-paper)",
+                  color: on ? "var(--rw-paper)" : has ? "var(--rw-ink)" : "var(--rw-rule)",
+                  borderColor: on ? "var(--rw-accent)" : "var(--rw-ink)",
+                }}
+              >
+                {kana}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
   );
 }
 
