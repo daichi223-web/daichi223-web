@@ -37,6 +37,12 @@ export type BuildChoicesInput = {
   mode: string;
   /** 乱数（検証スクリプトが固定種を渡す） */
   rng?: () => number;
+  /**
+   * 誤答に使ってよい候補の追加の条件（picked＝既に選んだ誤答）。無ければ今までどおり。
+   * 空欄補充で、誤答を正解と同じ活用の種類の語に限るときに使う（2026-12-12。./kogoForms）。
+   * 候補の並び（前後10以内→残り）と今までの除外の決まりはそのままで、その中から条件に合うものを取る
+   */
+  accept?: (w: QRow, picked: QRow[]) => boolean;
 };
 
 export type BuildChoicesResult = {
@@ -61,7 +67,8 @@ export function buildChoices(input: BuildChoicesInput): BuildChoicesResult {
   const choiceMode: ChoiceMode = senseAnswerMode ? "sense" : "lemma";
   // 既に選んだ誤答。意味の重なり・表示の重複を避けるために持つ（罠は擬似行で入れる）
   const picked: QRow[] = [];
-  const usable = (w: QRow) => canUseAsDistractor(w, correct, picked, choiceMode, byLemma);
+  const usable = (w: QRow) =>
+    canUseAsDistractor(w, correct, picked, choiceMode, byLemma) && (!input.accept || input.accept(w, picked));
 
   const candidateChoices: Choice[] = [];
   for (const data of candidateRows) {

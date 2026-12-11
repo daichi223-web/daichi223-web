@@ -105,6 +105,14 @@ export function optionLabel(w: Word, quizType: WordQuizKind): string {
   return stripSenseBrackets(w.sense || '') || 'データなし';
 }
 
+/**
+ * 空欄補充の選択肢が活用した形（lib/quiz/kogoForms）のとき、回答後は見出し語を添えて「おどろか（おどろく）」の形で出す。
+ * 文字が見出し語と同じ（終止形・今までどおりの問題）ならそのまま（2026-12-12）
+ */
+export function withHeadword(label: string, lemma: string | undefined): string {
+  return lemma && label !== lemma ? `${label}（${lemma}）` : label;
+}
+
 type Outcome = { verdict: ChatVerdict; lineKey: keyof TeacherLines; vars: TeacherVars };
 
 // 判定の種類と、判定の吹き出しに使う台詞の鍵・変数を決める
@@ -113,7 +121,13 @@ function decideOutcome(input: ThreadInput): Outcome {
   if (quizType !== 'meaning-writing') {
     // 先生が言う「正解」は辞書の形（senseNorm。例「気づく」）。選択肢の表示は訳の穴の断片（「気づい」）のことがあり、
     // 文に入れると不自然になるため。見出し語を答える形式（word-reverse / blank-fill）はそのまま見出し語。
-    const answer = quizType === 'word-reverse' || quizType === 'blank-fill' ? optionLabel(word, quizType) : auxShort(senseLabel(word));
+    // 空欄で選択肢が活用した形のときは、正解も同じ形に見出し語を添える（「おどろか（おどろく）」）
+    const fitted = quizType === 'blank-fill' ? input.optionLabels?.[word.qid] : undefined;
+    const answer = fitted
+      ? withHeadword(fitted, word.lemma)
+      : quizType === 'word-reverse' || quizType === 'blank-fill'
+      ? optionLabel(word, quizType)
+      : auxShort(senseLabel(word));
     const vars: TeacherVars = { 語: word.lemma, 正解: answer };
     const ok = input.isCorrect ?? (input.selected ? input.selected.qid === word.qid : false);
     return ok ? { verdict: 'ok', lineKey: 'correct', vars } : { verdict: 'ng', lineKey: 'wrong', vars };
@@ -169,9 +183,14 @@ export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdv
   const bubbles: ChatBubble[] = [];
 
   // 1. 自分の答え
+  const selectedLabel = input.selected ? input.optionLabels?.[input.selected.qid] : undefined;
   const myText = isWriting
     ? input.userAnswer && input.userAnswer.trim() ? input.userAnswer : NO_ANSWER_LABEL
-    : input.selected ? (input.optionLabels?.[input.selected.qid] ?? optionLabel(input.selected, quizType)) : NO_ANSWER_LABEL;
+    : input.selected
+    ? selectedLabel
+      ? quizType === 'blank-fill' ? withHeadword(selectedLabel, input.selected.lemma) : selectedLabel
+      : optionLabel(input.selected, quizType)
+    : NO_ANSWER_LABEL;
   bubbles.push({ side: 'me', kind: 'answer', text: myText });
 
   // 2. 判定（保留で自己判定が決まったら、その後ろに selfRight / selfWrong）

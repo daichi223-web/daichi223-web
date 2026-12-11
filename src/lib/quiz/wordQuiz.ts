@@ -22,6 +22,7 @@ import {
 import { lookupExampleContext, type ExampleContext, type ExampleContextMap } from '../exampleContext';
 import { exampleFittedLabels } from './optionForms';
 import { buildChoices, type QRow } from './choices';
+import { blankSurface, kogoBlankPlan } from './kogoForms';
 
 /** おまかせ以外の「実際に出題される形式」 */
 export type ResolvedWordQuizType = Exclude<WordQuizType, 'auto'>;
@@ -42,7 +43,7 @@ export interface QuizQuestion {
   jpBlank?: string; // blank-fill: 〔　　　〕入りの例文 (Excel原本の手作業空欄)
   exampleMark?: [number, number][]; // 実戦例文に付いてきた対象語の位置（exampleKobun に対する）
   exampleContext?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（sentence-meaning で表示）
-  optionLabels?: Record<string, string>; // 選択肢の文字を例文の訳の活用に合わせたもの（qid → 文字。lib/quiz/optionForms）
+  optionLabels?: Record<string, string>; // 選択肢の文字（qid → 文字）。例文から意味＝訳の活用に合わせた形（lib/quiz/optionForms）、空欄＝空欄に入る古語の活用した形（lib/quiz/kogoForms）
   retry?: boolean; // セッションの最後の「もう一度」（lib/quiz/retryRound。SRS・正答数は進めない）
 }
 
@@ -260,7 +261,36 @@ export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
   for (const prep of preps) {
     const qType = prep.resolvedType;
     let options: Word[] = [];
-    if (qType !== 'meaning-writing') {
+    // 空欄：古語の選択肢を空欄に入る活用した形で出す（2026-12-12 ユーザー指示。lib/quiz/kogoForms）。
+    // 正解＝空欄に元々入っていた語形、誤答＝正解と同じ活用の種類の語に正解の語尾を写した形。
+    // 決められない問題（漢字書き・活用しない語・種類が分からない語・音便など）と、同じ種類の誤答が3つそろわない問題は今までどおり
+    let kogoLabels: Record<string, string> | undefined;
+    if (qType === 'blank-fill') {
+      const plan = kogoBlankPlan(
+        prep.correctWord.lemma,
+        blankSurface(prep.correctWord.examples, prep.exampleKobun, prep.jpBlank)
+      );
+      if (plan) {
+        const { choices } = buildChoices({
+          correct: prep.correctWord as unknown as QRow,
+          qmap,
+          candidateRows: [],
+          traps: input.trapsOf(prep.correctWord.lemma),
+          excludeQids,
+          mode: 'word-reverse',
+          rng,
+          accept: plan.accept,
+        });
+        const picked = choices.length >= 4 ? choices.map((c) => wordByQid.get(c.qid) ?? (c as unknown as Word)) : [];
+        const labels = picked.length >= 4 ? plan.labels(picked, prep.correctWord.qid) : null;
+        if (labels) {
+          for (const c of choices) usedChoiceQids.push(c.qid);
+          options = picked;
+          kogoLabels = labels;
+        }
+      }
+    }
+    if (qType !== 'meaning-writing' && !kogoLabels) {
       const { choices } = buildChoices({
         correct: prep.correctWord as unknown as QRow,
         qmap,
@@ -308,7 +338,7 @@ export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
       exampleContext: qType === 'sentence-meaning' && ctx && (ctx.before || ctx.after || ctx.note) ? ctx : undefined,
       // 例文から意味を選ぶ: 選択肢は訳なので例文の訳の活用に合わせる（正解＝訳の穴の言葉、誤答＝同じ活用形。助動詞の訳は足さない）
       optionLabels:
-        qType === 'sentence-meaning' ? exampleFittedLabels(options, prep.correctWord, prep.exampleModern) : undefined,
+        qType === 'sentence-meaning' ? exampleFittedLabels(options, prep.correctWord, prep.exampleModern) : kogoLabels,
     });
   }
 

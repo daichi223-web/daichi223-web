@@ -6,7 +6,7 @@ import { ChatFeedback } from './ChatFeedback';
 import { dataParser } from '../../utils/dataParser';
 import type { WritingJudgeResult } from '../../lib/writingJudge';
 import { prepareWritingJudge } from '../../lib/writingJudgeRuntime';
-import { buildThread, optionLabel, type SiblingSense } from '../../lib/quiz/chatThread';
+import { buildThread, optionLabel, withHeadword, type SiblingSense } from '../../lib/quiz/chatThread';
 import { deciderTypeOf } from '../../lib/kobun/vocabIndexList';
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from '../../lib/teachers';
 import { useChatTeacher } from '../../lib/chatTeacher';
@@ -509,7 +509,10 @@ export function WordQuizContent({
                 {label}
               </span>
               <span className="flex-1">
-                {question.optionLabels?.[option.qid] ?? optionLabel(option, quizType)}
+                {/* 空欄の活用した形の選択肢は、回答後に見出し語を添える（「おどろか（おどろく）」。lib/quiz/kogoForms） */}
+                {answered && quizType === 'blank-fill'
+                  ? withHeadword(question.optionLabels?.[option.qid] ?? optionLabel(option, quizType), option.lemma)
+                  : question.optionLabels?.[option.qid] ?? optionLabel(option, quizType)}
               </span>
             </button>
           );
