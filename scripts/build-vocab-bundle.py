@@ -1,7 +1,9 @@
 """Build vocab bundle from kokugo-vault MD files into public/vocab/.
 
 Output:
-  public/vocab/index.json   -- { lemma: {title, pos, category, file} }
+  src/data/vocabIndex.json  -- { lemma: {title, pos, category, file} }（アプリに同梱。単語一覧・単語カードが読む）
+    2026-12-11：前は public/vocab/index.json に出していたが、本番で /vocab を直接開く・再読み込みすると
+    アプリでなくこの JSON が返っていた（public/vocab/ のフォルダの index として配られる）ので、public には出さない
   public/vocab/<slug>.html  -- rendered HTML for each vocab entry
 
 Uses vocab_match.json (output of scripts/match-vocab.py) to map quiz lemmas
@@ -220,8 +222,8 @@ def main():
             encoding='utf-8',
         )
 
-    # Write lemma index
-    idx_file = OUT_DIR / 'index.json'
+    # Write lemma index（アプリに同梱する src/data に出す。public/vocab/ に index.* を置かない）
+    idx_file = ROOT / 'src' / 'data' / 'vocabIndex.json'
     idx_file.write_text(
         json.dumps(lemma_map, ensure_ascii=False, indent=2),
         encoding='utf-8',
