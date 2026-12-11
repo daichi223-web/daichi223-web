@@ -266,31 +266,105 @@ function FlickIndex({
   available: ReadonlySet<string>;
   onJump: (kana: string) => void;
 }) {
-  const [flick, setFlick] = useState<{ row: string; x0: number; y0: number; cx: number; cy: number; dir: FlickDir } | null>(null);
+  type Flick = { row: string; x0: number; y0: number; cx: number; cy: number; dir: FlickDir; touchId?: number };
+  const [flick, setFlickState] = useState<Flick | null>(null);
+  // 指の操作はネイティブの touch で受ける（2026-12-11 iPhone のホーム画面のアプリで払っても効かなかった）。
+  // 今の状態は ref にも持ち、addEventListener の中から読む
+  const cur = useRef<Flick | null>(null);
+  const setFlick = (f: Flick | null) => { cur.current = f; setFlickState(f); };
+  const navRef = useRef<HTMLElement>(null);
+  const availRef = useRef(available);
+  availRef.current = available;
+  const jumpRef = useRef(onJump);
+  jumpRef.current = onJump;
 
   const rowHas = (row: string) => flickTarget(row, "center", available) !== null;
 
-  const onDown = (row: string) => (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!rowHas(row)) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const r = e.currentTarget.getBoundingClientRect();
+  const begin = (row: string, el: Element, x: number, y: number, touchId?: number) => {
+    const r = el.getBoundingClientRect();
     // 十字が画面からはみ出さないように中心を寄せる（払う向きは指の動きで決める）
     const cx = Math.min(Math.max(r.left + r.width / 2, 72), window.innerWidth - 72);
     const cy = Math.max(r.top + r.height / 2, 72);
-    setFlick({ row, x0: e.clientX, y0: e.clientY, cx, cy, dir: "center" });
+    setFlick({ row, x0: x, y0: y, cx, cy, dir: "center", touchId });
+  };
+  const dirAt = (f: Flick, x: number, y: number): FlickDir => (f.row === OTHER_ROW ? "center" : flickDir(x - f.x0, y - f.y0));
+  const moveTo = (x: number, y: number) => {
+    const f = cur.current;
+    if (!f) return;
+    const dir = dirAt(f, x, y);
+    if (dir !== f.dir) setFlick({ ...f, dir });
+  };
+  const finish = (x: number, y: number) => {
+    const f = cur.current;
+    if (!f) return;
+    const to = flickTarget(f.row, dirAt(f, x, y), availRef.current);
+    setFlick(null);
+    if (to) jumpRef.current(to);
+  };
+
+  // 指（touch）：押した時点で preventDefault して、ページのスクロール・引き下げの再読み込み・長押しのメニューを止める
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const findTouch = (list: TouchList, id: number | undefined) => {
+      for (let i = 0; i < list.length; i++) if (list[i].identifier === id) return list[i];
+      return null;
+    };
+    const onStart = (e: TouchEvent) => {
+      const btn = (e.target as Element | null)?.closest?.("button[data-row]") as HTMLButtonElement | null;
+      if (!btn || btn.disabled || cur.current) return;
+      const t = e.changedTouches[0];
+      if (!t) return;
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      begin(btn.dataset.row!, btn, t.clientX, t.clientY, t.identifier);
+    };
+    const onMoveT = (e: TouchEvent) => {
+      const f = cur.current;
+      if (!f || f.touchId === undefined) return;
+      const t = findTouch(e.changedTouches, f.touchId);
+      if (!t) return;
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      moveTo(t.clientX, t.clientY);
+    };
+    const onEnd = (e: TouchEvent) => {
+      const f = cur.current;
+      if (!f || f.touchId === undefined) return;
+      const t = findTouch(e.changedTouches, f.touchId);
+      if (!t) return;
+      if (e.cancelable) e.preventDefault();
+      e.stopPropagation();
+      finish(t.clientX, t.clientY);
+    };
+    const onCancel = () => { if (cur.current?.touchId !== undefined) setFlick(null); };
+    nav.addEventListener("touchstart", onStart, { passive: false });
+    nav.addEventListener("touchmove", onMoveT, { passive: false });
+    nav.addEventListener("touchend", onEnd, { passive: false });
+    nav.addEventListener("touchcancel", onCancel);
+    return () => {
+      nav.removeEventListener("touchstart", onStart);
+      nav.removeEventListener("touchmove", onMoveT);
+      nav.removeEventListener("touchend", onEnd);
+      nav.removeEventListener("touchcancel", onCancel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // マウス・ペン（pointer）。指は上の touch で受けるので見ない
+  const onDown = (row: string) => (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.pointerType === "touch" || !rowHas(row) || cur.current) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    begin(row, e.currentTarget, e.clientX, e.clientY);
   };
   const onMove = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!flick) return;
-    const dir = flick.row === OTHER_ROW ? "center" : flickDir(e.clientX - flick.x0, e.clientY - flick.y0);
-    if (dir !== flick.dir) setFlick({ ...flick, dir });
+    if (e.pointerType === "touch" || cur.current?.touchId !== undefined) return;
+    moveTo(e.clientX, e.clientY);
   };
   const onUp = (e: ReactPointerEvent<HTMLButtonElement>) => {
-    if (!flick) return;
-    const dir = flick.row === OTHER_ROW ? "center" : flickDir(e.clientX - flick.x0, e.clientY - flick.y0);
-    const to = flickTarget(flick.row, dir, available);
-    setFlick(null);
-    if (to) onJump(to);
+    if (e.pointerType === "touch" || cur.current?.touchId !== undefined) return;
+    finish(e.clientX, e.clientY);
   };
 
   const CELL = 46;
@@ -305,7 +379,7 @@ function FlickIndex({
 
   return (
     <>
-      <nav aria-label="索引（押したまま払うと い・う・え・お）" className="flex flex-wrap gap-1 mt-2">
+      <nav ref={navRef} aria-label="索引（押したまま払うと い・う・え・お）" className="flex flex-wrap gap-1 mt-2" style={{ touchAction: "none" }}>
         {tabs.map((row) => {
           const has = rowHas(row);
           return (
@@ -313,10 +387,11 @@ function FlickIndex({
               key={row}
               type="button"
               disabled={!has}
+              data-row={row}
               onPointerDown={onDown(row)}
               onPointerMove={onMove}
               onPointerUp={onUp}
-              onPointerCancel={() => setFlick(null)}
+              onPointerCancel={(e) => { if (e.pointerType !== "touch" && cur.current?.touchId === undefined) setFlick(null); }}
               onContextMenu={(e) => e.preventDefault()}
               onClick={(e) => {
                 // キーボード（Enter・Space）で押したときだけ。指・マウスは onPointerUp で飛ぶ

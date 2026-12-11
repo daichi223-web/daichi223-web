@@ -194,6 +194,18 @@ body {
   font-family: 'Noto Sans JP', sans-serif;
 }
 
+/* iPhone・iPad は 16px 未満の入力欄に触れると画面を拡大し、ページを移っても拡大したままになる
+   （2026-12-11 ユーザー指摘「ページ移動した時にサイズが最適化されないでちょっと大きい時ある」。
+   単語一覧の検索窓は 14px だった）。iOS の Safari・ホーム画面のアプリだけ、入力欄を 16px にする。
+   いま 16px より大きい入力欄は無い。大きい入力欄を足すときは、ここで小さくされないか確かめる */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
 /* 標準スピンボタンの完全無効化 */
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {

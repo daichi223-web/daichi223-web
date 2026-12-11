@@ -51,7 +51,6 @@ import {
 } from './lib/srsEngine';
 
 import VocabModal from './components/VocabModal';
-import { IndexModal } from './components/IndexModal';
 import { CHAPTERS, chapterFor, chapterColor } from './utils/chapters';
 import bundledVocabIndex from './data/vocabIndex.json';
 import { hasAdminSession } from './lib/adminSession';
@@ -241,7 +240,6 @@ function App() {
   const [wrongAnswers, setWrongAnswers] = useState<Array<{ lemma: string; sense: string; qid: string }>>([]);
 
   // Index modal state
-  const [showIndexModal, setShowIndexModal] = useState(false);
   const [showThemePicker, setShowThemePicker] = useState(false);
   // テーマ画面を開いたときに送る欄（ホームの先生の絵から開くと 'teacher'）
   const [themeFocus, setThemeFocus] = useState<'teacher' | null>(null);
@@ -469,7 +467,6 @@ function App() {
   // モード切替時に「同じ語」を新モードの第一問に引き継ぐための seed lemma。
   // currentMode 変更を契機に useEffect が setupQuiz(undefined, seed) を呼ぶ。
   const [pendingSeedLemma, setPendingSeedLemma] = useState<string | null>(null);
-  const [indexSearchQuery, setIndexSearchQuery] = useState('');
 
   // Polysemy mode state
   const [polysemyState, setPolysemyState] = useState<PolysemyState>({
@@ -485,30 +482,6 @@ function App() {
     markQuestionShown();
   }, [currentQuestionIndex, currentQuizData, polysemyState.currentWordIndex, polysemyState.currentExampleIndex]);
 
-  // Filter words for index based on search query (defined early for indexButton)
-  // Group by lemma to show unique headwords (330 instead of 631)
-  const filteredIndexWords = useMemo(() => {
-    if (!Array.isArray(allWords) || allWords.length === 0) return [];
-
-    // Group words by group number, taking first word for each group
-    const groupMap = new Map<number, Word>();
-    allWords.forEach(word => {
-      if (!groupMap.has(word.group)) {
-        groupMap.set(word.group, word);
-      }
-    });
-
-    const uniqueWords = Array.from(groupMap.values()).sort((a, b) => a.group - b.group);
-
-    if (!indexSearchQuery) return uniqueWords;
-
-    const query = indexSearchQuery.toLowerCase();
-    return uniqueWords.filter(word =>
-      word?.lemma?.toLowerCase().includes(query) ||
-      word?.sense?.toLowerCase().includes(query) ||
-      word?.group?.toString().includes(query)
-    );
-  }, [allWords, indexSearchQuery]);
 
   useEffect(() => {
     loadData();
@@ -1446,22 +1419,6 @@ function App() {
     return currentQuizData.length;
   };
 
-  // Scroll to current range when opening index
-  const indexListRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (showIndexModal && indexListRef.current) {
-      const currentGroup = currentMode === 'word' ? wordRange.from : polysemyRange.from;
-      if (currentGroup) {
-        // Find the element with the current group number
-        const targetElement = indexListRef.current.querySelector(`[data-group="${currentGroup}"]`);
-        if (targetElement) {
-          // Scroll to center the element
-          targetElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-      }
-    }
-  }, [showIndexModal, currentMode, wordRange.from, polysemyRange.from]);
 
   // Determine the "current word" for contextual search
   const currentVisibleLemma = (() => {
@@ -1504,33 +1461,14 @@ function App() {
           setQuizMode('normal');
         }}
         onOpenTheme={() => setShowThemePicker(true)}
-        onOpenIndex={() => setShowIndexModal(true)}
+        // 索引は単語一覧（/vocab）へ。2026-12-11 ユーザー指摘「索引で語を押すと単語に飛ばずホームに戻る」「本当はこう（単語一覧）なって欲しい」。
+        // 前の「単語索引」の窓は、語を押すとその語を出題範囲にしてホームへ戻していた
+        onOpenIndex={() => navigate('/vocab')}
       />
 
       {/* Theme Picker (5色プリセット + カスタム) */}
       <ReiwaThemePicker open={showThemePicker} focus={themeFocus} onClose={() => { setShowThemePicker(false); setThemeFocus(null); }} />
 
-      {/* Index Modal */}
-      {showIndexModal && (
-        <IndexModal
-          words={filteredIndexWords}
-          searchQuery={indexSearchQuery}
-          onSearchChange={setIndexSearchQuery}
-          onClose={() => setShowIndexModal(false)}
-          listRef={indexListRef}
-          onWordClick={(word) => {
-            if (currentMode === 'word') {
-              setWordRange({ from: word.group, to: word.group });
-            } else {
-              setPolysemyRange({ from: word.group, to: word.group });
-            }
-            setShowIndexModal(false);
-            setIndexSearchQuery('');
-            setShowResults(false);
-            setIsQuizActive(false);
-          }}
-        />
-      )}
     </>
   );
 
