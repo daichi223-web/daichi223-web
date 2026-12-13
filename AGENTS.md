@@ -8,7 +8,7 @@
 ## 絶対に守る
 
 - 単語データの **qid は不変**（変えるとユーザーの学習履歴が壊れる）。
-  正本 Excel = `F:\古文単語テストリスト (回復済み).xlsx`
+  正本 Excel = `E:\古文単語テストリスト (回復済み).xlsx`（2026-12-13 に F: の控えから移した）
 - 読解教材の正本 = `public/texts-v3/*.json` ＋ `public/reading/` ＋ `public/analysis/`
   ＋ kokugo-vault の MD の**並行層**。1つ直したら他の層の参照も確かめる。
   検査は `node scripts/check-texts.mjs`（read-only・T1〜T13）。**直す前と後に必ず走らせる**

@@ -3,9 +3,9 @@
 apply-excel-fixes.py — 修正一覧 (fixes.json) を、単語データの正本 Excel の「複製」に当てる。
 
 用途
-  正本 Excel（F:\\古文単語テストリスト (回復済み).xlsx）の「リスト(n)」などのセルを、
+  正本 Excel（E:\\古文単語テストリスト (回復済み).xlsx）の「リスト(n)」などのセルを、
   一覧に書いた before → after のとおりに直したファイルを別名で作る。
-  手順の全体はスキル kobun-vocab-data-fix（F:\\knowledge\\skills\\kobun-vocab-data-fix\\SKILL.md）。
+  手順の全体はスキル kobun-vocab-data-fix（E:\\knowledge\\skills\\kobun-vocab-data-fix\\SKILL.md）。
 
 使い方
   python -X utf8 scripts/apply-excel-fixes.py --fixes fixes.json --in 入力.xlsx --out 出力.xlsx

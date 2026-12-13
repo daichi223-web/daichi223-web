@@ -24,7 +24,11 @@ from collections import Counter
 from python_calamine import CalamineWorkbook
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-XLSX = r"F:\古文単語テストリスト (回復済み).xlsx"
+# 正本 Excel は 2026-12-13 に F: の控えから E:\ 直下へ移した。
+# 注意: 増補の正本 data/enrich/core-*.json は 2026-12-04 に失われた。この手順で作り直すと、
+# apply-enrich.py が全語の senseNorm・senseCore・decider・trap を付けられず消える。
+# 当面は作り直さず、生成物の該当の文字列を直接直す（さがなし 92-2 の 31be53a と同じ方式）。
+XLSX = r"E:\古文単語テストリスト (回復済み).xlsx"
 KOBUNQ = os.path.join(ROOT, "src", "data", "kobunQ.json")
 OUT_JSON = os.path.join(ROOT, "src", "data", "kobunQ.v2.json")
 OUT_REPORT = os.path.join(ROOT, "docs", "kobunq-v2-report.md")

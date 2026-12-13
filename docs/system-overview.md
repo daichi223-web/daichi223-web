@@ -53,7 +53,7 @@ flowchart LR
   DOJO --> LE
 ```
 
-- 単語の正本は Excel（`F:\古文単語テストリスト (回復済み).xlsx`）で、`kobunQ.v2.slim.json` はそこから作る。qid は変えない。
+- 単語の正本は Excel（`E:\古文単語テストリスト (回復済み).xlsx`。2026-12-13 に F: から移した）で、`kobunQ.v2.slim.json` はそこから作る。qid は変えない。
 - `learning_events` は分析用の追記だけ。学習の進み方を決めるのは `word_stats` と `srs_state`。
 - 文法道場の表（ドリル・単元の進み具合）はこの図に入れていない（見直し中）。
 

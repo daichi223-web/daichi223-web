@@ -6,7 +6,7 @@
 ## データ層の鉄則
 
 - 読解教材の正本 = `public/texts-v3/*.json`（meaning）＋ reading ＋ kokugo-vault の MD の並行層。修正は該当層すべてに反映する
-- 単語データの正本 Excel = `F:\古文単語テストリスト (回復済み).xlsx`。**qid は不変**（変えるとユーザーの学習履歴が壊れる）
+- 単語データの正本 Excel = `E:\古文単語テストリスト (回復済み).xlsx`（2026-12-13 に F: の控えから移した）。**qid は不変**（変えるとユーザーの学習履歴が壊れる）
 - 文法道場の投入 = `scripts/apply-drills.mjs`、例文集の全置換 = `scripts/apply-reibun.mjs`、動画 = `scripts/grammar-video.mjs`
 
 ## 作業前に必ず確認
