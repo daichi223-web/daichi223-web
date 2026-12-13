@@ -15,6 +15,16 @@ const ALL = fs
   .filter((f) => f.endsWith(".json") && f !== "index.json")
   .map((f) => f.replace(/\.json$/, ""));
 
+// 1語の意味の名前（品詞分解と決め手）だけを書き換えた写し（明快古典文法の名前にそろえた改名の確かめ用）
+function withMeaning(src: { text: KobunText; analysis: TextAnalysis | null }, tokenId: string, name: string) {
+  const { text, analysis } = JSON.parse(JSON.stringify(src)) as typeof src;
+  const hits = text.sentences.flatMap((s) => s.tokens).filter((t) => t.id === tokenId);
+  expect(hits, tokenId).toHaveLength(1);
+  for (const t of hits) t.grammarTag.meaning = name;
+  for (const a of analysis?.tokenAnalyses ?? []) if (a.tokenId === tokenId && a.decider) a.decider.meaning = name;
+  return { text, analysis };
+}
+
 describe("読解テスト（自動問題）", () => {
   it("全教材：正解の番号が範囲内・選択肢の重複なし・傍線が本文に連続", () => {
     let total = 0;
@@ -87,6 +97,76 @@ describe("読解テスト（自動問題）", () => {
     expect(auxEntryOf("る", "自発")?.name).toBe("る");
     expect(auxEntryOf("らむ", "現推")?.name).toBe("らむ");
     expect(auxEntryOf("し", "尊敬")).toBeNull(); // 一覧に無い組は出さない
+  });
+
+  it("明快古典文法の名前：まほし・たし は「希望」、まし は「ためらいの意志」（旧名のデータも同じ行に当たる）", () => {
+    for (const m of ["願望", "希望"]) {
+      expect(auxEntryOf("まほしき", m)?.name).toBe("まほし");
+      expect(auxEntryOf("まほしき", m)?.meanings).toEqual(["希望"]);
+      expect(auxEntryOf("たき", m)?.name).toBe("たし");
+      expect(auxEntryOf("たき", m)?.meanings).toEqual(["希望"]);
+    }
+    for (const m of ["意志", "ためらいの意志"]) {
+      expect(auxEntryOf("まし", m)?.meanings).toEqual(["反実仮想", "推量", "ためらいの意志"]);
+    }
+    // む・べし の意志は変えない。ためらいの意志 は まし だけ
+    expect(auxEntryOf("む", "意志")?.name).toBe("む");
+    expect(auxEntryOf("べき", "意志")?.name).toBe("べし");
+    expect(auxEntryOf("む", "ためらいの意志")).toBeNull();
+    expect(auxEntryOf("べき", "ためらいの意志")).toBeNull();
+    // 教材データに残っていた略記
+    expect(auxEntryOf("つる", "完了体")?.name).toBe("つ");
+  });
+
+  it("心づくしの秋：まし の選択肢は「ためらいの意志」で、「意志」は出ない（データが旧名でも新名でも）", () => {
+    const src = load("f78ab86be9");
+    for (const name of ["意志", "ためらいの意志"]) {
+      const { text, analysis } = withMeaning(src, "s1-t190", name);
+      const mashi = buildReadingTest(text, analysis).questions.find((q) => q.target === "まし")!;
+      expect(mashi.spanText).toBe("ありなまし");
+      expect(mashi.choices[mashi.answerIndex]).toBe("反実仮想");
+      expect(mashi.choices).toContain("ためらいの意志");
+      expect(mashi.choices).not.toContain("意志");
+    }
+  });
+
+  it("まほし・たし の問題の正解は「希望」で、「願望」は出ない（データが旧名でも新名でも）", () => {
+    const CASES: [string, string][] = [
+      ["0f5e09d145", "s2-t24"],
+      ["1a7c595329", "s16-t5"],
+      ["4c5d7950dd", "s1-t123"],
+      ["61ad02e1df", "s4-t12"],
+    ];
+    for (const [id, tokenId] of CASES) {
+      const src = load(id);
+      for (const name of ["願望", "希望"]) {
+        const { text, analysis } = withMeaning(src, tokenId, name);
+        const q = buildReadingTest(text, analysis, { max: 1000 }).questions.find((x) => x.tokenIds.includes(tokenId));
+        expect(q, `${id} ${name}`).toBeTruthy();
+        expect(q!.choices[q!.answerIndex], `${id} ${name}`).toBe("希望");
+        expect(q!.choices, `${id} ${name}`).not.toContain("願望");
+      }
+    }
+  });
+
+  it("意味の名前が旧名でも新名でも、問題の数・順番・傍線・選択肢は同じ（記録の番号がずれない）", () => {
+    const CASES: [string, string, string, string][] = [
+      ["0f5e09d145", "s2-t24", "願望", "希望"],
+      ["1a7c595329", "s16-t5", "願望", "希望"],
+      ["4c5d7950dd", "s1-t123", "願望", "希望"],
+      ["61ad02e1df", "s4-t12", "願望", "希望"],
+      ["f78ab86be9", "s1-t190", "意志", "ためらいの意志"],
+      ["df401947a0", "s24-t50", "完了体", "完了"],
+      ["18019954e6", "s14-t11", "現推", "現在推量"],
+    ];
+    for (const [id, tokenId, oldName, newName] of CASES) {
+      const src = load(id);
+      const shape = (name: string, max: number) => {
+        const { text, analysis } = withMeaning(src, tokenId, name);
+        return buildReadingTest(text, analysis, { max }).questions.map((q) => [q.no, q.kind, q.sentenceId, q.span.join("-"), q.spanText, q.tokenIds.join(","), q.choices.join("/"), q.answerIndex]);
+      };
+      for (const max of [8, 1000]) expect(shape(newName, max), `${id} 上限${max}`).toEqual(shape(oldName, max));
+    }
   });
 
   it("答え合わせ：右に自分の答え、左に判定（中立の文）", () => {

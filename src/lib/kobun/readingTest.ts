@@ -158,7 +158,7 @@ export const AUX_TABLE: AuxEntry[] = [
     meanings: ["打消推量", "打消意志", "打消当然", "不可能", "禁止", "不適当"],
     forms: ["まじく", "まじから", "まじ", "まじき", "まじかる", "まじけれ", "まじかり", "まじう"],
   },
-  { name: "まし", meanings: ["反実仮想", "推量", "意志"], forms: ["ませ", "ましか", "まし"] },
+  { name: "まし", meanings: ["反実仮想", "推量", "ためらいの意志"], forms: ["ませ", "ましか", "まし"] },
   { name: "めり", meanings: ["推定", "婉曲"], forms: ["めり", "める", "めれ"] },
   { name: "らし", meanings: ["推定"], forms: ["らし", "らしき"] },
   { name: "なり", meanings: ["断定", "存在"], forms: ["なら", "なり", "に", "なる", "なれ", "な"] },
@@ -169,8 +169,8 @@ export const AUX_TABLE: AuxEntry[] = [
   { name: "す", meanings: ["使役", "尊敬"], forms: ["せ", "す", "する", "すれ", "せよ"] },
   { name: "さす", meanings: ["使役", "尊敬"], forms: ["させ", "さす", "さする", "さすれ", "させよ"] },
   { name: "しむ", meanings: ["使役", "尊敬"], forms: ["しめ", "しむ", "しむる", "しむれ", "しめよ"] },
-  { name: "まほし", meanings: ["願望"], forms: ["まほしく", "まほしから", "まほし", "まほしき", "まほしかる", "まほしけれ"] },
-  { name: "たし", meanings: ["願望"], forms: ["たく", "たから", "たし", "たき", "たかる", "たけれ", "たかり"] },
+  { name: "まほし", meanings: ["希望"], forms: ["まほしく", "まほしから", "まほし", "まほしき", "まほしかる", "まほしけれ"] },
+  { name: "たし", meanings: ["希望"], forms: ["たく", "たから", "たし", "たき", "たかる", "たけれ", "たかり"] },
   { name: "ごとし", meanings: ["比況", "例示"], forms: ["ごとく", "ごとし", "ごとき", "ごとくなら", "ごとくなり", "ごとくに", "ごとくなる", "ごとくなれ"] },
 ];
 
@@ -181,9 +181,10 @@ const GENERAL_MEANINGS = ["過去", "完了", "推量", "断定", "打消", "受
 function normalizeAuxMeaning(raw: string | undefined, auxName?: string): string {
   let m = grammarMeaningLabel(raw);
   m = m.replace(/（.*）$/, "").trim(); // 比況（幹）など
-  const alias: Record<string, string> = { 現推: "現在推量", 完了体: "完了", 希望: "願望", 過去の伝聞: "過去伝聞" };
+  const alias: Record<string, string> = { 現推: "現在推量", 完了体: "完了", 願望: "希望", 過去の伝聞: "過去伝聞" };
   m = alias[m] ?? m;
   if (auxName === "けむ" && m === "原因推量") m = "過去の原因推量";
+  if (auxName === "まし" && m === "意志") m = "ためらいの意志"; // む・べし などの意志はそのまま
   return m;
 }
 
