@@ -18,6 +18,7 @@
  * 学習の出来事の記録（logEvent）には送らない（分析用の学習の記録ではなく、送ると文法の利用の数に混ざるため）。
  */
 import { STORAGE_KEYS } from './storageKeys';
+import type { TeacherId } from './teachers';
 
 /** 見た（見たことにした）案内の id の配列を置く端末の鍵（storageKeys.ts に登録。バックアップの書き出し・読み込みの対象） */
 export const CHANGE_NOTICE_SEEN_KEY: string = STORAGE_KEYS.noticeSeen;
@@ -29,8 +30,10 @@ export interface ChangeNoticeEntry {
   /** 端末に覚える名前。一度出したら変えない */
   id: string;
   screen: NoticeScreen;
-  /** 先生の吹き出しの文（1〜3文。中立の言い方＝lib/kobun/teacherGuide.ts と同じ。先生ごとの口調にしない） */
+  /** 先生の声を切ったときの文（1〜3文。中立の言い方＝lib/kobun/teacherGuide.ts と同じ） */
   lines: readonly string[];
+  /** 先生ごとの1文（その先生の口調。2026-12-15 先生の指示「文法道場が変わったよぐらいでいい。先生の口調にあわせて」）。無い先生は lines */
+  byTeacher?: Partial<Record<TeacherId, string>>;
   /** 変更の前にこの画面（その前身）を使っていたら中身が残っている端末の鍵。変更のあとで初めて書かれる鍵は入れない */
   priorKeys: readonly string[];
 }
@@ -55,14 +58,56 @@ export const CHANGE_NOTICES: readonly ChangeNoticeEntry[] = [
   {
     id: 'dojo-entrance-2026-12',
     screen: 'grammar-quiz',
-    lines: [
-      '文法道場は、入るとすぐ問題が出るようになりました。',
-      '範囲は上の『範囲 ▾』で選べます。次はその続きからです。',
-      '単元の一覧は右上の『≡ 一覧』から開けます。',
-    ],
+    lines: ['文法道場が新しくなりました。'],
+    // 口調は lib/teacherLines.ts の各先生の決まり（一人称・語尾・口癖）に合わせた。AI 作成・教員未確認
+    byTeacher: {
+      sei: '文法道場、新しくなったわ。いとをかし、でしょ？',
+      murasaki: '文法道場が新しくなりました。どうぞご覧になって。',
+      michizane: '文法道場が新しくなった。励め。',
+      tsurayuki: '文法道場が新しくなったよ。のぞいてごらん。',
+      teika: '文法道場、改めた。',
+      komachi: '文法道場が新しくなったの。ふれてみて。',
+      izumi: '文法道場が新しくなったの！見て見て。',
+      koshikibu: '文法道場、新しくなったよ！いこう！',
+      ukyo: '文法道場が新しくなりました。ゆっくり見てゆきましょう。',
+      narihira: '文法道場が新しくなったのさ。気楽にな。',
+      kaguya: '文法道場が新しくなりましたよ。解けるかしら。',
+      yoshihide: '文法道場が新しくなったってもんだ。よく見ろ。',
+      kenko: 'ははあ、文法道場が改まった。まずは見てみよと思え。',
+      takasuenomusume: 'わあ、文法道場が新しくなったんだよね！',
+      nukata: 'いざ、文法道場が新しくなったぞ。',
+      yotsugi: 'ほっほ、文法道場が新しくなったのじゃよ。',
+      kazan: 'おお、文法道場が新しくなったなあ。',
+      taketorinookina: 'よしよし、文法道場が新しくなったのう。',
+      mikado: '文法道場が新しくなったぞよ。',
+      ishitsukuri: '文法道場が新しくなったんだ。行こうよ。',
+      kuramochi: '文法道場が新しくなったのです。確かめましょう。',
+      abenomiushi: '文法道場が新しくなりましたぞ。ご覧なされ。',
+      otomonomiyuki: 'えいっ、文法道場が新しくなったのであるぞ！',
+      isonokami: '文法道場が新しくなりましたね！行きましょう！',
+      kiritsubo: '文法道場が新しくなりました。',
+      murasakinoue: 'あらあら、文法道場が新しくなったのですよ。',
+      onnasannomiya: '文法道場、新しくなったの。',
+      hikaru: 'おや、文法道場が新しくなったよ。',
+      akashi: '文法道場が新しくなりました。お試しなさいまし。',
+      aoi: '文法道場が新しくなりました。……見てみなさい。',
+      kaoru: 'ふむ、文法道場が新しくなったのだね。',
+      oigimi: '文法道場が新しくなりましたからね。',
+      wakamurasaki: 'ねえねえ、文法道場が新しくなったよ！',
+      nakanokimi: 'せんぱい、文法道場が新しくなりましたよ！',
+      kinto: 'ほう、文法道場が新しくなりましたな。',
+      yukinari: 'はい、文法道場が新しくなりました。',
+      norinaga: '文法道場が新しくなったのですよ。',
+    },
     priorKeys: [STORAGE_KEYS.dojoLastTopic, STORAGE_KEYS.dojoStartPoint, STORAGE_KEYS.dojoLessonDone, OLD_DOJO_HOME_OPEN_KEY],
   },
 ];
+
+/** 吹き出しに出す文。先生の声があればその先生の1文、無ければ lines を続けたもの */
+export function noticeText(notice: ChangeNoticeEntry, teacher: TeacherId | null): string {
+  const own = teacher ? notice.byTeacher?.[teacher] : undefined;
+  return own ?? notice.lines.join('');
+}
 
 /** 読むだけの端末（localStorage と同じ形。テストでは Map で作る） */
 export interface NoticeStore {

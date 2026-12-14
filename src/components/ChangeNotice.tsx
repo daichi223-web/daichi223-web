@@ -6,6 +6,7 @@ import { usePortraitTone } from '../lib/portraitTone';
 import {
   CHANGE_NOTICE_TEXT,
   CHANGE_NOTICES,
+  noticeText,
   startNoticeVisit,
   type ChangeNoticeEntry,
   type NoticeScreen,
@@ -102,7 +103,7 @@ export function ChangeNotice({
             <div className="min-w-0 flex-1">
               {voice && <p className="text-[10px] leading-none font-black text-rw-ink-soft ml-1 mb-0.5">{t.name}</p>}
               <div className={BUBBLE}>
-                {notice.lines.join('')}
+                {noticeText(notice, voice ? teacher : null)}
                 {/* 最後の行の右に「わかった」の分を空ける（入らなければ次の行へ回る） */}
                 <span aria-hidden className="inline-block" style={{ width: NOTICE_OK_SPACE_PX }} />
                 <button

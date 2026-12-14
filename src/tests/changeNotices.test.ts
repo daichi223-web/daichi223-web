@@ -7,6 +7,7 @@ import {
   CHANGE_NOTICE_TEXT,
   hasTrace,
   markNoticeSeen,
+  noticeText,
   parseSeenNotices,
   pendingNotice,
   readSeenNotices,
@@ -15,6 +16,7 @@ import {
   type NoticeWritableStore,
 } from '@/lib/changeNotices';
 import { STORAGE_KEYS, EXPORTABLE_KEYS } from '@/lib/storageKeys';
+import { ALL_TEACHER_IDS } from '@/lib/teachers';
 import { ChangeNotice, NOTICE_AVATAR_PX, NOTICE_OK_SPACE_PX, NOTICE_PANEL_MAX_PX } from '@/components/ChangeNotice';
 
 const FIRST = 'dojo-entrance-2026-12';
@@ -47,15 +49,23 @@ describe('案内の表', () => {
     }
   });
 
-  it('最初の案内は文法道場の問題の画面に、決めた3文で出す', () => {
+  it('最初の案内は文法道場の問題の画面に、短い1文で出す（2026-12-15 先生の指示「文法道場が変わったよぐらいでいい」）', () => {
     const n = CHANGE_NOTICES.find((x) => x.id === FIRST)!;
     expect(n.screen).toBe('grammar-quiz');
-    expect(n.lines).toEqual([
-      '文法道場は、入るとすぐ問題が出るようになりました。',
-      '範囲は上の『範囲 ▾』で選べます。次はその続きからです。',
-      '単元の一覧は右上の『≡ 一覧』から開けます。',
-    ]);
+    expect(n.lines).toEqual(['文法道場が新しくなりました。']);
     expect(CHANGE_NOTICE_TEXT.ok).toBe('わかった');
+  });
+
+  it('先生全員に、その先生の口調の短い1文がある（文法道場のことを言う・30字以内）', () => {
+    const n = CHANGE_NOTICES.find((x) => x.id === FIRST)!;
+    for (const id of ALL_TEACHER_IDS) {
+      const t = n.byTeacher?.[id];
+      expect(t, id).toBeTruthy();
+      expect(t!, id).toContain('文法道場');
+      expect([...t!].length, id).toBeLessThanOrEqual(30);
+      expect(noticeText(n, id)).toBe(t);
+    }
+    expect(noticeText(n, null)).toBe('文法道場が新しくなりました。');
   });
 
   it('前から使っていた印は変更の前からある道場の鍵だけ（変更と一緒に入る鍵は入れない）', () => {
@@ -263,7 +273,8 @@ describe('表示の部品（サーバー描画で中身だけ確かめる）', (
   it('先生の名前と絵・3文・「わかった」を出す', () => {
     vi.stubGlobal('localStorage', store({ 'kobun.chat.teacher': 'murasaki' }));
     const html = renderToStaticMarkup(createElement(ChangeNotice, { notice, onDismiss: () => {}, voice: true }));
-    for (const l of notice.lines) expect(html).toContain(l);
+    expect(html).toContain(notice.byTeacher!.murasaki!);
+    expect(html).not.toContain(notice.lines[0] + '<');
     expect(html).toContain('わかった');
     expect(html).toContain('紫式部');
     expect(html).toContain('/teachers/murasaki-');
@@ -273,7 +284,7 @@ describe('表示の部品（サーバー描画で中身だけ確かめる）', (
   it('先生の声を切ったときは、絵と名前の無い同じ枠で出す', () => {
     vi.stubGlobal('localStorage', store({ 'kobun.chat.teacher': 'murasaki' }));
     const html = renderToStaticMarkup(createElement(ChangeNotice, { notice, onDismiss: () => {}, voice: false }));
-    for (const l of notice.lines) expect(html).toContain(l);
+    expect(html).toContain(notice.lines.join(''));
     expect(html).toContain('わかった');
     expect(html).not.toContain('紫式部');
     expect(html).not.toContain('/teachers/');
@@ -299,7 +310,7 @@ describe('表示の部品（サーバー描画で中身だけ確かめる）', (
     expect(html).toContain('width:28px');
     expect(html).not.toContain('width:36px');
     // 3文は1つの吹き出しに続けて入れる（1文ごとの行や吹き出しにしない）
-    expect(html).toContain(notice.lines.join(''));
+    expect(html).toContain(noticeText(notice, 'sei'));
     expect(html).not.toContain('class="block"');
     // 「わかった」は吹き出しの中の右下に小さく、最後の行にその分の幅を空ける
     expect(html).toMatch(/<button[^>]*class="absolute right-1\.5 bottom-1 [^"]*py-0 leading-5[^"]*text-\[12px\][^"]*"[^>]*>わかった<\/button>/);
