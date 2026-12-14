@@ -23,8 +23,11 @@ import type { TeacherId } from './teachers';
 /** 見た（見たことにした）案内の id の配列を置く端末の鍵（storageKeys.ts に登録。バックアップの書き出し・読み込みの対象） */
 export const CHANGE_NOTICE_SEEN_KEY: string = STORAGE_KEYS.noticeSeen;
 
-/** 案内を出す画面。grammar-quiz＝文法道場の問題の画面（/read/grammar。pages/GrammarToday.tsx） */
-export type NoticeScreen = 'grammar-quiz';
+/**
+ * 案内を出す所。home＝ホームの先生のあいさつ（components/quiz/TeacherGreeting.tsx）。
+ * 2026-12-15 先生の指示「文法道場に案内を出すのではなく、ホームの挨拶のところ。最初の一回だけでいいよ」で、文法道場の画面から移した。
+ */
+export type NoticeScreen = 'home';
 
 export interface ChangeNoticeEntry {
   /** 端末に覚える名前。一度出したら変えない */
@@ -57,7 +60,7 @@ export const CHANGE_NOTICE_TEXT = {
 export const CHANGE_NOTICES: readonly ChangeNoticeEntry[] = [
   {
     id: 'dojo-entrance-2026-12',
-    screen: 'grammar-quiz',
+    screen: 'home',
     lines: ['文法道場が新しくなりました。'],
     // 口調は lib/teacherLines.ts の各先生の決まり（一人称・語尾・口癖）に合わせた。AI 作成・教員未確認
     byTeacher: {

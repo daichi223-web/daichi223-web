@@ -18,8 +18,7 @@
  *   /read/grammar/today（古いリンク）は /read/grammar へ replace で移す（?text= は持っていく）。
  * - 回の途中で画面を離れて戻ったときは、新しい回を組む（途中の回は持たない。答えた問題には記録があるので続きから出る）。
  * 今日の文法は到達度（grammar_topic_progress）に書かない（S1 8節 J4）。1問ごとの記録は各段の部品が送る。
- * - 変更の案内（2026-12-15。lib/changeNotices.ts の screen "grammar-quiz"）：入口が変わる前から道場を使っていた端末にだけ、
- *   画面の下に先生の吹き出しを重ねて1回出す。「わかった」か、1問目に答えたら見たことにして消す（記録 logEvent には送らない）。
+ * - 変更の案内はこの画面には出さない（2026-12-15 先生の指示で、ホームの先生のあいさつで1回だけ言う＝components/quiz/TeacherGreeting.tsx）。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
@@ -64,7 +63,6 @@ import { logEvent } from "@/lib/learningEvents";
 import { resetAnswerStreak } from "@/lib/answerStreak";
 import { QuizBackground } from "@/components/quiz/QuizBackground";
 import { QUIZ_BACKGROUND_COLORS, useQuizBackground, useQuizBackgroundColor } from "@/lib/quizBackground";
-import { ChangeNotice, useChangeNotice } from "@/components/ChangeNotice";
 
 export type Phase = "loading" | "error" | "empty" | "drill" | "card" | "done";
 
@@ -238,26 +236,11 @@ function GrammarToday() {
    * （todayGrammar.ts の PlanInput.answered）。記録の書き方は変えない。範囲を変えても空にしない（画面を離れると消える）
    */
   const answered = useRef<Map<string, number>>(new Map());
-  /** 変更の案内（開いたときに1回だけ決める。初めて使う端末には出さずに見たことにする） */
-  const changeNotice = useChangeNotice("grammar-quiz");
-  /**
-   * 案内を出してよいか（2026-12-15 画面確認 V7・先生の判断）。教材のカードの段から始まる回では、小さい画面で案内が
-   * 選択肢に重なるので、ドリルの段に入るまで出さない（カードだけで終わった回は見たことにせず、次に開いたときに出す）。
-   * 読み込みが終わって最初の段が決まるまでは出さない。
-   */
-  const [noticeGate, setNoticeGate] = useState<"wait" | "hold" | "open">("wait");
-  if (phase !== "loading") {
-    const nextGate = noticeGate === "wait" ? (phase === "card" ? "hold" : "open") : noticeGate === "hold" && phase === "drill" ? "open" : noticeGate;
-    if (nextGate !== noticeGate) setNoticeGate(nextGate);
-  }
-  const noticeOpen = noticeGate === "open";
-  /** 各段の部品の「1問に答えた」知らせ（保存に失敗したら trackAnswered が外す）。案内を出したあとに答え始めたら、見たことにして消す */
+  /** 各段の部品の「1問に答えた」知らせ（保存に失敗したら trackAnswered が外す） */
   const onDrillAnswered = (a: DrillAnswered) => {
-    if (noticeOpen) changeNotice.dismiss();
     void trackAnswered(answered.current, [a.drillId], a.saved);
   };
   const onCardAnswered = (a: AuxCardAnswered) => {
-    if (noticeOpen) changeNotice.dismiss();
     void trackAnswered(answered.current, a.keys, a.saved);
   };
 
@@ -712,8 +695,6 @@ function GrammarToday() {
         )}
         {paper}
         {result}
-        {/* 変更の案内：画面の下に重ねる（問題を押し下げない）。ここには重ねた高さぶんの余白だけが入る */}
-        <ChangeNotice notice={noticeOpen ? changeNotice.notice : null} onDismiss={changeNotice.dismiss} />
       </div>
       {sheetEl}
     </div>
