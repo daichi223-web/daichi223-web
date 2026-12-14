@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { pickTodayReview, DOJO_REVIEW_CAP, type SrsDueRow } from "@/lib/kobun/dojoReview";
+import { AUX_KEYS } from "@/lib/kobun/auxKeys";
 
 // 2026-11-06 10:00（その日の 0:00 を「今日の始まり」として渡す。時差に左右されないよう両方とも明示する）
 const now = new Date("2026-11-06T10:00:00Z");
@@ -97,5 +98,22 @@ describe("文法の復習の「今日の分」", () => {
 
   it("期日が来た問題が無ければ空", () => {
     expect(pickTodayReview([], ids("g1"), opts)).toEqual({ ids: [], remaining: 0 });
+  });
+
+  // 2026-12-14（文法道場 段階1 W1）：dojoData の resolveTodayReview は、ドリルの id に助動詞の語×意味の鍵（AUX_KEYS）を足した集合を渡す
+  it("語×意味の鍵（jm:…）が文法の集合にあれば今日の分に入る。一覧に無い鍵・単語の qid は入らない", () => {
+    const grammar = new Set<string>(["jodoshi-mu-01", ...AUX_KEYS]);
+    const got = pickTodayReview(
+      [
+        row("jm:mu-1", "2026-11-02T00:00:00Z"),
+        row("jodoshi-mu-01", "2026-11-03T00:00:00Z"),
+        row("jm:mu-5", "2026-11-01T00:00:00Z"), // 一覧に無い（仮定・婉曲は jm:mu-4 だけ）
+        row("12-1", "2026-11-01T00:00:00Z"),
+        row("jm:keri-2", "2026-11-04T00:00:00Z", "2026-11-06T08:00:00Z"), // 今日もう解いた
+      ],
+      grammar,
+      opts
+    );
+    expect(got).toEqual({ ids: ["jm:mu-1", "jodoshi-mu-01"], remaining: 0 });
   });
 });

@@ -55,14 +55,22 @@ export function tokenIdFromHash(hash: string): string | null {
 // 単元ページ（/read/grammar/:topicId）は教材・学び始め・単語道場からも開く。どこから来ても「← 文法道場」だったので、
 // 来た所を ?back=<パス> で受け取り、戻るリンクの行き先と文字を変える。上の単語クイズ用の関数の動きは変えていない。
 
-/** 単元ページの戻り先。fromOutside＝道場ホーム以外（教材・学び始め・単語道場）から来た */
+/** 単元ページの戻り先。fromOutside＝文法道場（一覧・問題の画面）以外（教材・学び始め・単語道場）から来た */
 export type DojoBack = { path: string; label: string; fromOutside: boolean };
 
-const DOJO_HOME = "/read/grammar";
+/**
+ * 単元ページの「← 文法道場」の行き先＝単元の一覧（2026-12-14 入口の改訂 S2 の X3）。
+ * /read/grammar は問題の画面（入ったらすぐ問題が出る）になったので、戻った先で急に問題が始まらないよう一覧へ戻す。
+ * 値は dojoRange.ts の DOJO_LIST_PATH と同じ（このファイルは単語クイズからも読むので、文法道場の部品を import しない）。
+ */
+const DOJO_HOME = "/read/grammar/list";
+/** 問題の画面（入口）。?back= で受けたら一覧と同じ扱いにする（古い戻り先・ブックマーク） */
+const DOJO_QUIZ = "/read/grammar";
 
 /**
  * 受け取った戻り先が、通してよいアプリ内のパスなら返す。それ以外は null。
- * 通すのは 教材（/read/texts/…）・学び始め（/manabinaoshi）・単語道場（/tango-dojo）・文法道場ホーム（/read/grammar）だけ。
+ * 通すのは 教材（/read/texts/…）・学び始め（/manabinaoshi）・単語道場（/tango-dojo）・
+ * 文法道場の問題の画面（/read/grammar）と単元の一覧（/read/grammar/list）だけ。
  * 外の URL・「//」で始まるもの・空白や「\」を含むもの・別の画面は通さない。
  */
 export function safeDojoBackPath(raw: string | null | undefined): string | null {
@@ -71,18 +79,22 @@ export function safeDojoBackPath(raw: string | null | undefined): string | null 
   const path = raw.split(/[?#]/)[0];
   if (path.split("/").includes("..")) return null; // 「..」で別の画面へ抜けるパスは通さない
   if (path.startsWith("/read/texts/") && path.length > "/read/texts/".length) return raw;
-  if (path === "/manabinaoshi" || path === "/tango-dojo" || path === DOJO_HOME) return raw;
+  if (path === "/manabinaoshi" || path === "/tango-dojo" || path === DOJO_QUIZ || path === DOJO_HOME) return raw;
   return null;
 }
 
-/** 戻るリンクの行き先と文字。back が無い・通せない値のときは今までどおり「← 文法道場」 */
+/**
+ * 戻るリンクの行き先と文字。back が無い・通せない値のときは今までどおり「← 文法道場」で、行き先は単元の一覧。
+ * back が文法道場（問題の画面・一覧）のときも「← 文法道場」で一覧へ（問題の画面へは戻さない。戻る先が輪にならないように）。
+ * 一覧の # や ? は残す（例：/read/grammar/list#units）。
+ */
 export function dojoBack(raw: string | null | undefined): DojoBack {
   const path = safeDojoBackPath(raw);
   const head = path?.split(/[?#]/)[0] ?? "";
   if (path && head.startsWith("/read/texts/")) return { path, label: "← 教材に戻る", fromOutside: true };
   if (path && head === "/manabinaoshi") return { path, label: "← 学び始めに戻る", fromOutside: true };
   if (path && head === "/tango-dojo") return { path, label: "← 見分けるに戻る", fromOutside: true };
-  return { path: path ?? DOJO_HOME, label: "← 文法道場", fromOutside: false };
+  return { path: path && head === DOJO_HOME ? path : DOJO_HOME, label: "← 文法道場", fromOutside: false };
 }
 
 /** 単元ページの URL（戻り先つき）。戻り先が無ければ今までと同じ URL */

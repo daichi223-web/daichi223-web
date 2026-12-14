@@ -18,7 +18,7 @@ import type { Word } from "@/types";
 import { resolveVocabKey } from "@/lib/vocabAlias";
 import { getQuizQidsForLemma } from "@/lib/vocabLookup";
 import { cardSenses, sensesOf } from "@/lib/kobun/wordCardSenses";
-import { grammarMeaningLabel } from "@/lib/kobun/grammarMeaningLabel";
+import { AUX_TABLE, GENERAL_MEANINGS, normalizeAuxMeaning, auxEntryOf, type AuxEntry } from "@/lib/kobun/auxTable";
 import { canUseAsDistractor, indexByLemma, isSameMeaning } from "@/lib/senseEquivalence";
 import { senseLabel } from "@/components/quiz/writingVerdict";
 import { auxShort, type ChatBubble } from "@/lib/quiz/chatThread";
@@ -124,78 +124,10 @@ const isParticle = (pos: string) => /助詞$/.test(pos);
 const isYougen = (pos: string) => /動詞|形容詞|形容動詞/.test(pos) && pos !== "助動詞";
 
 // ---------------------------------------------------------------------------
-// 助動詞の意味の一覧（出典＝文法道場の単元 public/grammar/jodoshi-*.json の「意味」の表）。
-// forms はその助動詞の活用した形（本文の形からどの助動詞かを決めるのに使う）。
-// 同じ形で意味の違う助動詞（なり＝断定／伝聞推定、ぬ＝完了／ず の連体形 など）は別の行。
+// 助動詞の意味の一覧（AUX_TABLE）と意味の名前のそろえ方は auxTable.ts へ移した（2026-12-14。文法道場 段階1 W1）。
+// 今までの import 先（readingTest）のまま使えるように、同じ名前で出し直す。
 
-interface AuxEntry {
-  /** 表示名（問い文には本文の形を出す） */
-  name: string;
-  meanings: string[];
-  forms: string[];
-}
-
-export const AUX_TABLE: AuxEntry[] = [
-  { name: "き", meanings: ["過去"], forms: ["せ", "き", "し", "しか"] },
-  { name: "けり", meanings: ["過去", "詠嘆"], forms: ["けら", "けり", "ける", "けれ"] },
-  { name: "つ", meanings: ["完了", "強意"], forms: ["て", "つ", "つる", "つれ", "てよ"] },
-  { name: "ぬ", meanings: ["完了", "強意"], forms: ["な", "に", "ぬ", "ぬる", "ぬれ", "ね"] },
-  { name: "たり", meanings: ["完了", "存続"], forms: ["たら", "たり", "たる", "たれ"] },
-  { name: "り", meanings: ["完了", "存続"], forms: ["ら", "り", "る", "れ"] },
-  { name: "ず", meanings: ["打消"], forms: ["ず", "ざら", "ざり", "ぬ", "ざる", "ね", "ざれ"] },
-  { name: "じ", meanings: ["打消推量", "打消意志"], forms: ["じ"] },
-  { name: "む", meanings: ["推量", "意志", "勧誘", "適当", "仮定", "婉曲"], forms: ["む", "め", "ん"] },
-  { name: "むず", meanings: ["推量", "意志", "勧誘", "適当", "仮定", "婉曲"], forms: ["むず", "むずる", "むずれ", "んず", "んずる", "んずれ"] },
-  { name: "らむ", meanings: ["現在推量", "原因推量", "伝聞", "婉曲"], forms: ["らむ", "らめ", "らん"] },
-  { name: "けむ", meanings: ["過去推量", "過去の原因推量", "過去伝聞", "婉曲"], forms: ["けむ", "けめ", "けん"] },
-  {
-    name: "べし",
-    meanings: ["推量", "意志", "当然", "可能", "命令", "適当"],
-    forms: ["べく", "べから", "べし", "べき", "べかる", "べけれ", "べかり", "べう", "べか"],
-  },
-  {
-    name: "まじ",
-    meanings: ["打消推量", "打消意志", "打消当然", "不可能", "禁止", "不適当"],
-    forms: ["まじく", "まじから", "まじ", "まじき", "まじかる", "まじけれ", "まじかり", "まじう"],
-  },
-  { name: "まし", meanings: ["反実仮想", "推量", "ためらいの意志"], forms: ["ませ", "ましか", "まし"] },
-  { name: "めり", meanings: ["推定", "婉曲"], forms: ["めり", "める", "めれ"] },
-  { name: "らし", meanings: ["推定"], forms: ["らし", "らしき"] },
-  { name: "なり", meanings: ["断定", "存在"], forms: ["なら", "なり", "に", "なる", "なれ", "な"] },
-  { name: "なり", meanings: ["伝聞", "推定"], forms: ["なり", "なる", "なれ", "な"] },
-  { name: "たり", meanings: ["断定"], forms: ["たら", "たり", "と", "たる", "たれ"] },
-  { name: "る", meanings: ["受身", "尊敬", "自発", "可能"], forms: ["れ", "る", "るる", "るれ", "れよ"] },
-  { name: "らる", meanings: ["受身", "尊敬", "自発", "可能"], forms: ["られ", "らる", "らるる", "らるれ", "られよ"] },
-  { name: "す", meanings: ["使役", "尊敬"], forms: ["せ", "す", "する", "すれ", "せよ"] },
-  { name: "さす", meanings: ["使役", "尊敬"], forms: ["させ", "さす", "さする", "さすれ", "させよ"] },
-  { name: "しむ", meanings: ["使役", "尊敬"], forms: ["しめ", "しむ", "しむる", "しむれ", "しめよ"] },
-  { name: "まほし", meanings: ["希望"], forms: ["まほしく", "まほしから", "まほし", "まほしき", "まほしかる", "まほしけれ"] },
-  { name: "たし", meanings: ["希望"], forms: ["たく", "たから", "たし", "たき", "たかる", "たけれ", "たかり"] },
-  { name: "ごとし", meanings: ["比況", "例示"], forms: ["ごとく", "ごとし", "ごとき", "ごとくなら", "ごとくなり", "ごとくに", "ごとくなる", "ごとくなれ"] },
-];
-
-/** 足りないときに足す一般の意味（よく問われる意味。正解と同じものは除く） */
-const GENERAL_MEANINGS = ["過去", "完了", "推量", "断定", "打消", "受身", "使役", "存続"];
-
-/** 品詞分解・決め手の意味の略記・別表記を、一覧の言い方にそろえる */
-function normalizeAuxMeaning(raw: string | undefined, auxName?: string): string {
-  let m = grammarMeaningLabel(raw);
-  m = m.replace(/（.*）$/, "").trim(); // 比況（幹）など
-  const alias: Record<string, string> = { 現推: "現在推量", 完了体: "完了", 願望: "希望", 過去の伝聞: "過去伝聞" };
-  m = alias[m] ?? m;
-  if (auxName === "けむ" && m === "原因推量") m = "過去の原因推量";
-  if (auxName === "まし" && m === "意志") m = "ためらいの意志"; // む・べし などの意志はそのまま
-  return m;
-}
-
-/** 本文の形と意味から、どの助動詞か（一覧に無ければ null） */
-export function auxEntryOf(surface: string, meaning: string): AuxEntry | null {
-  for (const e of AUX_TABLE) {
-    if (!e.forms.includes(surface)) continue;
-    if (e.meanings.includes(normalizeAuxMeaning(meaning, e.name))) return e;
-  }
-  return null;
-}
+export { AUX_TABLE, GENERAL_MEANINGS, normalizeAuxMeaning, auxEntryOf, type AuxEntry };
 
 // ---------------------------------------------------------------------------
 // 単語帳
@@ -318,8 +250,22 @@ function vocabCandidate(f: Flat, dec: TokenDecider | undefined, textId: string):
 /** 右へ伸ばす尊敬の補助動詞（「させたまふ」の「たまふ」） */
 const HONORIFIC_AUX_VERB = /^(たま|給)/;
 
-function grammarCandidates(sentTokens: Flat[], decOf: (id: string) => TokenDecider | undefined, textId: string): Cand[] {
-  const out: Cand[] = [];
+/** 助動詞の連なり1つ（scanAuxChains の結果。readingTest の中だけで使う） */
+interface ScannedChain {
+  /** 助動詞の連なりのトークン */
+  chain: Flat[];
+  /** 傍線の範囲のトークン（前の用言＋連なり＋尊敬の補助動詞） */
+  span: Flat[];
+  /** 連なりの中で問う1語（決められなければ null） */
+  best: { f: Flat; e: AuxEntry; meaning: string; dec?: TokenDecider } | null;
+}
+
+/**
+ * 1文のトークンから、助動詞の連なりを見つけ、傍線の範囲を決め、問う1語を選ぶ（2026-12-14。grammarCandidates から書き出した）。
+ * 読解テストの自動問題（grammarCandidates）と、教材の連なりの取り出し（auxChainCandidates）で同じ決め方を使う。
+ */
+function scanAuxChains(sentTokens: Flat[], decOf: (id: string) => TokenDecider | undefined): ScannedChain[] {
+  const out: ScannedChain[] = [];
   let i = 0;
   while (i < sentTokens.length) {
     if (sentTokens[i].token.grammarTag?.pos !== "助動詞") {
@@ -345,7 +291,7 @@ function grammarCandidates(sentTokens: Flat[], decOf: (id: string) => TokenDecid
     const span = sentTokens.slice(from, to + 1);
 
     // 連なりの中で問う1語：意味が決まり一覧にある語のうち、意味の多い語（同じなら後ろ）
-    let best: { f: Flat; e: AuxEntry; meaning: string; dec?: TokenDecider } | null = null;
+    let best: ScannedChain["best"] = null;
     for (const f of chain) {
       const dec = decOf(f.token.id);
       const raw = dec?.meaning || f.token.grammarTag?.meaning;
@@ -355,6 +301,15 @@ function grammarCandidates(sentTokens: Flat[], decOf: (id: string) => TokenDecid
       const meaning = normalizeAuxMeaning(raw, e.name);
       if (!best || e.meanings.length >= best.e.meanings.length) best = { f, e, meaning, dec };
     }
+    out.push({ chain, span, best });
+    i = j + 1;
+  }
+  return out;
+}
+
+function grammarCandidates(sentTokens: Flat[], decOf: (id: string) => TokenDecider | undefined, textId: string): Cand[] {
+  const out: Cand[] = [];
+  for (const { chain, span, best } of scanAuxChains(sentTokens, decOf)) {
     if (best) {
       const { f, e, meaning, dec } = best;
       const surface = f.token.text;
@@ -397,7 +352,6 @@ function grammarCandidates(sentTokens: Flat[], decOf: (id: string) => TokenDecid
         },
       });
     }
-    i = j + 1;
   }
   return out;
 }
@@ -486,6 +440,98 @@ export function buildReadingTest(text: KobunText, analysis: TextAnalysis | null 
     });
   }
   return { source: "auto", title: text.title, lead: autoLead(text), questions };
+}
+
+// ---------------------------------------------------------------------------
+// 教材の助動詞の連なり（2026-12-14。文法道場 段階1 W1。問題の候補の索引＝scripts/build-aux-index.ts が使う）
+
+/** 連なりの中で問う1語 */
+export interface AuxChainTarget {
+  tokenId: string;
+  /** 本文の形 */
+  form: string;
+  /** AUX_TABLE の行 */
+  entry: AuxEntry;
+  /** この箇所の意味（決め手の meaning → 品詞分解の meaning の順。normalizeAuxMeaning でそろえたもの） */
+  meaning: string;
+  /** 傍線の中に同じ形が2つ以上あるとき「2つ目の」（無ければ空） */
+  nth: string;
+  /** この語の決め手（analysis の decider。無ければ undefined） */
+  decider?: TokenDecider;
+  /** 品詞分解の意味（normalizeAuxMeaning でそろえたもの。無ければ空） */
+  tagMeaning: string;
+  /** 決め手の意味（normalizeAuxMeaning でそろえたもの。決め手が無ければ undefined） */
+  deciderMeaning?: string;
+  /** トークンの layer（教材データのまま） */
+  layer: number;
+  grammarRefId?: string;
+}
+
+/** 教材の助動詞の連なり1つ */
+export interface AuxChain {
+  sentenceId: string;
+  /** 傍線の範囲（文の originalText の中の文字位置。終わりは含まない。前後の句読点は buildReadingTest と同じく外す） */
+  span: [number, number];
+  /** 傍線の文字列（originalText.slice(span)） */
+  spanText: string;
+  /** 傍線に入るトークン（前の用言＋連なり＋尊敬の補助動詞） */
+  tokenIds: string[];
+  /** 助動詞の連なりのトークン */
+  chainTokenIds: string[];
+  /** 問う1語。意味が決まり AUX_TABLE にある語が無ければ null */
+  target: AuxChainTarget | null;
+}
+
+/**
+ * 教材の助動詞の連なりを全部返す（本文の順）。
+ * 連なりの見つけ方・傍線の範囲・問う1語の選び方は読解テストの自動問題（grammarCandidates）と同じ（scanAuxChains）。
+ * 読解テストの「同じ教材で同じ助動詞は1回」「問題数の上限」はかけない。純関数。
+ */
+export function auxChainCandidates(text: KobunText, analysis: TextAnalysis | null | undefined): AuxChain[] {
+  const decMap = new Map<string, TokenDecider>();
+  for (const a of analysis?.tokenAnalyses ?? []) if (a.decider) decMap.set(a.tokenId, a.decider);
+  const decOf = (id: string) => decMap.get(id);
+
+  const out: AuxChain[] = [];
+  let order = 0;
+  (text.sentences ?? []).forEach((s, sIdx) => {
+    const arr: Flat[] = s.tokens.map((token, tIdx) => ({ token, sentenceId: s.id, sIdx, tIdx, order: order++ }));
+    for (const { chain, span, best } of scanAuxChains(arr, decOf)) {
+      const first = span[0].token;
+      const last = span[span.length - 1].token;
+      // 傍線は句読点を外して引く（buildReadingTest と同じ）
+      let a = first.start;
+      let b = last.end;
+      while (a < b && PUNCT.test(s.originalText[a])) a++;
+      while (b > a && PUNCT.test(s.originalText[b - 1])) b--;
+      let target: AuxChainTarget | null = null;
+      if (best) {
+        const { f, e, meaning, dec } = best;
+        const sameForm = span.filter((x) => x.token.text === f.token.text);
+        target = {
+          tokenId: f.token.id,
+          form: f.token.text,
+          entry: e,
+          meaning,
+          nth: sameForm.length > 1 ? `${sameForm.indexOf(f) + 1}つ目の` : "",
+          decider: dec,
+          tagMeaning: f.token.grammarTag?.meaning ? normalizeAuxMeaning(f.token.grammarTag.meaning, e.name) : "",
+          deciderMeaning: dec?.meaning ? normalizeAuxMeaning(dec.meaning, e.name) : undefined,
+          layer: f.token.layer,
+          grammarRefId: f.token.grammarRefId,
+        };
+      }
+      out.push({
+        sentenceId: s.id,
+        span: [a, b],
+        spanText: s.originalText.slice(a, b),
+        tokenIds: span.map((x) => x.token.id),
+        chainTokenIds: chain.map((x) => x.token.id),
+        target,
+      });
+    }
+  });
+  return out;
 }
 
 // ---------------------------------------------------------------------------

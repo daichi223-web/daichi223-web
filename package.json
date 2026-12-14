@@ -20,6 +20,9 @@
     "build:texts-enrich": "python scripts/enrich-texts.py",
     "build:texts": "npm run build:texts-extract && npm run build:texts-enrich",
     "build:grammar-index": "node scripts/build-grammar-index.mjs",
+    "build:aux-card-data": "node scripts/build-aux-card-data.mjs",
+    "build:aux-index": "tsx scripts/build-aux-index.ts",
+    "sample:aux-cards": "tsx scripts/sample-aux-cards.ts",
     "build:hint-coverage": "node scripts/compute-hint-coverage.cjs",
     "build:data": "npm run build:match && npm run build:vocab && npm run build:examples && npm run build:texts"
   },

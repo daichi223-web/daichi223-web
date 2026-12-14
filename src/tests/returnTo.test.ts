@@ -95,11 +95,17 @@ describe("単語カード：戻り先", () => {
 
 // 2026-11-06 文法道場の見直し ⑥：単元ページ（/read/grammar/:topicId）の戻り先
 describe("文法道場の単元ページ：戻り先", () => {
-  it("通すのは 教材・学び始め・単語道場・文法道場ホーム だけ", () => {
+  it("通すのは 教材・学び始め・単語道場・文法道場（問題の画面・単元の一覧） だけ", () => {
     expect(safeDojoBackPath("/read/texts/abc?layer=2#t=s1-t2")).toBe("/read/texts/abc?layer=2#t=s1-t2");
     expect(safeDojoBackPath("/manabinaoshi")).toBe("/manabinaoshi");
     expect(safeDojoBackPath("/tango-dojo")).toBe("/tango-dojo");
     expect(safeDojoBackPath("/read/grammar")).toBe("/read/grammar");
+    // 2026-12-14 入口の改訂 S2（X3）：単元の一覧
+    expect(safeDojoBackPath("/read/grammar/list")).toBe("/read/grammar/list");
+    expect(safeDojoBackPath("/read/grammar/list#units")).toBe("/read/grammar/list#units");
+    expect(safeDojoBackPath("/read/grammar/list/x")).toBeNull();
+    expect(safeDojoBackPath("/read/grammar/today")).toBeNull();
+    expect(safeDojoBackPath("/read/grammar/list/../../teacher")).toBeNull();
   });
   it("外の URL・// で始まるもの・別の画面・壊れた値は通さない", () => {
     expect(safeDojoBackPath("https://example.com/read/texts/abc")).toBeNull();
@@ -123,12 +129,38 @@ describe("文法道場の単元ページ：戻り先", () => {
     expect(dojoBack("/manabinaoshi")).toEqual({ path: "/manabinaoshi", label: "← 学び始めに戻る", fromOutside: true });
     expect(dojoBack("/tango-dojo")).toEqual({ path: "/tango-dojo", label: "← 見分けるに戻る", fromOutside: true });
   });
-  it("戻り先が無い・通せない値のときは、今までどおり「← 文法道場」", () => {
-    const home = { path: "/read/grammar", label: "← 文法道場", fromOutside: false };
+  it("戻り先が無い・通せない値のときは、今までどおり「← 文法道場」（行き先は単元の一覧。S2 X3）", () => {
+    const home = { path: "/read/grammar/list", label: "← 文法道場", fromOutside: false };
     expect(dojoBack(null)).toEqual(home);
     expect(dojoBack("/read/grammar")).toEqual(home);
+    expect(dojoBack("/read/grammar/list")).toEqual(home);
     expect(dojoBack("https://example.com")).toEqual(home);
     expect(dojoBack("//example.com")).toEqual(home);
+  });
+  it("戻る先が輪にならない：単元ページの「← 文法道場」は問題の画面（/read/grammar）へは戻さず、いつも一覧へ", () => {
+    const quiz = "/read/grammar";
+    for (const raw of [null, "", "/read/grammar", "/read/grammar?x=1", "/read/grammar#units", "/read/grammar/list", "/read/grammar/list#units", "/teacher"]) {
+      const b = dojoBack(raw);
+      expect(b.path.split(/[?#]/)[0]).not.toBe(quiz);
+      if (!b.fromOutside) expect(b.path.startsWith("/read/grammar/list")).toBe(true);
+    }
+    // 一覧の見出しへの # は残す
+    expect(dojoBack("/read/grammar/list#units").path).toBe("/read/grammar/list#units");
+    // 単元ページ → 次の単元へ進んでも、戻り先（一覧）はそのまま引き継がれる
+    const next = topicUrlWithBack("jodoshi-mu", safeDojoBackPath("/read/grammar/list"));
+    expect(dojoBack(new URLSearchParams(next.split("?")[1]).get("back")).path).toBe("/read/grammar/list");
+  });
+  it("解説ページの「← ドリルに戻る」は今のまま：一覧から来た単元へ戻り、その単元の戻り先も一覧のまま", () => {
+    const ref = referenceUrlFromTopic("jodoshi-mu", "/read/grammar/list");
+    const p = new URLSearchParams(ref.split("?")[1]);
+    const drill = drillUrlFromReference(p.get("from"), p.get("back"));
+    expect(drill).toBe("/read/grammar/jodoshi-mu?back=%2Fread%2Fgrammar%2Flist");
+    expect(dojoBack(new URLSearchParams(drill!.split("?")[1]).get("back"))).toEqual({ path: "/read/grammar/list", label: "← 文法道場", fromOutside: false });
+    // 戻り先が無い単元（一覧から普通に開いた）でも今までと同じ URL
+    expect(drillUrlFromReference("jodoshi-mu", null)).toBe("/read/grammar/jodoshi-mu");
+  });
+  it("単語カードの戻り先は文法道場の経路を受けない（今のまま）", () => {
+    expect(wordCardBack("/read/grammar/list")).toEqual({ path: "/vocab", label: "← 単語" });
   });
   it("単元ページの URL に戻り先を付ける（無ければ今までと同じ URL）。付けた値は受け取る側でそのまま読める", () => {
     expect(topicUrlWithBack("jodoshi-mu", null)).toBe("/read/grammar/jodoshi-mu");

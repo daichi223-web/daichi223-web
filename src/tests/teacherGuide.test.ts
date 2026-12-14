@@ -19,15 +19,16 @@ describe("先生のガイド（学び始め）", () => {
 });
 
 describe("先生のガイド（文法道場）", () => {
-  it("ホーム：復習→つづき→出発点の順に、カードと同じことを言う", () => {
-    expect(dojoHomeGuide({ dueCount: 12, lastTitle: "四段活用", startTitle: "助動詞「けり」", beginner: false })).toEqual([
-      "今日は復習が12問。",
-      "そのあと「四段活用」のつづきをやろう。",
-    ]);
-    expect(dojoHomeGuide({ dueCount: 0, lastTitle: null, startTitle: "助動詞「けり」", beginner: true })).toEqual(["出発点の助動詞「けり」から始めよう。"]); // かぎかっこを重ねない
-    expect(dojoHomeGuide({ dueCount: 3, lastTitle: null, startTitle: null, beginner: false })).toEqual(["今日は復習が3問。", "まずはそこから。"]);
-    expect(dojoHomeGuide({ dueCount: 0, lastTitle: null, startTitle: null, beginner: true })[0]).toContain("どこから始める？");
-    expect(dojoHomeGuide({ dueCount: 0, lastTitle: null, startTitle: null, beginner: false })).toHaveLength(1);
+  it("ホーム：今日の文法の主カードの状態 (a)〜(e) ごとに、カードと同じことを言う", () => {
+    expect(dojoHomeGuide({ state: "a", title: "動詞の活用" })).toEqual(["まずは「動詞の活用」から。", "1問ずつ答えて、説明を読もう。"]);
+    expect(dojoHomeGuide({ state: "b", title: "助動詞「けり」" })).toEqual(["出発点の助動詞「けり」から始めよう。"]); // かぎかっこを重ねない
+    expect(dojoHomeGuide({ state: "c", title: "助動詞「けり」" })).toEqual(["助動詞「けり」のつづきから。"]);
+    expect(dojoHomeGuide({ state: "c", title: "四段活用" })).toEqual(["「四段活用」のつづきから。"]);
+    expect(dojoHomeGuide({ state: "c", title: null })).toHaveLength(1);
+    expect(dojoHomeGuide({ state: "d", due: 12, review: 2 })).toEqual(["復習が12問あるよ。", "2問は今日の文法にまぜた。", "残りは「復習だけ」で。"]);
+    // 復習が全部まざったときは「残り」と言わない
+    expect(dojoHomeGuide({ state: "d", due: 2, review: 2 })).toEqual(["復習が2問あるよ。", "全部、今日の文法にまぜた。"]);
+    expect(dojoHomeGuide({ state: "e" })).toEqual(["今日はここまでで十分。", "もう少しやるなら、もう1回。"]);
   });
 
   it("単元ページ：要約を1文ずつ、そのあとどのレベルから", () => {

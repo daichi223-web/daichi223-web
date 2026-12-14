@@ -7,6 +7,8 @@ import {
 import { loadReibunAndMeanings } from "@/lib/kobun/reibunCache";
 import type { GrammarReibun, GrammarJodoshiMeaning } from "@/lib/kobun/types";
 import { ReibunSentence, ReibunLegend } from "@/components/grammar/ReibunSentence";
+// 「← 戻る」の行き先は単元の一覧（例文事典は一覧の「調べる」から開く。2026-12-14 入口の改訂 S2 の X3）
+import { DOJO_LIST_PATH } from "@/lib/kobun/dojoRange";
 
 export default function ReibunDict() {
   const [reibun, setReibun] = useState<GrammarReibun[]>([]);
@@ -53,7 +55,7 @@ export default function ReibunDict() {
       <div className="max-w-2xl mx-auto p-6">
         {/* ヘッダー */}
         <div className="flex items-center gap-4 mb-2">
-          <Link to="/read/grammar" className="text-sm font-bold text-rw-ink-soft hover:text-rw-ink transition-colors">
+          <Link to={DOJO_LIST_PATH} className="text-sm font-bold text-rw-ink-soft hover:text-rw-ink transition-colors">
             ← 戻る
           </Link>
           <h1 className="text-[22px] sm:text-2xl font-black text-rw-ink tracking-tight">助動詞 例文事典</h1>

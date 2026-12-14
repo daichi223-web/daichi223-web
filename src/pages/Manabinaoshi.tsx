@@ -28,6 +28,8 @@ import { TeacherGuide } from "@/components/quiz/TeacherGuide";
 import { manabiIntroGuide, manabiResultGuide, manabiStageGuide } from "@/lib/kobun/teacherGuide";
 import { splitGloss, type GlossEntry } from "@/lib/kobun/glossary";
 import { writeDojoStartPoint } from "@/lib/kobun/dojoLocal";
+// 「文法道場で好きな単元へ」の行き先は単元の一覧（2026-12-14 入口の改訂 S2 の X3）
+import { DOJO_LIST_PATH } from "@/lib/kobun/dojoRange";
 import { TERM_GROUPS, ALL_TERM_CARDS, groupDone, readTermProgress, resumeIndex, writeTermProgress, type TermProgress } from "@/lib/kobun/grammarTerms";
 
 /** 単元ページから「← 学び始め」で戻れるように、戻り先を付けて渡す */
@@ -753,7 +755,7 @@ export default function Manabinaoshi() {
                   <div className="bg-rw-paper border-2 border-rw-accent rounded-2xl p-4 mb-3">
                     <p className="text-[14px] font-black text-rw-accent">どの段も2問とも正解。きほんはできているよ。</p>
                     <Link
-                      to="/read/grammar"
+                      to={DOJO_LIST_PATH}
                       className="mt-3 block w-full text-center px-4 py-3 bg-rw-ink text-rw-paper rounded-2xl font-black no-underline"
                       style={{ textDecoration: "none" }}
                     >

@@ -1,0 +1,503 @@
+{
+ "_meta": {
+  "note": "意味ごとの短い見分け方。例文集の deciderRule だけから AI が下書きした（2026-12-12）。先生の確認前（未確認）。先生の確認（E:/A2A/_work/kobun-grammar-rethink/mihon/short-deciders-review.md・.tsv）が済んだら、このファイルだけを差し替える。",
+  "status": "AI の下書き・未確認",
+  "builtBy": "E:/A2A/_work/kobun-grammar-rethink/mihon/s6_short.py",
+  "check": "E:/A2A/_work/kobun-grammar-rethink/mihon/s7_check_short.py",
+  "rows": 52,
+  "meikai": "2026-12-12：〈 〉の中の意味の名前を『明快古典文法』の名前にした（meikaiNames.json。中身の条件は変えない）。変えた行は meikaiChanged=true・元の文は origShort。明快で1つにまとめた意味（む の 仮定・婉曲）の短い文は merged。明快の表に無い意味（まし の 推量(単純)）は notInMeikai=true で、文は変えていない。作り直しは m6_mihon_data.py",
+  "copiedFrom": "見本の src/mihon/auxShortDeciders.json を 2026-12-14 に写した（rows と merged は一字も変えていない。_meta の note・copiedFrom だけ書き換えた）"
+ },
+ "rows": [
+  {
+   "meaningKey": "keri-1",
+   "jodoshi": "けり",
+   "meaning": "詠嘆（気づき・感動）",
+   "type": "文脈",
+   "short": "和歌や会話文で、今はじめて気づいた感動を表すなら〈詠嘆〉",
+   "meikai": "詠嘆",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "keri-2",
+   "jodoshi": "けり",
+   "meaning": "過去",
+   "type": "文脈",
+   "short": "地の文で、過去の出来事を淡々と語るなら〈過去〉",
+   "meikai": "過去",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "tsu-1",
+   "jodoshi": "つ",
+   "meaning": "完了",
+   "type": "後接",
+   "short": "下に推量の助動詞が付かず、「〜た」と訳せるなら〈完了〉",
+   "meikai": "完了",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "tsu-2",
+   "jodoshi": "つ",
+   "meaning": "強意（確述）",
+   "type": "後接",
+   "short": "すぐ下に推量の助動詞（む・べし・らむ・まし）が続くなら〈強意〉",
+   "meikai": "強意",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "nu-1",
+   "jodoshi": "ぬ",
+   "meaning": "強意（確述）",
+   "type": "後接",
+   "short": "すぐ下に推量の助動詞（む・べし・らむなど）が続くなら〈強意〉",
+   "meikai": "強意",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "nu-2",
+   "jodoshi": "ぬ",
+   "meaning": "完了",
+   "type": "後接",
+   "short": "下に推量の助動詞が続かず、すでに起きた事を述べるなら〈完了〉",
+   "meikai": "完了",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "tari-1",
+   "jodoshi": "たり",
+   "meaning": "存続",
+   "type": "文脈",
+   "short": "「〜ている」と訳せて、結果の状態が今も続くなら〈存続〉",
+   "meikai": "存続",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "tari-2",
+   "jodoshi": "たり",
+   "meaning": "完了（〜た・〜てしまった）",
+   "type": "文脈",
+   "short": "「〜た」と訳せて、動作の一区切りを述べるなら〈完了〉",
+   "meikai": "完了",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ri-1",
+   "jodoshi": "り",
+   "meaning": "完了",
+   "type": "文脈",
+   "short": "一回で終わる動作で、「〜た」と訳すのが自然なら〈完了〉",
+   "meikai": "完了",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ri-2",
+   "jodoshi": "り",
+   "meaning": "存続",
+   "type": "文脈",
+   "short": "結果が状態として続き、「〜ている」と訳せるなら〈存続〉",
+   "meikai": "存続",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "maji-1",
+   "jodoshi": "まじ",
+   "meaning": "不適当（～ないほうがよい・～べきでない・あってはならない）",
+   "type": "主語",
+   "short": "主語が一般の人や相手で、しないほうがよいと助言するなら〈禁止・不適当〉",
+   "meikai": "禁止・不適当",
+   "origShort": "主語が一般の人や相手で、しないほうがよいと助言するなら〈不適当〉",
+   "meikaiChanged": true
+  },
+  {
+   "meaningKey": "maji-2",
+   "jodoshi": "まじ",
+   "meaning": "打消推量（…ないだろう・…まい・…はずがない）",
+   "type": "主語",
+   "short": "主語が三人称や事柄で、ないだろうと推し量るなら〈打消推量〉",
+   "meikai": "打消推量",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "maji-3",
+   "jodoshi": "まじ",
+   "meaning": "打消意志（〜ないつもりだ・〜まい・決して〜まい）",
+   "type": "主語",
+   "short": "主語が一人称で、しないと決意しているなら〈打消意志〉",
+   "meikai": "打消意志",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "maji-4",
+   "jodoshi": "まじ",
+   "meaning": "打消当然（～はずがない・～べきでない・当然あってはならない）",
+   "type": "文脈",
+   "short": "道理から当然そうなるはずの事を打ち消すなら〈打消当然〉",
+   "meikai": "打消当然",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "maji-5",
+   "jodoshi": "まじ",
+   "meaning": "不可能（〜できそうにない・〜できない）",
+   "type": "呼応",
+   "short": "副詞「え」と呼応して「え〜まじ」の形なら〈不可能〉",
+   "meikai": "不可能",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "kemu-1",
+   "jodoshi": "けむ",
+   "meaning": "過去推量",
+   "type": "形",
+   "short": "理由を問う語が無く、下に体言も続かないなら〈過去推量〉",
+   "meikai": "過去推量",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "kemu-2",
+   "jodoshi": "けむ",
+   "meaning": "過去の原因推量",
+   "type": "呼応",
+   "short": "「など」「いかに」のような、理由を問う語と呼応するなら〈過去の原因推量〉",
+   "meikai": "過去の原因推量",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "kemu-3",
+   "jodoshi": "けむ",
+   "meaning": "過去の伝聞・婉曲",
+   "type": "形",
+   "short": "すぐ下に体言が続き、それを修飾するなら〈過去の伝聞・婉曲〉",
+   "meikai": "過去の伝聞・婉曲",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ramu-1",
+   "jodoshi": "らむ",
+   "meaning": "現在推量",
+   "type": "文脈",
+   "short": "目の前に無い事を、今ごろ〜ているだろうと想像するなら〈現在推量〉",
+   "meikai": "現在推量",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ramu-2",
+   "jodoshi": "らむ",
+   "meaning": "現在の原因推量",
+   "type": "呼応",
+   "short": "「など」「いかに」のような、理由を問う語と呼応するなら〈原因推量〉",
+   "meikai": "原因推量",
+   "origShort": "「など」「いかに」のような、理由を問う語と呼応するなら〈現在の原因推量〉",
+   "meikaiChanged": true
+  },
+  {
+   "meaningKey": "ramu-3",
+   "jodoshi": "らむ",
+   "meaning": "現在の伝聞・婉曲",
+   "type": "形",
+   "short": "すぐ下に体言が続き、それを修飾するなら〈伝聞・婉曲〉",
+   "meikai": "伝聞・婉曲",
+   "origShort": "すぐ下に体言が続き、それを修飾するなら〈現在の伝聞・婉曲〉",
+   "meikaiChanged": true
+  },
+  {
+   "meaningKey": "gotoshi-1",
+   "jodoshi": "ごとし",
+   "meaning": "比況（〜のようだ）",
+   "type": "文脈",
+   "short": "別の物にたとえて「〜のようだ」と言うなら〈比況〉",
+   "meikai": "比況",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "gotoshi-2",
+   "jodoshi": "ごとし",
+   "meaning": "例示（たとえば〜のような）",
+   "type": "文脈",
+   "short": "同じ仲間の中から、代表の例として挙げるなら〈例示〉",
+   "meikai": "例示",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "mu-1",
+   "jodoshi": "む",
+   "meaning": "推量（〜だろう）",
+   "type": "主語",
+   "short": "主語が三人称や事柄なら〈推量〉",
+   "meikai": "推量",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "mu-2",
+   "jodoshi": "む",
+   "meaning": "意志（〜しよう・〜するつもりだ）",
+   "type": "主語",
+   "short": "主語が一人称で、自分の決意を述べるなら〈意志〉",
+   "meikai": "意志",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "mu-3",
+   "jodoshi": "む",
+   "meaning": "勧誘・適当（〜してはどうか・一緒に〜しよう・〜するのがよい）",
+   "type": "主語",
+   "short": "主語が二人称で、相手に誘いかけるなら〈適当・勧誘〉",
+   "meikai": "適当・勧誘",
+   "origShort": "主語が二人称で、相手に誘いかけるなら〈勧誘・適当〉",
+   "meikaiChanged": true
+  },
+  {
+   "meaningKey": "mu-4",
+   "jodoshi": "む",
+   "meaning": "婉曲（〜ような）",
+   "type": "形",
+   "short": "すぐ下に体言が続き、それを修飾するなら〈仮定・婉曲〉",
+   "meikai": "仮定・婉曲",
+   "origShort": "すぐ下に体言が続き、それを修飾するなら〈婉曲〉",
+   "meikaiChanged": true
+  },
+  {
+   "meaningKey": "mu-5",
+   "jodoshi": "む",
+   "meaning": "仮定（もし〜としたら・〜ような場合は）",
+   "type": "形",
+   "short": "「〜むに」のように、下へ続いて条件を示すなら〈仮定・婉曲〉",
+   "meikai": "仮定・婉曲",
+   "origShort": "「〜むに」のように、下へ続いて条件を示すなら〈仮定〉",
+   "meikaiChanged": true
+  },
+  {
+   "meaningKey": "beshi-1",
+   "jodoshi": "べし",
+   "meaning": "推量",
+   "type": "主語",
+   "short": "主語が三人称で、成り行きの見込みを述べるなら〈推量〉",
+   "meikai": "推量",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "beshi-2",
+   "jodoshi": "べし",
+   "meaning": "意志",
+   "type": "主語",
+   "short": "主語が一人称で、自分の強い決意を述べるなら〈意志〉",
+   "meikai": "意志",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "beshi-3",
+   "jodoshi": "べし",
+   "meaning": "可能",
+   "type": "呼応",
+   "short": "打消や反語と呼応し、「〜できない」と読めるなら〈可能〉",
+   "meikai": "可能",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "beshi-4",
+   "jodoshi": "べし",
+   "meaning": "当然・義務",
+   "type": "文脈",
+   "short": "道理やきまりとして、そうするはずだと言い切るなら〈当然〉",
+   "meikai": "当然",
+   "origShort": "道理やきまりとして、そうするはずだと言い切るなら〈当然・義務〉",
+   "meikaiChanged": true
+  },
+  {
+   "meaningKey": "beshi-5",
+   "jodoshi": "べし",
+   "meaning": "命令",
+   "type": "主語",
+   "short": "目下の相手に、直接に指示するなら〈命令〉",
+   "meikai": "命令",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "beshi-6",
+   "jodoshi": "べし",
+   "meaning": "適当",
+   "type": "文脈",
+   "short": "助言や勧めで、穏やかに「〜のがよい」と言うなら〈適当〉",
+   "meikai": "適当",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "su-1",
+   "jodoshi": "す・さす・しむ",
+   "meaning": "使役（〜せる・〜させる）",
+   "type": "文脈",
+   "short": "させる相手「（人）に」がいる、または補えるなら〈使役〉",
+   "meikai": "使役",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "su-2",
+   "jodoshi": "す・さす・しむ",
+   "meaning": "尊敬（二重敬語・最高敬語）",
+   "type": "後接",
+   "short": "「せ給ふ」の形で、させる相手がいないなら〈尊敬〉",
+   "meikai": "尊敬",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ru-1",
+   "jodoshi": "る・らる",
+   "meaning": "受身",
+   "type": "文脈",
+   "short": "動作をする人を「〜に」で示せて、「〜される」と訳せるなら〈受身〉",
+   "meikai": "受身",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ru-2",
+   "jodoshi": "る・らる",
+   "meaning": "尊敬",
+   "type": "主語",
+   "short": "主語が天皇や貴人で、「〜なさる」と訳せるなら〈尊敬〉",
+   "meikai": "尊敬",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ru-3",
+   "jodoshi": "る・らる",
+   "meaning": "自発",
+   "type": "文脈",
+   "short": "「思ふ」「泣く」「聞く」など、心情や知覚の語に付くなら〈自発〉",
+   "meikai": "自発",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ru-4",
+   "jodoshi": "る・らる",
+   "meaning": "可能",
+   "type": "呼応",
+   "short": "下に打消が付き、「〜できない」と訳せるなら〈可能〉",
+   "meikai": "可能",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "nari-1",
+   "jodoshi": "なり",
+   "meaning": "断定",
+   "type": "形",
+   "short": "体言や連体形に付き、「〜である」と訳せるなら〈断定〉",
+   "meikai": "断定",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "nari-2",
+   "jodoshi": "なり",
+   "meaning": "存在",
+   "type": "形",
+   "short": "場所を表す体言に付き、「〜にある」と訳せるなら〈存在〉",
+   "meikai": "存在",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "nari-3",
+   "jodoshi": "なり",
+   "meaning": "伝聞",
+   "type": "形",
+   "short": "終止形に付き、人から聞いた話がもとなら〈伝聞〉",
+   "meikai": "伝聞",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "nari-4",
+   "jodoshi": "なり",
+   "meaning": "推定",
+   "type": "形",
+   "short": "終止形に付き、その場の音や声がもとなら〈推定〉",
+   "meikai": "推定",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "mashi-1",
+   "jodoshi": "まし",
+   "meaning": "反実仮想",
+   "type": "呼応",
+   "short": "「ましかば…まし」など、事実と逆の仮定と呼応するなら〈反実仮想〉",
+   "meikai": "反実仮想",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "mashi-2",
+   "jodoshi": "まし",
+   "meaning": "実現不可能な希望",
+   "type": "呼応",
+   "short": "仮定も疑問も無く、「〜ましものを」と悔やむなら〈実現不可能な希望〉",
+   "meikai": "実現不可能な希望",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "mashi-3",
+   "jodoshi": "まし",
+   "meaning": "ためらいの意志",
+   "type": "呼応",
+   "short": "主語が一人称で、「いかが」「や」など疑問の語を伴うなら〈ためらいの意志〉",
+   "meikai": "ためらいの意志",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "mashi-4",
+   "jodoshi": "まし",
+   "meaning": "推量(単純)",
+   "type": "文脈",
+   "short": "仮定も疑問も無く、単に「〜だろう」と推し量るなら〈推量〉",
+   "meikai": null,
+   "notInMeikai": true,
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ji-1",
+   "jodoshi": "じ",
+   "meaning": "打消推量（〜ないだろう・〜まい）",
+   "type": "主語",
+   "short": "主語が三人称や事柄で、ないだろうと推し量るなら〈打消推量〉",
+   "meikai": "打消推量",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "ji-2",
+   "jodoshi": "じ",
+   "meaning": "打消意志（〜ないつもりだ・決して〜まい）",
+   "type": "主語",
+   "short": "主語が一人称で、しないつもりだと述べるなら〈打消意志〉",
+   "meikai": "打消意志",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "meri-1",
+   "jodoshi": "めり",
+   "meaning": "推定（視覚的推定）",
+   "type": "文脈",
+   "short": "目の前の様子を実際に見て推し量るなら〈推定〉",
+   "meikai": "推定",
+   "meikaiChanged": false
+  },
+  {
+   "meaningKey": "meri-2",
+   "jodoshi": "めり",
+   "meaning": "婉曲",
+   "type": "文脈",
+   "short": "見た根拠が薄く、考えや感想をやわらげて言うなら〈婉曲〉",
+   "meikai": "婉曲",
+   "meikaiChanged": false
+  }
+ ],
+ "merged": [
+  {
+   "group": "む・むず",
+   "jodoshi": "む",
+   "meikai": "仮定・婉曲",
+   "from": [
+    "mu-4",
+    "mu-5"
+   ],
+   "type": "形",
+   "short": "すぐ下の体言を修飾するか、「〜むに」のように下へ続いて条件を示すなら〈仮定・婉曲〉",
+   "how": "婉曲（mu-4）の条件「すぐ下に体言が続き、それを修飾する」と仮定（mu-5）の条件「「〜むに」のように、下へ続いて条件を示す」を「か」でつないだ。条件は変えていない。型は2つとも「形」。"
+  }
+ ]
+}

@@ -1,10 +1,12 @@
 import { STORAGE_KEYS } from '../storageKeys';
+import { DOJO_RANGE_DEFAULT, parseDojoRange, type DojoRange } from './dojoRange';
 
 /**
  * 文法道場の「つづきから」と「ここから」を端末に覚える（2026-11-06。見直し ①⑧）。
  *   lastTopic  … 最後にドリルを始めた単元とレベル。単元ページ（GrammarDojoTopic）が書き、道場ホームが「つづきから」に使う
  *   startPoint … 学び始めの判定が決めた出発点の単元。学び始め（Manabinaoshi）が書き、道場ホームが「ここから」に使う
  *   lessonDone … 「先生と学ぶ」レッスンを最後まで終えた単元（2026-11-15）。単元ページが、どちらのボタンを主にするかに使う
+ *   range      … 問題の範囲（2026-12-14。入口の改訂 S2 の X1）。単語の kobun-wordRange と同じく端末に置く（DB には置かない）
  * 学習の記録（到達度・SRS）ではなく道しるべなので、端末ごとの localStorage に置く。壊れた値・読めない環境では null。
  */
 
@@ -59,4 +61,24 @@ export function readLessonDone(): string[] {
 export function markLessonDone(topicId: string): void {
   const done = readLessonDone();
   if (!done.includes(topicId)) write(STORAGE_KEYS.dojoLessonDone, [...done, topicId]);
+}
+
+/**
+ * 問題の範囲。覚えていない・壊れた値・古い形・無くなった単元や知らない形のときは既定（DOJO_RANGE_DEFAULT＝全部）。
+ * known を渡すと、その単元の一覧で両端を確かめる（省略時は並び順の文法の単元）。教材が公開中かどうかはここでは見ない。
+ */
+export function readDojoRange(known?: readonly string[]): DojoRange {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.dojoRange);
+    if (!raw) return DOJO_RANGE_DEFAULT;
+    return parseDojoRange(raw, known) ?? DOJO_RANGE_DEFAULT;
+  } catch {
+    return DOJO_RANGE_DEFAULT;
+  }
+}
+
+/** 問題の範囲を覚える（確かめた形だけを書く。だめな値は書かない） */
+export function writeDojoRange(range: DojoRange): void {
+  const ok = parseDojoRange(range);
+  if (ok) write(STORAGE_KEYS.dojoRange, ok);
 }

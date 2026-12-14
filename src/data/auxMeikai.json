@@ -1,0 +1,877 @@
+{
+ "_meta": {
+  "note": "助動詞の意味のカードの正本（手で直す）。意味の一覧を『明快古典文法』（いいずな書店）の表の意味の名前・数・並び順で出すための対応表。各意味の from は例文集（src/data/auxCardMeanings.json＝seed の生成物）のどの行が当たるか。語×意味の鍵は「jm:」＋from の meaning_key（例文集に行の無い語は newKeys）。topicId は鍵の単元（設計書 3.1 の既定の案）。aliases は選択肢の語→明快の意味の名前。excluded は鍵にしない意味、distractorExclude は誤答に使わない意味。明快の訳語・表の書き起こしは入れていない。",
+  "status": "先生の確認前（要確認）",
+  "madeFrom": "見本の src/mihon/meikaiNames.json（2026-12-12、E:/A2A/_work/kobun-grammar-rethink/meikai/m6_mihon_data.py）と choiceAliases.json を、2026-12-14 に E:/A2A/_work/kobun-grammar-rethink/kansei/_scratch/W1/gen_data.mjs で写した。page・meikaiLabel・from の corpus（例文集の旧い名前）は写していない",
+  "design": "E:/A2A/_work/kobun-grammar-rethink/kansei/S1_sekkei.md 3.1・3.6"
+ },
+ "groups": [
+  {
+   "key": "る・らる",
+   "label": "る・らる",
+   "n": 4,
+   "auxNames": {
+    "る": "る・らる",
+    "らる": "る・らる"
+   },
+   "topicId": "jodoshi-ru",
+   "meanings": [
+    {
+     "name": "自発",
+     "from": [
+      {
+       "key": "ru-3",
+       "jodoshi": "る・らる",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "可能",
+     "from": [
+      {
+       "key": "ru-4",
+       "jodoshi": "る・らる",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "受身",
+     "from": [
+      {
+       "key": "ru-1",
+       "jodoshi": "る・らる",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "尊敬",
+     "from": [
+      {
+       "key": "ru-2",
+       "jodoshi": "る・らる",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "す・さす・しむ",
+   "label": "す・さす・しむ",
+   "n": 2,
+   "auxNames": {
+    "す": "す・さす・しむ",
+    "さす": "す・さす・しむ",
+    "しむ": "す・さす・しむ"
+   },
+   "topicId": "jodoshi-su",
+   "meanings": [
+    {
+     "name": "使役",
+     "from": [
+      {
+       "key": "su-1",
+       "jodoshi": "す・さす・しむ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "尊敬",
+     "from": [
+      {
+       "key": "su-2",
+       "jodoshi": "す・さす・しむ",
+       "change": "括弧書きを外す"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "ず",
+   "label": "ず",
+   "n": 1,
+   "auxNames": {
+    "ず": null
+   },
+   "topicId": "jodoshi-zu",
+   "newKeys": {
+    "打消": "zu-1"
+   },
+   "meanings": [
+    {
+     "name": "打消",
+     "from": []
+    }
+   ]
+  },
+  {
+   "key": "む・むず",
+   "label": "む・むず",
+   "n": 4,
+   "auxNames": {
+    "む": "む",
+    "むず": "む"
+   },
+   "topicId": "jodoshi-mu",
+   "meanings": [
+    {
+     "name": "推量",
+     "from": [
+      {
+       "key": "mu-1",
+       "jodoshi": "む",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "意志",
+     "from": [
+      {
+       "key": "mu-2",
+       "jodoshi": "む",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "適当・勧誘",
+     "from": [
+      {
+       "key": "mu-3",
+       "jodoshi": "む",
+       "change": "名前を変える"
+      }
+     ]
+    },
+    {
+     "name": "仮定・婉曲",
+     "from": [
+      {
+       "key": "mu-4",
+       "jodoshi": "む",
+       "change": "まとめる"
+      },
+      {
+       "key": "mu-5",
+       "jodoshi": "む",
+       "change": "まとめる"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "まし",
+   "label": "まし",
+   "n": 3,
+   "auxNames": {
+    "まし": "まし"
+   },
+   "topicId": "jodoshi-ganbou",
+   "meanings": [
+    {
+     "name": "反実仮想",
+     "from": [
+      {
+       "key": "mashi-1",
+       "jodoshi": "まし",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "実現不可能な希望",
+     "from": [
+      {
+       "key": "mashi-2",
+       "jodoshi": "まし",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "ためらいの意志",
+     "from": [
+      {
+       "key": "mashi-3",
+       "jodoshi": "まし",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "じ",
+   "label": "じ",
+   "n": 2,
+   "auxNames": {
+    "じ": "じ"
+   },
+   "topicId": "jodoshi-suiryo",
+   "meanings": [
+    {
+     "name": "打消推量",
+     "from": [
+      {
+       "key": "ji-1",
+       "jodoshi": "じ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "打消意志",
+     "from": [
+      {
+       "key": "ji-2",
+       "jodoshi": "じ",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "まほし",
+   "label": "まほし",
+   "n": 1,
+   "auxNames": {
+    "まほし": null
+   },
+   "topicId": "jodoshi-ganbou",
+   "newKeys": {
+    "希望": "mahoshi-1"
+   },
+   "meanings": [
+    {
+     "name": "希望",
+     "from": []
+    }
+   ]
+  },
+  {
+   "key": "き",
+   "label": "き",
+   "n": 1,
+   "auxNames": {
+    "き": null
+   },
+   "topicId": "jodoshi-jisei",
+   "newKeys": {
+    "過去": "ki-1"
+   },
+   "meanings": [
+    {
+     "name": "過去",
+     "from": []
+    }
+   ]
+  },
+  {
+   "key": "けり",
+   "label": "けり",
+   "n": 2,
+   "auxNames": {
+    "けり": "けり"
+   },
+   "topicId": "jodoshi-keri",
+   "meanings": [
+    {
+     "name": "過去",
+     "from": [
+      {
+       "key": "keri-2",
+       "jodoshi": "けり",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "詠嘆",
+     "from": [
+      {
+       "key": "keri-1",
+       "jodoshi": "けり",
+       "change": "括弧書きを外す"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "つ・ぬ",
+   "label": "つ・ぬ",
+   "n": 3,
+   "auxNames": {
+    "つ": "つ",
+    "ぬ": "ぬ"
+   },
+   "topicId": "jodoshi-tsu",
+   "topicIdByJodoshi": {
+    "つ": "jodoshi-tsu",
+    "ぬ": "jodoshi-nu"
+   },
+   "meanings": [
+    {
+     "name": "完了",
+     "from": [
+      {
+       "key": "tsu-1",
+       "jodoshi": "つ",
+       "change": "同じ"
+      },
+      {
+       "key": "nu-2",
+       "jodoshi": "ぬ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "強意",
+     "from": [
+      {
+       "key": "tsu-2",
+       "jodoshi": "つ",
+       "change": "括弧書きを外す"
+      },
+      {
+       "key": "nu-1",
+       "jodoshi": "ぬ",
+       "change": "括弧書きを外す"
+      }
+     ]
+    },
+    {
+     "name": "並列",
+     "from": []
+    }
+   ]
+  },
+  {
+   "key": "たり（完了）",
+   "label": "たり（完了）",
+   "n": 2,
+   "auxNames": {
+    "たり": "たり"
+   },
+   "auxHas": "完了",
+   "topicId": "jodoshi-tari",
+   "meanings": [
+    {
+     "name": "存続",
+     "from": [
+      {
+       "key": "tari-1",
+       "jodoshi": "たり",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "完了",
+     "from": [
+      {
+       "key": "tari-2",
+       "jodoshi": "たり",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "けむ",
+   "label": "けむ",
+   "n": 3,
+   "auxNames": {
+    "けむ": "けむ"
+   },
+   "topicId": "jodoshi-suiryo",
+   "meanings": [
+    {
+     "name": "過去推量",
+     "from": [
+      {
+       "key": "kemu-1",
+       "jodoshi": "けむ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "過去の原因推量",
+     "from": [
+      {
+       "key": "kemu-2",
+       "jodoshi": "けむ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "過去の伝聞・婉曲",
+     "from": [
+      {
+       "key": "kemu-3",
+       "jodoshi": "けむ",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "たし",
+   "label": "たし",
+   "n": 1,
+   "auxNames": {
+    "たし": null
+   },
+   "topicId": "jodoshi-ganbou",
+   "newKeys": {
+    "希望": "tashi-1"
+   },
+   "meanings": [
+    {
+     "name": "希望",
+     "from": []
+    }
+   ]
+  },
+  {
+   "key": "べし",
+   "label": "べし",
+   "n": 6,
+   "auxNames": {
+    "べし": "べし"
+   },
+   "topicId": "jodoshi-beshi",
+   "meanings": [
+    {
+     "name": "推量",
+     "from": [
+      {
+       "key": "beshi-1",
+       "jodoshi": "べし",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "意志",
+     "from": [
+      {
+       "key": "beshi-2",
+       "jodoshi": "べし",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "可能",
+     "from": [
+      {
+       "key": "beshi-3",
+       "jodoshi": "べし",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "当然",
+     "from": [
+      {
+       "key": "beshi-4",
+       "jodoshi": "べし",
+       "change": "名前を変える"
+      }
+     ]
+    },
+    {
+     "name": "命令",
+     "from": [
+      {
+       "key": "beshi-5",
+       "jodoshi": "べし",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "適当",
+     "from": [
+      {
+       "key": "beshi-6",
+       "jodoshi": "べし",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "らむ",
+   "label": "らむ",
+   "n": 3,
+   "auxNames": {
+    "らむ": "らむ"
+   },
+   "topicId": "jodoshi-suiryo",
+   "meanings": [
+    {
+     "name": "現在推量",
+     "from": [
+      {
+       "key": "ramu-1",
+       "jodoshi": "らむ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "原因推量",
+     "from": [
+      {
+       "key": "ramu-2",
+       "jodoshi": "らむ",
+       "change": "名前を変える"
+      }
+     ]
+    },
+    {
+     "name": "伝聞・婉曲",
+     "from": [
+      {
+       "key": "ramu-3",
+       "jodoshi": "らむ",
+       "change": "名前を変える"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "らし",
+   "label": "らし",
+   "n": 1,
+   "auxNames": {
+    "らし": null
+   },
+   "topicId": "jodoshi-suiryo",
+   "newKeys": {
+    "推定": "rashi-1"
+   },
+   "meanings": [
+    {
+     "name": "推定",
+     "from": []
+    }
+   ]
+  },
+  {
+   "key": "めり",
+   "label": "めり",
+   "n": 2,
+   "auxNames": {
+    "めり": "めり"
+   },
+   "topicId": "jodoshi-suiryo",
+   "meanings": [
+    {
+     "name": "推定",
+     "from": [
+      {
+       "key": "meri-1",
+       "jodoshi": "めり",
+       "change": "括弧書きを外す"
+      }
+     ]
+    },
+    {
+     "name": "婉曲",
+     "from": [
+      {
+       "key": "meri-2",
+       "jodoshi": "めり",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "なり（伝聞推定）",
+   "label": "なり（伝聞推定）",
+   "n": 2,
+   "auxNames": {
+    "なり": "なり"
+   },
+   "auxHas": "伝聞",
+   "topicId": "jodoshi-nari",
+   "meanings": [
+    {
+     "name": "伝聞",
+     "from": [
+      {
+       "key": "nari-3",
+       "jodoshi": "なり",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "推定",
+     "from": [
+      {
+       "key": "nari-4",
+       "jodoshi": "なり",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "まじ",
+   "label": "まじ",
+   "n": 5,
+   "auxNames": {
+    "まじ": "まじ"
+   },
+   "topicId": "jodoshi-suiryo",
+   "meanings": [
+    {
+     "name": "打消推量",
+     "from": [
+      {
+       "key": "maji-2",
+       "jodoshi": "まじ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "打消意志",
+     "from": [
+      {
+       "key": "maji-3",
+       "jodoshi": "まじ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "不可能",
+     "from": [
+      {
+       "key": "maji-5",
+       "jodoshi": "まじ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "打消当然",
+     "from": [
+      {
+       "key": "maji-4",
+       "jodoshi": "まじ",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "禁止・不適当",
+     "from": [
+      {
+       "key": "maji-1",
+       "jodoshi": "まじ",
+       "change": "名前を変える"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "なり（断定）",
+   "label": "なり（断定）",
+   "n": 2,
+   "auxNames": {
+    "なり": "なり"
+   },
+   "auxHas": "断定",
+   "topicId": "jodoshi-dantei",
+   "meanings": [
+    {
+     "name": "断定",
+     "from": [
+      {
+       "key": "nari-1",
+       "jodoshi": "なり",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "存在",
+     "from": [
+      {
+       "key": "nari-2",
+       "jodoshi": "なり",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "たり（断定）",
+   "label": "たり（断定）",
+   "n": 1,
+   "auxNames": {
+    "たり": null
+   },
+   "auxHas": "断定",
+   "topicId": "jodoshi-dantei",
+   "newKeys": {
+    "断定": "taridan-1"
+   },
+   "meanings": [
+    {
+     "name": "断定",
+     "from": []
+    }
+   ]
+  },
+  {
+   "key": "り",
+   "label": "り",
+   "n": 2,
+   "auxNames": {
+    "り": "り"
+   },
+   "topicId": "jodoshi-ri",
+   "meanings": [
+    {
+     "name": "存続",
+     "from": [
+      {
+       "key": "ri-2",
+       "jodoshi": "り",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "完了",
+     "from": [
+      {
+       "key": "ri-1",
+       "jodoshi": "り",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "key": "ごとし",
+   "label": "ごとし",
+   "n": 2,
+   "auxNames": {
+    "ごとし": "ごとし"
+   },
+   "topicId": "jodoshi-ganbou",
+   "meanings": [
+    {
+     "name": "比況",
+     "from": [
+      {
+       "key": "gotoshi-1",
+       "jodoshi": "ごとし",
+       "change": "同じ"
+      }
+     ]
+    },
+    {
+     "name": "例示",
+     "from": [
+      {
+       "key": "gotoshi-2",
+       "jodoshi": "ごとし",
+       "change": "同じ"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "aliases": {
+  "まし": {
+   "意志": "ためらいの意志",
+   "ためらいの意思": "ためらいの意志",
+   "実現不可能な願望": "実現不可能な希望"
+  },
+  "けむ": {
+   "過去伝聞": "過去の伝聞・婉曲",
+   "原因推量": "過去の原因推量"
+  },
+  "らむ": {
+   "現在の原因推量": "原因推量",
+   "現在の伝聞": "伝聞・婉曲",
+   "現在の伝聞・婉曲": "伝聞・婉曲"
+  },
+  "む・むず": {
+   "勧誘・適当": "適当・勧誘"
+  },
+  "べし": {
+   "当然・義務": "当然"
+  },
+  "まほし": {
+   "願望": "希望"
+  },
+  "たし": {
+   "願望": "希望"
+  },
+  "なり（断定）": {
+   "所在": "存在"
+  }
+ },
+ "notMapped": [
+  {
+   "group": "なり（伝聞推定）",
+   "word": "伝聞推定／伝聞・推定",
+   "from": "手書きの読解テスト",
+   "reason": "明快では「伝聞」「推定」の2つに分かれ、1語では1つに決まらない"
+  },
+  {
+   "group": "まし",
+   "word": "推量",
+   "from": "AUX_TABLE",
+   "reason": "明快の表に無い。見本では一覧の下に小さく出す例文集の「推量(単純)」に印を付ける（meikaiNames.json の notInMeikai）"
+  }
+ ],
+ "excluded": [
+  {
+   "key": "mashi-4",
+   "jodoshi": "まし",
+   "group": "まし",
+   "reason": "明快の表に無い（先生の確認待ち。設計書 3.1・8節 J12）。この意味は鍵にせず、正解になる問題は出さない"
+  }
+ ],
+ "distractorExclude": [
+  {
+   "group": "つ・ぬ",
+   "name": "並列",
+   "reason": "例文集の行・教材のラベルが無い（設計書 3.1・8節 J12）。意味の一覧には出すが、鍵にせず誤答にも使わない"
+  }
+ ]
+}

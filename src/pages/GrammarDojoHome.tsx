@@ -1,15 +1,28 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState, type MouseEvent } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import type { LayerId, TopicProgress } from "@/lib/kobun/types";
-import { fetchTopicMetas } from "@/lib/kobun/grammarTopicMeta";
-import { fetchDojoTopicLevels, getAllTopicProgressOrThrow, fetchTodayReviewCount } from "@/lib/kobun/dojoData";
+import { fetchTopicMetas, topicMetaFromIndex } from "@/lib/kobun/grammarTopicMeta";
+import { fetchDojoTopicLevels, fetchDrillIndex, getAllTopicProgressOrThrow } from "@/lib/kobun/dojoData";
 import { computeDojoLevel } from "@/lib/kobun/dojoLevel";
-import { orderIndex } from "@/lib/kobun/curriculum";
-import { topicStatus, hasAnyAttempt, type TopicState } from "@/lib/kobun/topicStatus";
-import { readDojoLastTopic, readDojoStartPoint } from "@/lib/kobun/dojoLocal";
-import { TEACHER_VOICE_ENABLED } from "@/lib/teachers";
-import { TeacherGuide } from "@/components/quiz/TeacherGuide";
-import { dojoHomeGuide } from "@/lib/kobun/teacherGuide";
+import { CURRICULUM, orderIndex } from "@/lib/kobun/curriculum";
+import { topicStatus, type TopicState } from "@/lib/kobun/topicStatus";
+import { readDojoLastTopic, readDojoRange, readDojoStartPoint, writeDojoRange } from "@/lib/kobun/dojoLocal";
+import { DOJO_QUIZ_PATH, DOJO_RANGE_TOPICS, fieldBlocks } from "@/lib/kobun/dojoRange";
+import { listTextScopes, loadTodayGrammarPlan } from "@/lib/kobun/todayGrammarData";
+import type { TodayGrammarRangePlan } from "@/lib/kobun/todayGrammar";
+import { auxKeyInfo } from "@/lib/kobun/auxKeys";
+import { loadLearningSnapshot } from "@/lib/learningSnapshot";
+import {
+  DOJO_HOME_TEXT as T,
+  dojoListQuizLine,
+  dojoListRecheck,
+  dojoListRows,
+  quizReturnMode,
+  recordedQidsOf,
+  recordedTopicsOf,
+  type DojoHomeRow,
+} from "@/lib/kobun/dojoHomeView";
+import { TextScopeSheet } from "@/components/grammar/TextScopeSheet";
 
 type Category = "用言" | "助動詞" | "助詞" | "敬語" | "識別";
 
@@ -22,19 +35,13 @@ interface Unit {
 }
 
 /**
- * カテゴリの表示順・見出し。
+ * カテゴリの表示順・見出し。添え書きの文は lib/kobun/dojoHomeView.ts の DOJO_HOME_TEXT.categoryDesc。
  * 「単語」の単元（vocab-*）はここに出さない（2026-11-06）。単語道場 /tango-dojo と同じ中身のため、入口はそちらに一本化した。
  */
 const CATEGORY_ORDER: Category[] = ["用言", "助動詞", "助詞", "敬語", "識別"];
-const CATEGORY_META: Record<Category, { emoji: string; desc: string }> = {
-  用言: { emoji: "✍️", desc: "動詞・形容詞・形容動詞の活用と音便" },
-  助動詞: { emoji: "⚙️", desc: "意味・接続・活用、紛らわしい語の識別" },
-  助詞: { emoji: "🔗", desc: "格助詞・接続助詞・係り結び" },
-  敬語: { emoji: "👑", desc: "尊敬・謙譲・丁寧と敬意の方向" },
-  識別: { emoji: "🔍", desc: "紛らわしい語を文脈で判別" },
-};
+const CATEGORY_EMOJI: Record<Category, string> = { 用言: "✍️", 助動詞: "⚙️", 助詞: "🔗", 敬語: "👑", 識別: "🔍" };
 
-
+/** 分野の開閉を覚える鍵（今までと同じ。覚えた値が無いときは全部閉じて始める） */
 const OPEN_KEY = "kobun-dojo-cats-v1";
 
 /** 札の色（言葉と状態の決め方は lib/kobun/topicStatus.ts。単語道場と共通） */
@@ -45,66 +52,66 @@ const STATE_STYLE: Record<TopicState, { cls: string; dot: string }> = {
 };
 
 /**
- * 先頭に並べるカード（つづきから・復習・どこから始める？）と、いちばん下の例文事典のカード。
- * 見た目は2通りだけ：strong＝いまやることとして目立たせる（復習どきがあるときの復習カードの見た目）、
- * それ以外＝控えめ（例文事典カードの見た目）。
+ * 小さな行（単語のホームの「🔁 苦手復習」「🧭 学び始め」の1行と同じ見た目）。
+ * 文字は 14px（2026-12-14 X3：主ボタン「▶ 問題を解く」より弱く読めるよう、16px から下げた）
  */
-function HomeCard({
-  to,
-  emoji,
-  title,
-  desc,
-  strong = false,
-  badge,
-  arrow = true,
-}: {
-  to: string;
-  emoji: string;
-  title: string;
-  desc: string;
-  strong?: boolean;
-  badge?: number;
-  /** 右端の「→」（復習カードは今までどおり出さない） */
-  arrow?: boolean;
-}) {
+const ROW_CLASS = "w-full flex items-center gap-3 rounded-2xl px-4 py-3 border transition-colors text-left text-sm";
+const ROW_QUIET = "bg-rw-paper border-rw-rule text-rw-ink hover:border-rw-ink-soft";
+
+/** 「調べる」の下のリンク（今の例文事典のカードの控えめな見た目） */
+function LookupLink({ to, title, desc }: { to: string; title: string; desc?: string }) {
   return (
     <Link
       to={to}
-      className={`flex items-center gap-3 rounded-2xl px-4 py-3.5 mb-4 border-2 transition-colors ${
-        strong
-          ? "bg-rw-primary border-rw-ink text-rw-paper hover:-translate-y-0.5"
-          : "bg-rw-paper border-rw-rule text-rw-ink-soft hover:border-rw-ink-soft"
-      }`}
-      style={strong ? { boxShadow: "0 4px 0 var(--rw-ink)" } : undefined}
+      className="flex items-center gap-3 rounded-2xl px-4 py-3 border-2 bg-rw-paper border-rw-rule text-rw-ink-soft hover:border-rw-ink-soft transition-colors"
     >
-      <span className="text-2xl flex-shrink-0">{emoji}</span>
       <div className="flex-1 min-w-0">
-        <h3 className={`text-sm font-black leading-snug ${strong ? "text-rw-paper" : "text-rw-ink"}`}>{title}</h3>
-        <p className={`text-[11px] mt-0.5 leading-relaxed ${strong ? "text-rw-paper/85" : "text-rw-ink-soft"}`}>{desc}</p>
+        <h3 className="text-sm font-black leading-snug text-rw-ink">{title}</h3>
+        {desc && <p className="text-[11px] mt-0.5 leading-relaxed text-rw-ink-soft">{desc}</p>}
       </div>
-      {badge !== undefined ? (
-        <span className="flex-shrink-0 min-w-7 h-7 px-2 rounded-full bg-rw-paper text-rw-primary text-xs font-black flex items-center justify-center">
-          {badge}
-        </span>
-      ) : arrow ? (
-        <span className={`text-sm flex-shrink-0 ${strong ? "text-rw-paper" : "text-rw-ink-soft"}`}>→</span>
-      ) : null}
+      <span className="text-sm flex-shrink-0 text-rw-ink-soft">→</span>
     </Link>
   );
 }
 
-/** 文法道場・ホーム：ドリルがある単元をカテゴリ別トグルで一覧表示。 */
+/** 見出し「── 単元から選ぶ ──」「── 調べる ──」 */
+function SectionHead({ id, children }: { id?: string; children: string }) {
+  return (
+    <h2 id={id} className="flex items-center gap-2 text-xs font-black text-rw-ink-soft tracking-wider mt-5 mb-2 scroll-mt-4">
+      <span className="w-4 h-px bg-rw-rule" aria-hidden />
+      <span>{children}</span>
+      <span className="flex-1 h-px bg-rw-rule" aria-hidden />
+    </h2>
+  );
+}
+
+/**
+ * 文法道場・単元の一覧（/read/grammar/list。2026-12-14 入口の改訂 S2 の X3。設計 = S2_sugu-mondai-sekkei.md 3.10）。
+ * 入口（/read/grammar）は問題の画面（GrammarToday）になった。ここは問題の画面の「≡ 一覧」から来る、調べる・選ぶための画面。
+ * 上から：上の帯（← 問題へ・道場 Lv）→「▶ 問題を解く」（範囲・いま）→ 小さな行（復習だけ・教材で絞る・学び始め）
+ * → 単元から選ぶ（前に開いた単元・5分野の開閉）→ 調べる（解説・例文事典・確かめ直す）。
+ * 「▶ 問題を解く」「← 問題へ」は、問題の画面から来たときは履歴を1つ戻り、それ以外は問題の画面へ進む（quizReturnMode）。
+ * 行の出し方と文言は lib/kobun/dojoHomeView.ts（dojoListRows・dojoListQuizLine・DOJO_HOME_TEXT）。ここは描くだけ。
+ * （コンポーネントとファイルの名前は、経路の登録（main.tsx）に合わせて今のまま）
+ */
 export default function GrammarDojoHome() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [units, setUnits] = useState<Unit[]>([]);
   // 単元ID → その単元にあるレベル（単元の状態の判定に使う）
   const [levels, setLevels] = useState<Record<string, number[]>>({});
   const [progress, setProgress] = useState<Record<string, TopicProgress>>({});
-  // 復習の「今日の分」の数（たまっている総数ではない）
-  const [dueCount, setDueCount] = useState(0);
   const [loading, setLoading] = useState(true);
-  // 通信の失敗は「準備中」「復習なし」と出さず、読み込めなかったと伝える
+  // 通信の失敗は「準備中」と出さず、読み込めなかったと伝える
   const [loadError, setLoadError] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  // 保存した範囲で組んだ1回分（範囲の「いま」・今日の復習の数・記録の有無に使う）。届く前・読めなかったときは null
+  const [plan, setPlan] = useState<TodayGrammarRangePlan | null>(null);
+  // 範囲が教材のときの教材の題名（目録から。取れなければ null）
+  const [textTitle, setTextTitle] = useState<string | null>(null);
+  // 学習の記録（srs_state・word_stats）がある単元。今日の文法は到達度に書かないので、札の「学習中」に足す
+  const [recordedTopics, setRecordedTopics] = useState<Set<string>>(() => new Set());
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>(() => {
     try {
       const raw = localStorage.getItem(OPEN_KEY);
@@ -112,24 +119,22 @@ export default function GrammarDojoHome() {
     } catch {
       /* ignore */
     }
-    return { 用言: true }; // 初回は最初のカテゴリだけ開く
+    return {}; // 初回は全部閉じる
   });
 
-  // 道しるべ（端末に覚えたもの）: 最後にドリルを始めた単元／学び始めの判定が決めた出発点
+  // 道しるべ（端末に覚えたもの）: 最後にドリルを始めた単元／学び始めの判定が決めた出発点／問題の範囲
   const lastTopic = useMemo(() => readDojoLastTopic(), []);
   const startPoint = useMemo(() => readDojoStartPoint(), []);
+  const range = useMemo(() => readDojoRange(), []);
 
+  // 単元の一覧・レベル・到達度
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setLoadError(false);
     (async () => {
       try {
-        const [lv, prog, due] = await Promise.all([
-          fetchDojoTopicLevels(),
-          getAllTopicProgressOrThrow(),
-          fetchTodayReviewCount(),
-        ]);
+        const [lv, prog] = await Promise.all([fetchDojoTopicLevels(), getAllTopicProgressOrThrow()]);
         const ids = Object.keys(lv);
         // 題名・要約・分野は同梱の索引から（通信なし）。索引に無い単元だけ単元の JSON を取りに行く。
         // 題名を取れなかった単元は一覧に出さない（英字の ID のまま並べない）
@@ -140,10 +145,9 @@ export default function GrammarDojoHome() {
         setUnits(list);
         setLevels(lv);
         setProgress(prog);
-        setDueCount(due);
         setLoading(false);
       } catch (e) {
-        console.warn("[dojo] home load failed:", e);
+        console.warn("[dojo] list load failed:", e);
         if (cancelled) return;
         setLoadError(true);
         setLoading(false);
@@ -154,7 +158,64 @@ export default function GrammarDojoHome() {
     };
   }, [reloadKey]);
 
+  // 保存した範囲の1回分（60秒覚える。問題の画面と同じ決め方）。読めなくても「▶ 問題を解く」は押せる（向こうで組み直す）
+  useEffect(() => {
+    let cancelled = false;
+    loadTodayGrammarPlan({ range })
+      .then((p) => {
+        if (!cancelled) setPlan(p);
+      })
+      .catch((e) => {
+        console.warn("[dojo] range plan load failed:", e);
+        if (!cancelled) setPlan(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey, range]);
+
+  // 範囲が教材なら、その題名（目録は覚えてあるので、教材で絞るシートと取り合いにならない）
+  useEffect(() => {
+    if (range.kind !== "text") return;
+    let cancelled = false;
+    listTextScopes()
+      .then((l) => {
+        if (!cancelled) setTextTitle(l.find((x) => x.textId === range.textId)?.title ?? null);
+      })
+      .catch((e) => console.warn("[dojo] text scopes load failed:", e));
+    return () => {
+      cancelled = true;
+    };
+  }, [range]);
+
+  // 記録のある単元（札の「学習中」に足す。取れなければ足さないだけ）
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([fetchDrillIndex(), loadLearningSnapshot()])
+      .then(([index, snapshot]) => {
+        if (cancelled) return;
+        const drillTopic = new Map(index.map((r) => [r.id, r.topicId] as const));
+        setRecordedTopics(recordedTopicsOf(recordedQidsOf(snapshot), drillTopic, (k) => auxKeyInfo(k)?.topicId));
+      })
+      .catch((e) => console.warn("[dojo] records load failed:", e));
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
   const retry = useCallback(() => setReloadKey((k) => k + 1), []);
+  const closeSheet = useCallback(() => setSheetOpen(false), []);
+
+  /** 「▶ 問題を解く」「← 問題へ」：問題の画面から来たなら履歴を1つ戻る（リンクの行き先は問題の画面のまま） */
+  const toQuiz = useCallback(
+    (e: MouseEvent<HTMLAnchorElement>) => {
+      if (quizReturnMode(location.state) !== "back") return;
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return; // 別のタブで開くときは普通のリンク
+      e.preventDefault();
+      navigate(-1);
+    },
+    [location.state, navigate],
+  );
 
   /** カテゴリ → 単元（教育的順序） */
   const grouped = useMemo(() => {
@@ -164,6 +225,44 @@ export default function GrammarDojoHome() {
       g[k].sort((a, b) => orderIndex(a.id) - orderIndex(b.id) || a.layer - b.layer || a.id.localeCompare(b.id));
     return g;
   }, [units]);
+
+  // 単元の題名（同梱の索引から。通信を待たない）
+  const topicTitles = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const id of CURRICULUM) {
+      const m = topicMetaFromIndex(id);
+      if (m) out[id] = m.title;
+    }
+    for (const u of units) out[u.id] = u.title;
+    return out;
+  }, [units]);
+
+  // 主ボタンの2行目（範囲・いま・ひととおり済み）
+  const quizLine = useMemo(() => {
+    const categoryOf = (id: string) => topicMetaFromIndex(id)?.category;
+    return dojoListQuizLine({
+      range,
+      plan,
+      titleOf: (id) => topicTitles[id],
+      fieldLists: [fieldBlocks(DOJO_RANGE_TOPICS, categoryOf), ...(plan ? [fieldBlocks(plan.topics, categoryOf)] : [])],
+      textTitle,
+    });
+  }, [range, plan, topicTitles, textTitle]);
+
+  /** 教材で絞る：選んだ教材を範囲として端末に書き、問題の画面へ（問題の画面から来たなら1つ戻る。設計 5.2 の X3 の行） */
+  const pickText = useCallback(
+    (s: { textId: string }) => {
+      writeDojoRange({ kind: "text", textId: s.textId });
+      if (quizReturnMode(location.state) === "back") navigate(-1);
+      else navigate(DOJO_QUIZ_PATH);
+    },
+    [location.state, navigate],
+  );
+
+  // 小さな行と「確かめ直す」（記録の有無は計画から。届く前・読めないときは分からない＝null）
+  const hasRecords = plan ? plan.hasRecords : null;
+  const rows = dojoListRows({ dueToday: plan?.dueToday ?? 0, hasRecords, startPoint: !!startPoint });
+  const recheck = dojoListRecheck({ hasRecords, startPoint: !!startPoint });
 
   const toggle = (c: Category) =>
     setOpen((prev) => {
@@ -176,26 +275,59 @@ export default function GrammarDojoHome() {
       return next;
     });
 
-  const statusOf = (id: string) => topicStatus(id, levels[id] ?? [], progress);
+  const statusOf = (id: string) => topicStatus(id, levels[id] ?? [], progress, recordedTopics.has(id));
   const unitOf = (id: string | undefined) => (id ? units.find((u) => u.id === id) : undefined);
 
-  // つづきから：最後にドリルを始めた単元（一覧に無い単元なら出さない）
+  // 前に開いた単元：最後にドリルを始めた単元（一覧に無い単元なら出さない）。単元ページへ
   const lastUnit = unitOf(lastTopic?.topicId);
-  // ここから：学び始めの判定が決めた出発点。その単元をクリアしたら役目は終わりなので「どこから始める？」に戻す
+  // 学び始めの出発点の印（単元の行の「🧭 ここから」）。その単元をクリアしたら出さない
   const startUnit = (() => {
     const u = unitOf(startPoint?.topicId);
     return u && statusOf(u.id).state !== "clear" ? u : undefined;
   })();
-  // まだどの単元も解き終えていない人には、出発点を決める入口を目立たせる
-  const beginner = !hasAnyAttempt(progress);
   const ready = !loading && !loadError;
+
+  // 問題の画面の結果の「単元の一覧へ」（/read/grammar/list#units）から来たら、見出しまで送る
+  useEffect(() => {
+    if (location.hash !== "#units" || !ready) return;
+    document.getElementById("units")?.scrollIntoView({ block: "start" });
+  }, [location.hash, ready]);
+
+  const renderRow = (row: DojoHomeRow) => {
+    if (row === "review")
+      return (
+        <Link key={row} to="/read/grammar/review" className={`${ROW_CLASS} ${ROW_QUIET}`}>
+          <span className="flex-1 min-w-0 font-black tracking-tight">{T.rowReview}</span>
+          <span className="text-[11px] font-bold whitespace-nowrap text-rw-ink-soft">{T.rowReviewCount(plan?.dueToday ?? 0)}</span>
+          <span className="text-sm text-rw-ink-soft">▸</span>
+        </Link>
+      );
+    if (row === "text")
+      return (
+        <button key={row} type="button" onClick={() => setSheetOpen(true)} aria-haspopup="dialog" className={`${ROW_CLASS} ${ROW_QUIET}`}>
+          <span className="flex-1 min-w-0 font-black tracking-tight">{T.rowText}</span>
+          <span className="text-sm text-rw-ink-soft">▸</span>
+        </button>
+      );
+    return (
+      <Link key={row} to="/manabinaoshi" className={`${ROW_CLASS} ${ROW_QUIET}`}>
+        <span className="flex-1 min-w-0 font-black tracking-tight leading-snug">{T.rowManabi}</span>
+        <span className="text-[11px] font-bold text-rw-ink-soft whitespace-nowrap">{T.rowManabiCount}</span>
+        <span className="text-sm text-rw-ink-soft">▸</span>
+      </Link>
+    );
+  };
 
   return (
     <div className="min-h-dvh bg-rw-bg">
       <div className="max-w-2xl mx-auto p-6">
-        <div className="flex items-center gap-4 mb-2">
-          <Link to="/" className="text-sm font-bold text-rw-ink-soft hover:text-rw-ink transition-colors">
-            ← ホーム
+        <div className="flex items-center gap-4 mb-4">
+          <Link
+            to={DOJO_QUIZ_PATH}
+            onClick={toQuiz}
+            className="shrink-0 whitespace-nowrap text-sm font-bold text-rw-ink-soft hover:text-rw-ink transition-colors"
+          >
+            {T.toQuiz}
           </Link>
           <h1 className="text-[22px] sm:text-2xl font-black text-rw-ink tracking-tight">⚔️ 文法道場</h1>
           {ready &&
@@ -215,111 +347,89 @@ export default function GrammarDojoHome() {
               );
             })()}
         </div>
-        <p className="text-xs text-rw-ink-soft mb-6 leading-relaxed">
-          用言・助動詞・助詞・敬語・識別の5分野。先生の説明と問題で学び、ドリルで仕上げる。
-        </p>
 
-        {/* 先生のガイド：下のカードの並び（つづきから→復習→ここから）と同じことを一言で（2026-11-15） */}
-        {TEACHER_VOICE_ENABLED && ready && (
-          <TeacherGuide
-            className="-mt-3 mb-4"
-            lines={dojoHomeGuide({
-              dueCount,
-              lastTitle: lastUnit?.title ?? null,
-              startTitle: startUnit?.title ?? null,
-              beginner,
-            })}
-          />
-        )}
+        {/* 問題の画面へ戻る主の行き先（1つだけ主の色）。2行目は範囲・いま。届く前も行の高さを取っておく */}
+        <Link
+          to={DOJO_QUIZ_PATH}
+          onClick={toQuiz}
+          data-testid="dojo-list-solve"
+          className="block w-full text-left rounded-2xl px-4 py-3 border-2 bg-rw-primary border-rw-ink text-rw-paper hover:opacity-95 transition-opacity"
+          style={{ boxShadow: "0 4px 0 var(--rw-ink)" }}
+        >
+          <span className="block text-base font-black tracking-tight leading-tight">{T.solve}</span>
+          <span className="flex items-center gap-2 h-4 mt-1 text-[11px] font-bold leading-none opacity-90 min-w-0">
+            {quizLine.range && <span className="truncate shrink min-w-0">{quizLine.range}</span>}
+            {quizLine.current && (
+              <span className="truncate shrink min-w-0">
+                {quizLine.current.label} <span className="font-mono font-black">{quizLine.current.count}</span>
+              </span>
+            )}
+            {quizLine.done && <span className="whitespace-nowrap shrink-0">{T.rangeDone}</span>}
+          </span>
+        </Link>
 
-        {/* つづきから：前にドリルを始めた単元へ */}
+        {/* 小さな行：復習だけ（今日の復習があるときだけ）・教材で絞る・学び始め（記録も出発点も無い生徒だけ） */}
+        <div className="flex flex-col gap-2 mt-4">{rows.map(renderRow)}</div>
+
+        <SectionHead id="units">{T.headUnits}</SectionHead>
+
+        {/* 前に開いた単元（今の「つづきから」をたたんだ行。単元ページへ） */}
         {ready && lastUnit && (
-          <HomeCard
+          <Link
             to={`/read/grammar/${lastUnit.id}`}
-            emoji="▶️"
-            title={`つづきから：${lastUnit.title}${
-              (levels[lastUnit.id]?.length ?? 0) > 1 && lastTopic ? `（Lv${lastTopic.level}）` : ""
-            }`}
-            desc="前に解いていた単元のつづきへ"
-          />
+            className="flex items-center gap-3 bg-rw-paper border border-rw-rule rounded-2xl px-4 py-2.5 mb-2 hover:border-rw-ink-soft transition-colors"
+          >
+            <span className="flex-1 min-w-0 text-sm font-bold text-rw-ink truncate">
+              {T.lastOpened(lastUnit.title, (levels[lastUnit.id]?.length ?? 0) > 1 && lastTopic ? lastTopic.level : null)}
+            </span>
+            <span className="text-sm text-rw-ink-soft">▸</span>
+          </Link>
         )}
-
-        {/* 復習：今日の分があるときだけ目立たせる */}
-        {ready && (
-          <HomeCard
-            to="/read/grammar/review"
-            emoji="🔁"
-            title="復習"
-            desc={dueCount > 0 ? `単元をまたいで、今日の分は${dueCount}問` : "今日の分の復習はなし"}
-            strong={dueCount > 0}
-            badge={dueCount > 0 ? dueCount : undefined}
-            arrow={false}
-          />
-        )}
-
-        {/* 学び始め：出発点が決まっていれば「ここから」、まだなら判定への入口 */}
-        {ready &&
-          (startUnit ? (
-            <HomeCard
-              to={`/read/grammar/${startUnit.id}`}
-              emoji="🧭"
-              title={`ここから：${startUnit.title}`}
-              desc="「学び始め」の判定で決まった出発点の単元"
-              strong={beginner}
-            />
-          ) : (
-            <HomeCard
-              to="/manabinaoshi"
-              emoji="🧭"
-              title="どこから始める？"
-              desc="短い確認をして、自分に合う出発点の単元を決める"
-              strong={beginner}
-            />
-          ))}
 
         {loading ? (
-          <p className="text-rw-ink-soft">読み込み中...</p>
+          <p className="text-rw-ink-soft">{T.loading}</p>
         ) : loadError ? (
           <div className="text-center bg-rw-paper border-2 border-rw-rule rounded-2xl p-8">
-            <p className="text-sm font-black text-rw-ink">読み込めませんでした</p>
-            <p className="text-xs text-rw-ink-soft mt-1">通信を確かめて、もう一度ためしてね。</p>
+            <p className="text-sm font-black text-rw-ink">{T.loadError}</p>
+            <p className="text-xs text-rw-ink-soft mt-1">{T.loadErrorSub}</p>
             <button
               onClick={retry}
               className="mt-4 px-4 py-2.5 border-2 border-rw-ink rounded-xl text-[14px] font-black text-rw-ink"
             >
-              もう一度
+              {T.retry}
             </button>
           </div>
         ) : units.length === 0 ? (
           <div className="text-center bg-rw-paper border-2 border-rw-rule rounded-2xl p-8">
             <div className="text-4xl mb-2">🛠️</div>
-            <p className="text-sm font-black text-rw-ink">準備中</p>
-            <p className="text-xs text-rw-ink-soft mt-1">単元のドリルがまだ登録されていません。</p>
+            <p className="text-sm font-black text-rw-ink">{T.preparing}</p>
+            <p className="text-xs text-rw-ink-soft mt-1">{T.preparingSub}</p>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
             {CATEGORY_ORDER.filter((c) => grouped[c]?.length).map((cat) => {
               const list = grouped[cat]!;
-              const meta = CATEGORY_META[cat];
               const isOpen = !!open[cat];
               const cleared = list.filter((u) => statusOf(u.id).state === "clear").length;
               const pct = Math.round((cleared / list.length) * 100);
               return (
                 <div key={cat}>
-                  {/* カテゴリ見出し（トグル） */}
+                  {/* カテゴリ見出し（トグル）。2026-12-14 X3：黒い太枠と影をやめ、小さな行と同じ細い罫に（開いているときだけ濃い罫） */}
                   <button
                     onClick={() => toggle(cat)}
                     aria-expanded={isOpen}
-                    className="w-full flex items-center gap-3 bg-rw-paper border-2 border-rw-ink rounded-2xl px-4 py-3 hover:bg-rw-primary-soft/30 transition-colors"
-                    style={{ boxShadow: "0 2px 0 var(--rw-ink)" }}
+                    className={`w-full flex items-center gap-3 bg-rw-paper border rounded-2xl px-4 py-3 hover:border-rw-ink-soft transition-colors ${
+                      isOpen ? "border-rw-ink-soft" : "border-rw-rule"
+                    }`}
                   >
-                    <span className="text-xl flex-shrink-0">{meta.emoji}</span>
+                    <span className="text-xl flex-shrink-0">{CATEGORY_EMOJI[cat]}</span>
                     <div className="flex-1 min-w-0 text-left">
                       <h2 className="text-sm font-black text-rw-ink leading-snug">
                         {cat}
                         <span className="text-[11px] font-bold text-rw-ink-soft ml-1.5">{list.length}単元</span>
                       </h2>
-                      <p className="text-[10px] text-rw-ink-soft mt-0.5 leading-snug line-clamp-1">{meta.desc}</p>
+                      {/* 説明は2行まで（助動詞の説明が1行で切れていた。B-2） */}
+                      <p className="text-[10px] text-rw-ink-soft mt-0.5 leading-snug line-clamp-2">{T.categoryDesc[cat]}</p>
                     </div>
                     <div className="flex flex-col items-end gap-1 flex-shrink-0">
                       <span className="text-[10px] font-black text-rw-ink-soft">クリア {cleared}/{list.length}</span>
@@ -332,7 +442,7 @@ export default function GrammarDojoHome() {
                     </span>
                   </button>
 
-                  {/* 単元一覧 */}
+                  {/* 単元一覧（今のまま。単元ページへ） */}
                   {isOpen && (
                     <div className="flex flex-col gap-1.5 mt-1.5 mb-1 pl-2">
                       {list.map((u) => {
@@ -369,18 +479,17 @@ export default function GrammarDojoHome() {
           </div>
         )}
 
-        {/* 例文事典への導線（単元の一覧の下。使う人が少ないので、先頭は「次にやること」に空けた） */}
-        {ready && (
-          <div className="mt-4">
-            <HomeCard
-              to="/read/grammar/reibun"
-              emoji="📖"
-              title="助動詞 例文事典"
-              desc="意味ごとの「決め手」と出典つき本文用例（けり・つ・ぬ・たり・り・まじ・けむ・らむ・ごとし）"
-            />
-          </div>
-        )}
+        {/* 調べる：解説・例文事典・学び始め（記録がある人・出発点がある人向け。初めての生徒は上の小さな行にある） */}
+        <SectionHead>{T.headLookup}</SectionHead>
+        <div className="flex flex-col gap-2">
+          <LookupLink to="/read/reference" title={T.lookupReference} />
+          <LookupLink to="/read/grammar/reibun" title={T.lookupReibun} desc={T.lookupReibunDesc} />
+          {recheck && <LookupLink to="/manabinaoshi" title={T.lookupManabi} />}
+        </div>
       </div>
+
+      {/* 教材で絞る：教材を選ぶと範囲を教材にして問題の画面へ */}
+      <TextScopeSheet open={sheetOpen} onClose={closeSheet} onPick={pickText} />
     </div>
   );
 }

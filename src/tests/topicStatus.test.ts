@@ -72,6 +72,19 @@ describe("単元の状態", () => {
   it("問題が無い単元は未学習として返す", () => {
     expect(topicStatus("x", [], {})).toEqual({ state: "new", cleared: 0, total: 0, label: "未学習" });
   });
+
+  it("到達度の外の記録（recorded）を渡したときだけ、未学習を学習中にする", () => {
+    expect(topicStatus("a", [1], {}, true)).toEqual({ state: "learning", cleared: 0, total: 1, label: "学習中" });
+    expect(topicStatus("a", [1, 2], {}, true).label).toBe("学習中（0/2）");
+    // 渡さない・偽なら今までと同じ
+    expect(topicStatus("a", [1, 2], {}, false)).toEqual(topicStatus("a", [1, 2], {}));
+    expect(topicStatus("a", [1, 2], {}, undefined).state).toBe("new");
+    // クリア・学習中の判定は変えない
+    const full = prog(p("a", 85), p("a@2", 100));
+    expect(topicStatus("a", [1, 2], full, true)).toEqual(topicStatus("a", [1, 2], full));
+    const half = prog(p("a", 100), p("a@2", 40));
+    expect(topicStatus("a", [1, 2], half, true)).toEqual(topicStatus("a", [1, 2], half));
+  });
 });
 
 describe("解いたことがあるか", () => {

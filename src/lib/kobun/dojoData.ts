@@ -14,6 +14,11 @@ import { updateSrsState, getDueWords, startOfToday } from "@/lib/srsEngine";
 import type { GrammarDrill, GrammarDrillKind, GrammarMedia, TopicProgress } from "@/lib/kobun/types";
 import { levelOfSort, levelsByTopic } from "@/lib/kobun/topicStatus";
 import { pickTodayReview, DOJO_REVIEW_CAP, type SrsDueRow, type TodayReview } from "@/lib/kobun/dojoReview";
+import { AUX_KEYS, isAuxKey } from "@/lib/kobun/auxKeys";
+import type { AuxManifest } from "@/lib/kobun/auxIndexTypes";
+import { fetchJsonAsset } from "@/lib/fetchJson";
+import { getPublishedSlugs } from "@/lib/textPublications";
+import { hasFullAccess } from "@/lib/fullAccess";
 
 const VIDEO_BUCKET = "grammar-videos";
 
@@ -281,51 +286,167 @@ async function fetchDueSrsRows(now: Date): Promise<SrsDueRow[]> {
   return rows.map((r) => ({ qid: r.qid, nextReview: r.next_review, lastReview: r.last_review }));
 }
 
+// ---------------------------------------------------------------------------
+// 助動詞の意味のカードの索引の目録（public/bunpou/jodoshi/index.json）。
+// 2026-12-14 F1：復習の数え方（作れる鍵だけを数える）にも要るので todayGrammarData.ts から移した
+// （todayGrammarData.ts は同じ関数を書き出し直している。覚えた中身は1つ）。
+
+let auxManifestCache: Promise<AuxManifest> | null = null;
+
+function isAuxManifest(v: unknown): v is AuxManifest {
+  const m = v as AuxManifest | null;
+  return !!m && m.schema === 1 && typeof m.byKey === "object" && typeof m.texts === "object";
+}
+
+/** 目録（public/bunpou/jodoshi/index.json）。読めたら覚える。読めなければ例外（次の呼び出しで取り直す） */
+export function loadAuxManifest(): Promise<AuxManifest> {
+  if (auxManifestCache) return auxManifestCache;
+  const p = fetchJsonAsset<unknown>("/bunpou/jodoshi/index.json").then((r) => {
+    if (!r.ok) throw new Error(`aux index: ${r.kind}`);
+    if (!isAuxManifest(r.data)) throw new Error("aux index: bad shape");
+    return r.data;
+  });
+  auxManifestCache = p;
+  p.catch(() => {
+    if (auxManifestCache === p) auxManifestCache = null;
+  });
+  return p;
+}
+
+/** 公開中の教材（読解のホームと同じ条件。全部見られる端末・公開の表が無いときは null＝全部） */
+export async function publishedAuxTexts(): Promise<Set<string> | null> {
+  if (hasFullAccess()) return null;
+  return getPublishedSlugs();
+}
+
+/**
+ * 鍵にカードの材料があるか（目録のドリルが DB の索引にある・目録の教材が公開中）。
+ * todayGrammar.ts の hasAnySource(auxSourcesOf(...)) と同じ判定（ここに todayGrammar.ts を読み込むと、
+ * 読解のホームなどにカードの部品とデータまで入るので、同じ判定を短く書いた。同じことはテストで確かめる）。
+ */
+export function auxKeyHasMaterial(
+  manifest: AuxManifest,
+  key: string,
+  published: ReadonlySet<string> | null,
+  drillIds: ReadonlySet<string>,
+): boolean {
+  const e = manifest.byKey?.[key];
+  if (!e) return false;
+  if ((e.drills ?? []).some((d) => drillIds.has(d))) return true;
+  return [...(e.manual ?? []), ...(e.auto ?? [])].some((t) => !published || published.has(t));
+}
+
+/**
+ * 復習に拾う鍵（F1 B1）。期日の来た鍵が無ければ目録を読まずに空。
+ * カードの材料が無い鍵（今の索引で mashi-2・beshi-5・maji-1・gotoshi-2、または公開をやめた教材にしか無い鍵）は、
+ * 数えも出しもしない（数の札と復習の画面の問題数がずれ、期日がいつまでも消えないため）。材料が戻れば、また拾う。
+ * 目録が読めないときは、鍵を数えも出しもしない（ドリルだけ）。復習の画面はカードを作れないので、数の札と画面の数を
+ * そろえるため（F1 R1-1。以前は全部の鍵を数え、画面は「今日の分の復習はなし」になっていた）。読めなかったことは
+ * indexFailed で返し、復習の画面が「読み込めませんでした」を出す（fetchTodayReviewWithBankAndStatus）。
+ */
+async function reviewableAuxKeys(
+  rows: readonly SrsDueRow[],
+  index: readonly DrillIndexRow[],
+): Promise<{ keys: readonly string[]; indexFailed: boolean }> {
+  if (!rows.some((r) => isAuxKey(r.qid))) return { keys: [], indexFailed: false };
+  const [manifest, published] = await Promise.all([
+    loadAuxManifest().catch((e) => {
+      console.warn("[dojo] aux index load failed:", e);
+      return null;
+    }),
+    publishedAuxTexts(),
+  ]);
+  if (!manifest) return { keys: [], indexFailed: true };
+  const drillIds = new Set(index.map((r) => r.id));
+  return { keys: AUX_KEYS.filter((k) => auxKeyHasMaterial(manifest, k, published, drillIds)), indexFailed: false };
+}
+
 /**
  * 復習の「今日の分」の ID と残りの数（決め方は dojoReview.pickTodayReview）。失敗したら例外。
  * 以前は期日が来た ID を全部 URL に並べて grammar_drills に問い合わせていた（数百件で URL が長すぎて
  * 失敗するおそれ）。いまは問題の索引と srs_state の行を手元で突き合わせる。
+ * 2026-12-14（文法道場 段階1 W1）：拾う集合に、助動詞の語×意味の鍵（AUX_KEYS。jm:…）も入れる。
+ * 2026-12-14（F1）：鍵は、カードの材料がある鍵だけ（reviewableAuxKeys）。
+ * ids にはドリルの id と鍵がまざる（期日の古い順・上限は合わせて DOJO_REVIEW_CAP）。分けるのは呼び出し側。
  */
-async function resolveTodayReview(exclude?: ReadonlySet<string>): Promise<TodayReview & { index: DrillIndexRow[] }> {
+async function resolveTodayReview(
+  exclude?: ReadonlySet<string>,
+): Promise<TodayReview & { index: DrillIndexRow[]; auxIndexFailed: boolean }> {
   const now = new Date();
   const [index, rows] = await Promise.all([fetchDrillIndex(), fetchDueSrsRows(now)]);
-  const review = pickTodayReview(rows, new Set(index.map((r) => r.id)), {
-    now,
-    todayStart: startOfToday(now),
-    cap: DOJO_REVIEW_CAP,
-    exclude,
-  });
-  return { ...review, index };
+  const grammarIds = new Set<string>(index.map((r) => r.id));
+  const aux = await reviewableAuxKeys(rows, index);
+  for (const k of aux.keys) grammarIds.add(k);
+  const opts = { now, todayStart: startOfToday(now), cap: DOJO_REVIEW_CAP, exclude };
+  const review = pickTodayReview(rows, grammarIds, opts);
+  // 目録が読めず、今日の分に出るはずの鍵（期日が来て今日まだ答えていない・この画面でまだ出していない）があったか（F1 R1-1）
+  const auxIndexFailed = aux.indexFailed && pickTodayReview(rows, new Set(AUX_KEYS), { ...opts, cap: 1 }).ids.length > 0;
+  return { ...review, index, auxIndexFailed };
 }
 
-/** 復習の「今日の分」の問題数（道場ホームの復習カード・教材一覧の文法道場ボタンのバッジ用）。失敗したら例外 */
+/** 今日の分の ID を、ドリルの id と語×意味の鍵に分ける（どちらも期日の古い順のまま） */
+function splitReviewIds(ids: string[]): { drillIds: string[]; auxKeys: string[] } {
+  const drillIds: string[] = [];
+  const auxKeys: string[] = [];
+  for (const id of ids) (isAuxKey(id) ? auxKeys : drillIds).push(id);
+  return { drillIds, auxKeys };
+}
+
+/**
+ * 復習の「今日の分」の問題数（道場ホームの復習カード・教材一覧の文法道場ボタンのバッジ用）。失敗したら例外。
+ * 2026-12-14 から、期日の来た語×意味の鍵も数える（設計書 8節 J15。記録が無いうちは今までと同じ数）。
+ * カードの材料が無い鍵は数えない（復習の画面に出せないため。F1 B1）
+ */
 export async function fetchTodayReviewCount(): Promise<number> {
   return (await resolveTodayReview()).ids.length;
 }
 
-/** 今日の分の問題の本体を取る（ids は多くても上限（20）個なので URL は長くならない）。失敗したら例外 */
-async function fetchDrillsByIds(ids: string[], remaining: number): Promise<{ drills: GrammarDrill[]; remaining: number }> {
+/**
+ * 復習の「今日の分」を、ドリルの id と語×意味の鍵に分けて返す（期日の古い順・合わせて最大20）。失敗したら例外。
+ * exclude = この画面ですでに出した問題・鍵（「つづけてもう少し」で同じものを出さないため）。
+ * ドリルの本体は fetchDrillsByIdsOrThrow、鍵の問題は今日の文法の部品（W3 の buildAuxQuestionsForKeys）で作る。
+ */
+export async function fetchTodayReviewItems(
+  exclude?: ReadonlySet<string>
+): Promise<{ drillIds: string[]; auxKeys: string[]; remaining: number }> {
+  const { ids, remaining } = await resolveTodayReview(exclude);
+  return { ...splitReviewIds(ids), remaining };
+}
+
+/**
+ * ドリルの本体を ID で取る（並びは ids のまま。無い ID は飛ばす）。失敗したら例外。
+ * ids は多くても上限（20）個ほどにする（URL に並べるため）。語×意味の鍵（jm:…）は渡さない（渡しても問い合わせに入れない）。
+ */
+export async function fetchDrillsByIdsOrThrow(ids: string[]): Promise<GrammarDrill[]> {
+  const drillIds = ids.filter((id) => !isAuxKey(id));
+  if (drillIds.length === 0) return [];
   const { data, error } = await supabase
     .from("grammar_drills")
     .select("id, topic_id, kind, prompt, context, choices, answer, explanation, ref_heading, sort")
-    .in("id", ids);
+    .in("id", drillIds);
   if (error || !data) throw error ?? new Error("grammar_drills: no data");
 
   const byId = new Map(data.map((r) => [r.id as string, toDrill(r)]));
-  const drills = ids.map((id) => byId.get(id)).filter((d): d is GrammarDrill => d !== undefined);
-  return { drills, remaining };
+  return drillIds.map((id) => byId.get(id)).filter((d): d is GrammarDrill => d !== undefined);
+}
+
+/** 今日の分の問題の本体を取る（ids は多くても上限（20）個なので URL は長くならない）。失敗したら例外 */
+async function fetchDrillsByIds(ids: string[], remaining: number): Promise<{ drills: GrammarDrill[]; remaining: number }> {
+  return { drills: await fetchDrillsByIdsOrThrow(ids), remaining };
 }
 
 /**
  * 復習の「今日の分」の問題（期日の古い順・最大20問）と、残りの数。失敗したら例外。
  * exclude = この画面ですでに出した問題（「つづけてもう少し」で同じ問題を出さないため）。
+ * 2026-12-14 から、今日の分に語×意味の鍵がまざることがある。ここで返すのはドリルだけ（鍵は fetchTodayReviewItems で受け取る）。
  */
 export async function fetchTodayReview(
   exclude?: ReadonlySet<string>
 ): Promise<{ drills: GrammarDrill[]; remaining: number }> {
   const { ids, remaining } = await resolveTodayReview(exclude);
-  if (ids.length === 0) return { drills: [], remaining };
-  return fetchDrillsByIds(ids, remaining);
+  const { drillIds } = splitReviewIds(ids);
+  if (drillIds.length === 0) return { drills: [], remaining };
+  return fetchDrillsByIds(drillIds, remaining);
 }
 
 /**
@@ -333,16 +454,29 @@ export async function fetchTodayReview(
  * 問題の本体と、手前の候補（今日の分の単元のドリル全部）は互いに依存しない。単元は索引から分かるので、
  * 以前のように「本体を取ってから単元を知って候補を取る」直列にせず、同時に取る。
  * 手前の候補の取得に失敗したときは空として扱う（fetchDrills は失敗で空を返す）。本体の失敗は例外。
+ * 2026-12-14 から、今日の分の語×意味の鍵を auxKeys で返す（drills・supportBank・remaining は今までどおり）。
  */
 export async function fetchTodayReviewWithBank(
   exclude?: ReadonlySet<string>
-): Promise<{ drills: GrammarDrill[]; supportBank: GrammarDrill[]; remaining: number }> {
-  const { ids, remaining, index } = await resolveTodayReview(exclude);
-  if (ids.length === 0) return { drills: [], supportBank: [], remaining };
+): Promise<{ drills: GrammarDrill[]; supportBank: GrammarDrill[]; remaining: number; auxKeys: string[] }> {
+  const { drills, supportBank, remaining, auxKeys } = await fetchTodayReviewWithBankAndStatus(exclude);
+  return { drills, supportBank, remaining, auxKeys };
+}
+
+/**
+ * fetchTodayReviewWithBank と同じものに、auxIndexFailed（目録が読めず、今日の分に出るはずの鍵を出せなかった）を足したもの。
+ * 復習の画面用（F1 R1-1。読めなかったときは「読み込めませんでした」を出し、ドリルがあればドリルだけで復習する）。
+ */
+export async function fetchTodayReviewWithBankAndStatus(
+  exclude?: ReadonlySet<string>
+): Promise<{ drills: GrammarDrill[]; supportBank: GrammarDrill[]; remaining: number; auxKeys: string[]; auxIndexFailed: boolean }> {
+  const { ids, remaining, index, auxIndexFailed } = await resolveTodayReview(exclude);
+  const { drillIds, auxKeys } = splitReviewIds(ids);
+  if (drillIds.length === 0) return { drills: [], supportBank: [], remaining, auxKeys, auxIndexFailed };
   const topicOf = new Map(index.map((r) => [r.id, r.topicId]));
-  const topicIds = [...new Set(ids.map((id) => topicOf.get(id)).filter((t): t is string => t !== undefined))];
-  const [main, banks] = await Promise.all([fetchDrillsByIds(ids, remaining), Promise.all(topicIds.map(fetchDrills))]);
-  return { drills: main.drills, supportBank: banks.flat(), remaining: main.remaining };
+  const topicIds = [...new Set(drillIds.map((id) => topicOf.get(id)).filter((t): t is string => t !== undefined))];
+  const [main, banks] = await Promise.all([fetchDrillsByIds(drillIds, remaining), Promise.all(topicIds.map(fetchDrills))]);
+  return { drills: main.drills, supportBank: banks.flat(), remaining: main.remaining, auxKeys, auxIndexFailed };
 }
 
 /** ドリル1問の解答を記録（正誤数 + SRS箱）。qid = drill.id */

@@ -53,15 +53,19 @@ export interface TopicStatus {
  * - 未学習 … どのレベルも解いておらず、動画も見ていない
  * - 学習中 … それ以外。レベルが2つ以上ある単元は「学習中（クリアした数/レベルの数）」
  * levels が空（問題が無い単元）は未学習として返す。
+ * recorded（省略できる。2026-12-14 文法道場 段階1 W5）＝到達度の外に、その単元の問題の学習の記録
+ * （srs_state・word_stats。今日の文法は到達度に書かないため）があるか。真なら「未学習」を「学習中」にする。
+ * 省いたとき・偽のときは今までと同じ結果（単語道場はそのまま）。
  */
 export function topicStatus(
   topicId: string,
   levels: readonly number[],
-  progress: Record<string, TopicProgress>
+  progress: Record<string, TopicProgress>,
+  recorded?: boolean
 ): TopicStatus {
   const total = levels.length;
   let cleared = 0;
-  let touched = !!progress[topicId]?.watched; // 動画を見た印は Lv に関係なく単元ID の行に付く
+  let touched = !!progress[topicId]?.watched || recorded === true; // 動画を見た印は Lv に関係なく単元ID の行に付く
   for (const L of levels) {
     const p = progress[levelKey(topicId, L)];
     if (!p) continue;

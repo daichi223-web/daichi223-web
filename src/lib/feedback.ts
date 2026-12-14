@@ -84,7 +84,7 @@ export async function sendFeedback(input: { kind: FeedbackKind; body: string }):
 }
 
 // ---- 教員画面「要望」タブの表示用 ----
-const SCREEN_LABEL: Record<string, string> = { "word-quiz": "単語クイズ", "grammar-drill": "文法ドリル" };
+const SCREEN_LABEL: Record<string, string> = { "word-quiz": "単語クイズ", "grammar-drill": "文法ドリル", "grammar-card": "文法カード" };
 
 /** 添えられた情報を人が読める1行にする（鍵の無いものは出さない） */
 export function describeContext(c: Record<string, string | number>): string {

@@ -16,6 +16,9 @@ export const STORAGE_KEYS = {
   dojoLastTopic: 'kobun.dojo.lastTopic',        // 文法道場: 最後にドリルを始めた単元とレベル（「つづきから」。lib/kobun/dojoLocal）
   dojoStartPoint: 'kobun.dojo.startPoint',      // 文法道場: 学び始めの判定が決めた出発点の単元（「ここから」。lib/kobun/dojoLocal）
   dojoLessonDone: 'kobun.dojo.lessonDone',      // 文法道場: 「先生と学ぶ」レッスンを最後まで終えた単元の ID の一覧（lib/kobun/dojoLocal）
+  dojoTodayDone: 'kobun.dojo.todayDone',        // 文法道場: 今日の文法を終えた日と、その日の問題数・一段上がった意味の数（{date, n, promoted}。lib/kobun/todayGrammarData）
+  dojoLastText: 'kobun.dojo.lastText',          // 文法道場: 「教材で絞る」で最後に選んだ教材の ID（lib/kobun/todayGrammarData）
+  dojoRange: 'kobun.dojo.range',                // 文法道場: 問題の範囲（{kind:'all'}・{kind:'units',from,to}・{kind:'text',textId}。単語の kobun-wordRange に当たる。lib/kobun/dojoLocal・dojoRange）
   gardenRuns: 'kobun.garden.runs',              // 読解の庭: 教材ごとの分類の一覧・花が咲いた日・満開の日（lib/garden.ts）
   manabinaoshiTerms: 'kobun.manabinaoshi.terms', // 学び始め: 「文法用語になれる」48語の済んだカードと最初の正誤（lib/kobun/grammarTerms）
   rankingIneligible: 'kobun.ranking.ineligible', // ランキング: 参加できなかった時刻（ms。lib/ranking.ts。12時間は進みを送らない。参加は自動＝2026-12-09）
@@ -51,6 +54,7 @@ export const STORAGE_KEYS = {
   nanoCoach: 'kobun:nano-coach',
   cohort: 'kobun:cohort',                        // 所属コホート (学年・学校・クラス別教材セット)
   guest: 'kobun.guest',                          // お試し（ゲスト）の端末の印。?guest=1 で付く（lib/guest.ts）
+  noticeSeen: 'kobun.notice.seen',               // 変更の案内: 見た（見たことにした）案内の id の配列（lib/changeNotices.ts。バックアップで戻すと同じ案内を二度出さない）
 } as const;
 
 // Export/Import で扱うキー一覧 (上記 STORAGE_KEYS の値全部)

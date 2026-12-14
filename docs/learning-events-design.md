@@ -92,6 +92,9 @@ update learning_events set user_id = to_uid where user_id = from_uid;
 | vocab | answer | `word` : qid | format=`writing`、ctx.score | `src/App.tsx:1252` | CODEX |
 | vocab | answer | `word` : qid | format=`polysemy` | `src/App.tsx:1401` | CODEX |
 | grammar | answer | `drill` : drill.id | chosen=選択肢、format=ドリルの kind、ctx.role=本問/補助/再挑戦 | `src/components/grammar/DrillSession.tsx:99` | CODEX |
+| grammar | answer | `drill` : drill.id | 今日の文法のドリルの段は route=`today`（`DrillSession` の省略できる引数 route。省いたときは今までと同じ行。2026-12-14 段階1 W3） | `src/pages/GrammarToday.tsx` → `src/components/grammar/DrillSession.tsx` | — |
+| grammar | answer | `aux-meaning` : 語×意味の鍵（例 `jm:mu-1`。組み合わせの問題は最初の部分の鍵） | 助動詞の意味のカード。correct=全部の部分が正しいとき真、chosen=選んだ選択肢、format=`aux-card`、route=`today`／`review`／`text`、ctx.src（drill／manual／auto）・keys・partOk・text・token・no・drill・choices・box（答える前の箱）・first（その回でその鍵の最初の答えか）。srs_state・word_stats には鍵を qid として、その回の最初の答えだけ書く。カードの中のドリルではドリルの id を書かない（2026-12-14 段階1 W3） | `src/components/grammar/AuxCardSession.tsx`（中身は `src/lib/kobun/todayGrammar.ts` の `auxAnswerRecord`） | — |
+| grammar | open | `grammar-today` : `today` か `text:<教材ID>` | 今日の文法の1回を始めた。ctx.n（問題数）・drills・aux（2026-12-14 段階1 W3）。2026-12-14 入口の改訂 S2（X2）から、`/read/grammar`（問題の画面＝道場の入口）で1回分を組むたびに送る（開いたとき・「つづける」・範囲を変えたとき）。ctx.range＝その回の範囲（`all`／`units:<はじめの単元>-<おわりの単元>`／`text:<教材ID>`。`src/lib/kobun/dojoRange.ts` の `dojoRangeCtx`）。範囲は端末に覚える（`kobun.dojo.range`）だけで、DB には置かない | `src/pages/GrammarToday.tsx` | — |
 | grammar | answer | `reibun` : reibun.id | chosen | `src/pages/ReibunQuiz.tsx:131` | — |
 | grammar | answer | `drill` : drill.id | 「先生と学ぶ」の節の問い。ctx.mode=`lesson`、ctx.topic・section・choices（SRS・到達度には入れない。2026-11-15） | `src/components/grammar/LessonSession.tsx` | — |
 | grammar | answer | `lesson-q` : 単元ID:節:位置 | 今見せた表・接続の行からの1問。format=`lesson-quick`、ctx.prompt・section・choices | `src/components/grammar/LessonSession.tsx` | — |
@@ -111,7 +114,7 @@ update learning_events set user_id = to_uid where user_id = from_uid;
 
 ### 5.2 route（どこから）
 
-単語クイズの回答には、アプリの出題モードをそのまま入れる: `today`（今日の分）／`normal`（範囲指定）／`weak`（苦手）／`srs`（復習）／`focus`（語を絞った出題）。文法の回答は空。
+単語クイズの回答には、アプリの出題モードをそのまま入れる: `today`（今日の分）／`normal`（範囲指定）／`weak`（苦手）／`srs`（復習）／`focus`（語を絞った出題）。文法の回答は空。ただし今日の文法（2026-12-14）のドリルの段は `today`、助動詞の意味のカードは `today`（今日の文法）／`review`（道場の復習）／`text`（教材で絞る）。
 
 閲覧（`view`）には `route` を使わず、`ctx.from` に「直前に開いていたもの」（例 `text:azuma-kudari`）を自動で入れる。教材→単語カード、単語カード→本文 といった領域をまたぐ流れは、これと `session_id`・時刻の並びでたどる。リンク元の各画面は変更しない。
 
@@ -249,3 +252,11 @@ A と B は並行でき、どちらも CODEX の範囲に触れない。記録�
 2026-11-10 追記（ユーザー指示「これはどういう表？」「直して」「グラフもあるとよい」）: クラス別は、スマホでは1組ずつ縦に並べ、PC では列を 単語（使った人・回答数・正答率）／文法（同）／教材（開いた人）に分けた。組ごとに横棒4本（登録した人のうち 全体・単語・文法・教材 を使った割合。部品 `UsageBar`）。表の上に「登録は在籍数ではない・回答数は組の合計」と書いた。
 
 2026-11-11 追記（ユーザー指示「各クラスをタップすると、そのクラスの生徒が見えるように」「全体の利用者グラフも見たい。時系列の」）: 概況の下に折れ線グラフ「日ごとの使った人」を足した。「全体」はその日に単語・文法・教材のどれかを使った人で、同じ人は1人と数える（領域別の人数を足すと重なるので、日ごとに重複なく数える関数 `usage_daily_users` を migration 017 で足した。追加だけで既存の関数は変えない。API は `dayUsers` で返し、関数が無いときは領域別の線だけを描く）。記録の無い日は 0 人としてつなぐ。グラフに触れるとその日の人数が出る。クラス別は、組を押すとその組で使った生徒の表が開く（生徒別と同じ表。行を押すと範囲の内訳）。検証: 017 を PGlite で、行を取り出して手で数えた結果と一致（全員・一部の生徒・期間あり・空の配列・anon は実行不可・2回流しても同じ）。画面は作り物のデータでスマホ幅・PC幅とも確認。
+
+## 10.6 変更の案内は記録しない（2026-12-15）
+
+画面の作りを変えたとき、前から使っていた生徒に先生の吹き出しで一度だけ出す案内（`src/lib/changeNotices.ts`・`src/components/ChangeNotice.tsx`。最初の案内は文法道場の問題の画面）は、出した・閉じたを `logEvent` に送らない。
+
+- 学習の出来事ではない（§1 のねらい・§3 の原則は学習の分析）。`action` は `answer`／`view`／`open` の3つだけで、「出した」「閉じた」に当たるものが無い。
+- 送ると教員画面の数がずれる。`usage_by_area` などは領域ごとの出来事の数（操作数）を数えるので、文法の操作数に案内の分が混ざる。`view` にすると、次の閲覧の `ctx.from`（直前に開いていたもの）も案内に替わり、§5.2 の流れがたどれなくなる。
+- 見たかどうかは端末（localStorage `kobun.notice.seen`）だけに置く。誰が読んだかを知る必要が出たら、そのときに `target_type` を決めて（20字以内）ここに足す。

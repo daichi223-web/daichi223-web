@@ -35,19 +35,34 @@ export function manabiResultGuide(r: { passedNames: string[]; startStage: number
 }
 
 /**
- * 文法道場ホームの上の一言。カードの並び（つづきから→復習→ここから／どこから始める？）と同じことを言う。
- * dueCount＝今日の復習の数、lastTitle＝つづきの単元、startTitle＝学び始めの出発点（クリア前だけ）、beginner＝まだどの単元も解いていない。
+ * 文法道場ホームの「今日の文法」の主カードの下の一言（2026-12-14 文法道場 段階1 W5。設計 S1_sekkei.md 1.4 の表の文。下書き・教員未確認）。
+ * 状態（dojoHomeView.ts の state）ごとに、主カードと同じことを言う。画面では1つの吹き出しにまとめて出す。
+ *   a 初めて        … title＝最初の単元
+ *   b 学び始め済み  … title＝出発点の単元
+ *   c 続きがある    … title＝いまの単元（無ければ単元を選ぶ一言）
+ *   d 復習の期日    … due＝今日の復習の数（上限20）、review＝今日の文法にまぜた復習の数
+ *   e 今日の分を終えた
  */
-export function dojoHomeGuide(g: { dueCount: number; lastTitle: string | null; startTitle: string | null; beginner: boolean }): string[] {
-  const out: string[] = [];
-  if (g.dueCount > 0) out.push(`今日は復習が${g.dueCount}問。`);
-  const after = out.length > 0 ? "そのあと" : "";
-  if (g.lastTitle) out.push(`${after}${q(g.lastTitle)}のつづきをやろう。`);
-  else if (g.startTitle) out.push(`${after}出発点の${q(g.startTitle)}から始めよう。`);
-  else if (out.length > 0) out.push("まずはそこから。");
-  else if (g.beginner) out.push("どこから始めるか迷ったら、「どこから始める？」で確かめよう。");
-  else out.push("気になる単元を選んで、ドリルで確かめよう。");
-  return out;
+export function dojoHomeGuide(g: { state: "a" | "b" | "c" | "d" | "e"; title?: string | null; due?: number; review?: number }): string[] {
+  const title = g.title ?? null;
+  switch (g.state) {
+    case "a":
+      return title ? [`まずは${q(title)}から。`, "1問ずつ答えて、説明を読もう。"] : ["1問ずつ答えて、説明を読もう。"];
+    case "b":
+      return title ? [`出発点の${q(title)}から始めよう。`] : [];
+    case "c":
+      return title ? [`${q(title)}のつづきから。`] : ["気になる単元を選んで、ドリルで確かめよう。"];
+    case "d": {
+      const due = g.due ?? 0;
+      const review = g.review ?? 0;
+      if (due <= 0) return [];
+      if (review <= 0) return [`復習が${due}問あるよ。`];
+      if (review >= due) return [`復習が${due}問あるよ。`, "全部、今日の文法にまぜた。"];
+      return [`復習が${due}問あるよ。`, `${review}問は今日の文法にまぜた。`, "残りは「復習だけ」で。"];
+    }
+    case "e":
+      return ["今日はここまでで十分。", "もう少しやるなら、もう1回。"];
+  }
 }
 
 /**
@@ -71,7 +86,11 @@ function splitGuide(text: string): string[] {
   return (text.match(/[^。]+。?/g) ?? []).map((s) => s.trim()).filter(Boolean);
 }
 
-/** 単元名をかぎかっこで囲む。名前にかぎかっこが入っているとき（助動詞「けり」）は囲まない */
-function q(title: string): string {
+/**
+ * 単元名をかぎかっこで囲む。名前にかぎかっこが入っているとき（助動詞「けり」）は囲まない。
+ * 道場ホームの主カード（dojoHomeView.ts）も同じ関数を使う（2026-12-14 W5）
+ */
+export function quoteTitle(title: string): string {
   return title.includes("「") ? title : `「${title}」`;
 }
+const q = quoteTitle;

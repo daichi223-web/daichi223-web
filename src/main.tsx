@@ -57,6 +57,7 @@ const Manabinaoshi = lazy(() => import('./pages/Manabinaoshi.tsx'))
 const VocabDojoHome = lazy(() => import('./pages/VocabDojoHome.tsx'))
 const GrammarDojoReview = lazy(() => import('./pages/GrammarDojoReview.tsx'))
 const GrammarDojoTopic = lazy(() => import('./pages/GrammarDojoTopic.tsx'))
+const GrammarToday = lazy(() => import('./pages/GrammarToday.tsx')) // 文法道場の問題の画面（入口 /read/grammar。2026-12-14 段階1・入口の改訂 S2）
 const ReibunDict = lazy(() => import('./pages/ReibunDict.tsx'))
 const ReibunQuiz = lazy(() => import('./pages/ReibunQuiz.tsx'))
 const VocabPage = lazy(() => import('./pages/VocabPage.tsx'))
@@ -121,7 +122,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/kanni" element={<KanniTable />} />
           <Route path="/ranking" element={<RankingPage />} />
           <Route path="/garden" element={<GardenPage />} />
-          <Route path="/read/grammar" element={<GrammarDojoHome />} />
+          {/* 文法道場：/read/grammar は問題の画面（入口）、/read/grammar/list は単元の一覧（2026-12-14 入口の改訂 S2。固定の経路は :topicId より前） */}
+          <Route path="/read/grammar" element={<GrammarToday />} />
+          <Route path="/read/grammar/list" element={<GrammarDojoHome />} />
           <Route path="/manabinaoshi" element={<Manabinaoshi />} />
           <Route path="/tango-dojo" element={<VocabDojoHome />} />
           <Route path="/vocab" element={<VocabHome />} />
@@ -132,6 +135,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/read/grammar/reibun" element={<ReibunDict />} />
           <Route path="/read/grammar/reibun/quiz" element={<ReibunQuiz />} />
           <Route path="/read/grammar/review" element={<GrammarDojoReview />} />
+          {/* 古いリンク・ブックマーク用。GrammarToday が /read/grammar へ replace で移す（?text= は持っていく） */}
+          <Route path="/read/grammar/today" element={<GrammarToday />} />
           <Route path="/read/grammar/:topicId" element={<GrammarDojoTopic />} />
           <Route path="/read/vocab" element={<VocabPage />} />
         </Routes>

@@ -41,6 +41,16 @@ export interface DrillResult {
   saveFailed?: number;
 }
 
+/**
+ * 1問に答えた知らせ（DrillSession の onAnswered。2026-12-14 F2 追加）。saved は記録の保存の成否（失敗しても reject しない）。
+ * word_stats と srs_state の両方を書けたときだけ true、どちらかが失敗したら false（recordDrillAnswer が両方を待ち、
+ * どちらかの失敗で reject する。onSaveFailed・「保存できませんでした」と同じ決め方。6回目の確認 ①）
+ */
+export interface DrillAnswered {
+  drillId: string;
+  saved: Promise<boolean>;
+}
+
 /** 答えた直後の押し間違い（選択肢を押した指が、上がってきた答え合わせに当たる）で次へ進まないための待ち時間 */
 const NEXT_GUARD_MS = 350;
 
@@ -61,6 +71,8 @@ export function DrillSession({
   stats = {},
   preloadedTopic,
   onSaveFailed,
+  route,
+  onAnswered,
 }: {
   drills: GrammarDrill[];
   supportBank?: GrammarDrill[];
@@ -70,6 +82,10 @@ export function DrillSession({
   preloadedTopic?: GrammarTopic;
   /** 記録の保存に失敗するたびに、失敗した合計を知らせる（結果画面を出したあとに分かることもある） */
   onSaveFailed?: (failed: number) => void;
+  /** 学習の出来事の記録の route（今日の文法は `today`。2026-12-14 段階1 W3）。省いたときは今までと同じ行（route なし） */
+  route?: string;
+  /** 1問に答えた時点で1回だけ呼ぶ（手前の問題・もう一度も1問として。2026-12-14 F2 追加）。省いたときは今までと同じ */
+  onAnswered?: (a: DrillAnswered) => void;
 }) {
   const [idx, setIdx] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -179,11 +195,14 @@ export function DrillSession({
     logEvent({
       area: 'grammar', action: 'answer', targetType: 'drill', targetId: drill.id,
       correct: ok, chosen: choice, format: drill.kind,
+      ...(route ? { route } : {}),
       ctx: { topic: drill.topicId, role: step.role, choices: displayChoices },
     });
     // 保存は待たない。1回の回答につき1回だけ呼び、失敗しても自動では送り直さない
     // （途中まで書けていた場合に二重に数えるおそれがあるため）。失敗した数だけ覚えておく
-    void recordDrillAnswer(drill.id, ok)
+    const save = recordDrillAnswer(drill.id, ok);
+    onAnswered?.({ drillId: drill.id, saved: save.then(() => true, () => false) });
+    void save
       .catch(() => {
         saveFailedRef.current += 1;
         setSaveFailed(saveFailedRef.current);
