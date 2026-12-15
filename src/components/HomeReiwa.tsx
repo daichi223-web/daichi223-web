@@ -30,7 +30,7 @@ import { PostName } from '@/components/noble/KanshokuPicker';
 //  1. ヘッダ: kobun. + 日付 + 単語帳件数 (🔥)
 //  2. Today's Quest カード: 「今日の分」1ボタン（おかえり語→今日の復習→範囲から補充、で約10問）
 //  3. 4 タイル: 単語（クイズ） / 単語一覧（/vocab） / 読解 / 文法道場
-//     （その下に 苦手復習 の1行、学び始め の1行。学習履歴 / テーマの行は 2026-11-15 に外した。単語帳のショートカットは 2026-10-13 にユーザー指示で外した。
+//     （その下に 苦手復習｜学び始め の小さいボタン2つ、みんなの都 の1行。学習履歴 / テーマの行は 2026-11-15 に外した。単語帳のショートカットは 2026-10-13 にユーザー指示で外した。
 //      多義語タイルは 2026-11-06 に外した＝クイズ画面の「多義語モード」タブから行ける。苦手復習は同日にタイルから1行へ）
 //  4. 気になってる単語: localStorage の単語帳から最新 5 件
 //  （テーマピッカーへの誘導は 2026-11-15 に外した。右上の 🎨 から開ける）
@@ -395,41 +395,34 @@ export default function HomeReiwa({
         />
       </div>
 
-      {/* 苦手復習（2026-11-06 にタイルから1行へ。苦手が無いときは押せない） */}
-      <button
-        type="button"
-        onClick={() => weakWordsCount > 0 && onStartReview()}
-        disabled={weakWordsCount === 0}
-        className="w-full block bg-rw-paper border border-rw-rule rounded-2xl px-4 py-3 mb-2.5 hover:border-rw-ink-soft transition text-rw-ink text-left disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-rw-rule"
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-xl">🔁</span>
-          <span className="font-black text-rw-ink tracking-tight flex-1">苦手復習</span>
-          <span className="text-[11px] font-bold text-rw-ink-soft">
+      {/* 苦手復習と学び始めは横に並べた小さいボタン（2026-12-15 ユーザー指示「横に並べて。ボタン小さくていい」）。
+          苦手復習は苦手が無いときは押せない。学び始めは、どこから始めればいいかわからない生徒の入口（旧名 学び直し） */}
+      <div className="grid grid-cols-2 gap-2.5 mb-2.5">
+        <button
+          type="button"
+          onClick={() => weakWordsCount > 0 && onStartReview()}
+          disabled={weakWordsCount === 0}
+          className="flex items-center gap-2 min-h-[44px] bg-rw-paper border border-rw-rule rounded-xl px-3 py-2 hover:border-rw-ink-soft transition text-rw-ink text-left disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:border-rw-rule"
+        >
+          <span aria-hidden>🔁</span>
+          <span className="flex-1 text-sm font-black tracking-tight whitespace-nowrap">苦手復習</span>
+          <span className="text-[11px] font-bold text-rw-ink-soft whitespace-nowrap">
             {weakWordsCount > 0 ? `${weakWordsCount}語` : 'まだなし'}
           </span>
-          <span className="text-rw-ink-soft text-sm">▸</span>
-        </div>
-      </button>
+        </button>
+        <Link
+          to="/manabinaoshi"
+          className="flex items-center gap-2 min-h-[44px] bg-rw-paper border border-rw-rule rounded-xl px-3 py-2 hover:border-rw-ink-soft transition no-underline text-rw-ink"
+          style={{ textDecoration: 'none' }}
+        >
+          <span aria-hidden>🧭</span>
+          <span className="flex-1 text-sm font-black tracking-tight whitespace-nowrap">学び始め</span>
+          <span aria-hidden className="text-rw-ink-soft text-sm">→</span>
+        </Link>
+      </div>
 
       {/* みんなの平安京（2026-12-15 ユーザー指示。代みんなで造る京都の段階と自分の今週の数。順位は出さない。押すと /ranking） */}
       <HomeKyotoRow />
-
-      {/* 学び始め（どこから始めればいいかわからない生徒の入口。旧名 学び直し） */}
-      <Link
-        to="/manabinaoshi"
-        className="block bg-rw-paper border border-rw-rule rounded-2xl px-4 py-3 mb-2.5 hover:border-rw-ink-soft transition no-underline text-rw-ink"
-        style={{ textDecoration: 'none' }}
-      >
-        <div className="flex items-center gap-3">
-          <span className="text-xl">🧭</span>
-          <span className="flex-1 min-w-0">
-            <span className="block font-black text-rw-ink tracking-tight">学び始め</span>
-            <span className="block text-[11px] font-bold text-rw-ink-soft truncate">10問くらい答えて、どこから始めればいいかがわかる</span>
-          </span>
-          <span className="text-rw-ink-soft text-sm">→</span>
-        </div>
-      </Link>
 
       {/* 学習履歴・テーマの行は 2026-11-15 に外した（ユーザー指示「ホーム画面に学習履歴とテーマはなくてもいい」）。
           学習履歴は上の肖像・位階名をタップ、テーマは右上の 🎨 から開ける */}

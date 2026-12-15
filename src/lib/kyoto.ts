@@ -172,20 +172,28 @@ export function kyotoNow(t: KyotoTally, nowMs: number = Date.now()): KyotoNow {
   };
 }
 
-/** ホームの1行の字。造っている段階と残り（問題数・人数の足りない方だけ） */
-export function kyotoLine(v: KyotoView): { head: string; lack: string | null } {
-  if (!v.current) return { head: `${KYOTO_STAGES[KYOTO_STAGES.length - 1].done}`, lack: null };
+/**
+ * ホームの1行の字。造っている段階と残り（足りない方だけ、1つ1行）。
+ * 画面の字は「正解」と「人」で言う（2026-12-15 ユーザー「材木とかの表現がわかりにくい。正解数だってことが分かるように」）
+ */
+export function kyotoLine(v: KyotoView): { head: string; lack: string[] } {
+  if (!v.current) return { head: `${KYOTO_STAGES[KYOTO_STAGES.length - 1].done}`, lack: [] };
   const head = v.current.doing ?? `${v.current.name}を造っている`;
   const parts: string[] = [];
-  if (v.lackTotal > 0) parts.push(`あと ${v.lackTotal.toLocaleString("ja-JP")}問`);
-  if (v.lackPeople > 0) parts.push(`あと ${v.lackPeople}人が${v.current.each}問ずつ`);
-  // 材木も大工もそろい、あとは材木を使い終えるのを待つだけ（kyotoNow の view のときだけ）
-  return { head, lack: parts.length ? parts.join("・") : "材木も大工もそろった" };
+  if (v.lackTotal > 0) parts.push(`みんなで あと ${v.lackTotal.toLocaleString("ja-JP")}問 正解`);
+  if (v.lackPeople > 0) parts.push(`${v.current.each.toLocaleString("ja-JP")}問以上 正解した人が あと ${v.lackPeople}人`);
+  // 数も人もそろい、あとは日の入りまでに建て終えるのを待つだけ（kyotoNow の view のときだけ）
+  return { head, lack: parts.length ? parts : ["正解数も人数もそろった"] };
 }
 
 /** いまの都（造っている段階の都。全部できたら最後の都） */
 export function kyotoCapital(v: KyotoView): KyotoCapital {
   return (v.current ?? KYOTO_STAGES[KYOTO_STAGES.length - 1]).capital;
+}
+
+/** 完成した段階が built 個のときの都（「あゆみ」用。最後の段階が建った所まではその都） */
+export function kyotoBefore(built: number): KyotoCapital {
+  return KYOTO_STAGES[Math.max(0, built - 1)].capital;
 }
 
 /** 入学年度（4月はじまりの年度 − 学年 + 1）。JST で数える */

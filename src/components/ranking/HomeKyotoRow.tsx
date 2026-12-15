@@ -7,7 +7,7 @@
  * 先生（「先生には見えない？」「みたい。」）には、自分の学校の1〜3年の代のうち1つ（「先生は並べてではなくて選んで表示」）。
  * 上の学年の札で選び、端末が覚える（lib/ranking.ts の pickHomeCohort）。今週の数の代わりに入学年度と学年。
  * 押すと都の地図（/kyoto。pages/KyotoPage.tsx。「みんなの頑張り」へはそこから）。段階の決まりは lib/kyoto.ts、読み込みは hooks/useHomeSummary.ts。
- * 段階は、その時刻までに使い終えた材木で決まる（lib/kyoto.ts の kyotoNow。地図と同じ）。たまっている材木（1問正解＝1本）があれば本数を足す。
+ * 段階は、その時刻までに使い終えた材木で決まる（lib/kyoto.ts の kyotoNow。地図と同じ）。まだ建設に使っていない正解があれば、その数を足す（字は「材木」でなく「正解」。ユーザー「正解数だってことが分かるように」）。
  * お試しの端末・出せない端末（未登録・学年の無い登録）には出さない。
  */
 import { useState, type ReactNode } from "react";
@@ -106,14 +106,17 @@ function Row({
             <span className="block font-black text-rw-ink tracking-tight leading-snug">
               {line.head}
             </span>
-            {line.lack && (
-              <span className="block text-[11px] font-bold text-rw-ink-soft leading-snug">
-                {line.lack}
+            {line.lack.map((s) => (
+              <span
+                key={s}
+                className="block text-[11px] font-bold text-rw-ink-soft leading-snug"
+              >
+                {s}
               </span>
-            )}
+            ))}
             {wood > 0 && (
               <span className="block text-[11px] font-black text-rw-primary leading-snug">
-                材木 {wood.toLocaleString("ja-JP")}本 たまっている
+                正解 {wood.toLocaleString("ja-JP")}問ぶんを これから建てる
               </span>
             )}
           </span>

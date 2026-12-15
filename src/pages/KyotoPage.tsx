@@ -1,13 +1,14 @@
 /**
  * みんなの都の地図（/kyoto。2026-12-15 ユーザー指示「どんどん完成していく地図」「町を作る系のゲームを参考にして」→ 斜め見下ろしの試作に「いい感じ」）。
  * 代（同じ学校・同じ入学年度）の正解数で平城京 → 平安京が育つ。入口はホームの「みんなの平城京」の行。順位・ほかの人の数・名前は出さない。
- * - 条件の2つを建設の言葉で見せる：問題数＝材木（1問正解で1本）、each 問に届いた人＝大工。段階の決まりは lib/kyoto.ts
+ * - 条件の2つは、みんなの正解数と、each 問以上正解した人の数。画面の字は「材木・大工」でなく「正解・人」（ユーザー「材木とかの表現がわかりにくい」）。絵では材木の山と大工。段階の決まりは lib/kyoto.ts
  * - 「建設ゲームみたいに単語をとくと材料がたまるようにできる？」「人が働き始める時間に材料を消費して建設始める」「たまった材料は、一日で消費して建築する」
  *   「現実の時間とリンクさせて」：前の日の出から今日の日の出までにみんなが正解した数が今日の材木で、日の出から日の入りまでに使い切る
  *   （lib/kyoto.ts の kyotoNow）。時刻は今の時刻を当時の言い方で出し、日の出・日の入りは『延喜式』の表（lib/jikoku.ts）。夜に開けば夜の都が見える
  * - 段階が完成したら知らせる（見ていない間の完成も1回だけ。見終えた段階の数は端末が覚える）
  * - 「朱雀門とか、唐招提寺とか、タップすると説明出るようにしたい」：名札・建物・まだの雲・朱雀大路を押すと、下の札が説明に替わる（lib/miyako/guide.ts）
- * - 平安京へ移ったあとも、でき上がった平城京を見られる
+ * - 「できたところまでの過程は確認できるようにして」：「あゆみ」で、都づくりの前から今の段階までを1段ずつ見返せる（再生・つまみ・前後）。
+ *   平安京へ移ったあとの平城京も、ここで見る
  * 描画は lib/miyako/（art＝絵の部品、world＝置き場所、scene＝canvas と指の動き）。
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -27,6 +28,7 @@ import {
 } from "@/lib/ranking";
 import {
   KYOTO_STAGES,
+  kyotoBefore,
   kyotoCapital,
   kyotoLine,
   kyotoNow,
@@ -40,6 +42,7 @@ import {
 import { hourJst, jikoku, sunHours, sunrises } from "@/lib/jikoku";
 import { MiyakoScene, drawSite, type Clock } from "@/lib/miyako/scene";
 import { guideOf } from "@/lib/miyako/guide";
+import { DAIRI, dairiProgress } from "@/lib/miyako/dairi";
 import { CAPS, SITES, siteOfStage, type WorldState } from "@/lib/miyako/world";
 
 const SERIF = { fontFamily: '"Noto Serif JP", "Yu Mincho", serif' };
@@ -53,6 +56,8 @@ const hhmm = (h: number) => {
 };
 /** 時計と進みを進める間隔 */
 const TICK_MS = 15e3;
+/** 「あゆみ」の再生で、1段を見せる時間 */
+const STEP_MS = 2200;
 
 export default function KyotoPage() {
   const { summary, state, reload } = useHomeSummary();
@@ -167,7 +172,10 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     [hour, rise, set, working],
   );
   const nowCapital = kyotoCapital(view);
-  const [old, setOld] = useState(false); // でき上がった平城京を見ている
+  const bldgDone = dairiProgress(Math.min(wood, men)).done;
+  const [back, setBack] = useState<number | null>(null); // 「あゆみ」で見ている所（完成した段階の数。null＝今の都）
+  const [playing, setPlaying] = useState(false);
+  const old = back !== null;
   const [sheet, setSheet] = useState(false);
   const [news, setNews] = useState<KyotoStage | null>(null);
   const [spot, setSpot] = useState<string | null>(null); // 説明を出している名所
@@ -175,20 +183,14 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const mini = useRef<HTMLCanvasElement>(null);
   const scene = useRef<MiyakoScene | null>(null);
 
-  const capital: KyotoCapital = old ? "平城京" : nowCapital;
+  const capital: KyotoCapital = old ? kyotoBefore(back) : nowCapital;
   const stock = today > 0 ? left / today : 0;
   const world = useMemo<WorldState>(
     () =>
-      old
-        ? {
-            capital: "平城京",
-            built: CAPS["平城京"].last,
-            wood: 1,
-            men: 1,
-            stock: 0,
-          }
+      back !== null
+        ? { capital: kyotoBefore(back), built: back, wood: 0, men: 0, stock: 0 }
         : { capital: nowCapital, built: view.built, wood, men, stock },
-    [old, nowCapital, view.built, wood, men, stock],
+    [back, nowCapital, view.built, wood, men, stock],
   );
 
   // 地図は1回だけ作り、進みが変わったら中身を替える
@@ -217,6 +219,38 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   }, [world]);
   useEffect(() => scene.current?.setClock(clock), [clock]);
 
+  // あゆみ：見ている段階で建ったものへ寄る（都が移った・大路が通ったなど、場所が1つでない段階は全体）
+  useEffect(() => {
+    if (back === null) return;
+    const stage = KYOTO_STAGES[back - 1];
+    const s = stage && siteOfStage(stage.id, kyotoBefore(back));
+    if (s) scene.current?.lookSite(s);
+    else scene.current?.lookAll();
+  }, [back]);
+  useEffect(() => {
+    if (!playing || back === null) return;
+    if (back >= view.built) {
+      setPlaying(false);
+      return;
+    }
+    const id = window.setTimeout(() => {
+      setSpot(null);
+      setBack(back + 1);
+    }, STEP_MS);
+    return () => window.clearTimeout(id);
+  }, [playing, back, view.built]);
+  const walk = (b: number, play = false) => {
+    setSpot(null);
+    setBack(b);
+    setPlaying(play);
+  };
+  const toNow = () => {
+    setSpot(null);
+    setBack(null);
+    setPlaying(false);
+    scene.current?.lookHome();
+  };
+
   // 完成の知らせ：この端末で見終えた段階より進んでいたら1回だけ（初めて見る代は知らせない）
   const [told] = useState(() => ({
     built: readKyotoSeen(entryYear) ?? view.built,
@@ -244,7 +278,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
         ref={cv}
         data-no-pull
         role="img"
-        aria-label={`みんなの${capital}の地図。${old ? "でき上がった都" : kyotoLine(view).head}`}
+        aria-label={`みんなの${capital}の地図。${old ? walkText(back) : kyotoLine(view).head}`}
         className="absolute inset-0 w-full h-full cursor-grab"
         style={{ touchAction: "none" }}
       />
@@ -267,7 +301,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
               みんなの{capital}
             </h1>
             <p className="text-[11px] font-bold text-rw-ink-soft whitespace-nowrap">
-              {n(tally.members)}人で {n(tally.total)}問　{who}
+              {n(tally.members)}人で {n(tally.total)}問正解　{who}
             </p>
           </div>
           <button
@@ -292,16 +326,13 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
           className="rounded-md border-2 border-rw-paper shadow pointer-events-none"
           style={{ width: 112, height: 66 }}
         />
-        {nowCapital === "平安京" && (
+        {view.built > 0 && (
           <button
             type="button"
-            onClick={() => {
-              setSpot(null);
-              setOld((v) => !v);
-            }}
-            className="rounded-md border border-rw-rule bg-rw-paper px-2.5 py-2 text-[12px] font-black"
+            onClick={() => (old ? toNow() : walk(0, true))}
+            className="min-h-[44px] rounded-md border border-rw-rule bg-rw-paper px-3 text-[13px] font-black"
           >
-            {old ? "平安京へ戻る" : "平城京を見る"}
+            {old ? "今の都へ" : "あゆみを見る"}
           </button>
         )}
       </div>
@@ -318,11 +349,11 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
         </span>
         <span className="block text-[11px] font-bold text-rw-ink-soft">
           {working
-            ? "普請中"
+            ? "工事中"
             : !view.current
               ? "都は完成"
               : hour >= rise && hour < set
-                ? "材木待ち"
+                ? "正解待ち"
                 : `仕事は日の出 ${hhmm(hourJst(sunrises(nowMs).next))}から`}
         </span>
       </p>
@@ -355,8 +386,26 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             key={spot}
             capital={capital}
             name={spot}
-            built={old ? CAPS["平城京"].last : view.built}
+            built={back ?? view.built}
+            bldgDone={old ? 0 : bldgDone}
+            onLook={() => {
+              const s = siteOfStage("dairi", "平安京");
+              if (s) scene.current?.lookSite(s);
+              setSpot(null);
+            }}
             onClose={() => setSpot(null)}
+          />
+        ) : old ? (
+          <WalkCard
+            at={back}
+            max={view.built}
+            playing={playing}
+            onPick={(b) => walk(b)}
+            onPlay={() =>
+              playing
+                ? setPlaying(false)
+                : walk(back >= view.built ? 0 : back, true)
+            }
           />
         ) : (
           <NowCard
@@ -367,7 +416,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             left={left}
             next={next}
             quiz={!teacher}
-            onFocus={() => (old ? setOld(false) : scene.current?.lookHome())}
+            onFocus={() => scene.current?.lookHome()}
           />
         )}
       </div>
@@ -380,6 +429,10 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
           onGo={(s) => {
             setSheet(false);
             go(s);
+          }}
+          onWalk={(b) => {
+            setSheet(false);
+            walk(b);
           }}
         />
       )}
@@ -448,9 +501,12 @@ function Bar({
   rest: string;
 }) {
   return (
-    <div className="grid grid-cols-[34px_1fr_92px] items-center gap-2 mt-1.5 text-[13px] font-black">
-      <span>{name}</span>
-      <span className="relative h-3 rounded-sm overflow-hidden bg-rw-rule">
+    <div className="mt-1.5 text-[13px] font-black">
+      <span className="flex items-baseline justify-between gap-2">
+        <span>{name}</span>
+        <span className="whitespace-nowrap">{rest}</span>
+      </span>
+      <span className="relative mt-0.5 block h-2.5 rounded-sm overflow-hidden bg-rw-rule">
         <span
           className="absolute inset-y-0 left-0 opacity-45"
           style={{ width: `${waiting * 100}%`, background: color }}
@@ -460,7 +516,6 @@ function Bar({
           style={{ width: `${value * 100}%`, background: color }}
         />
       </span>
-      <span className="text-right">{rest}</span>
     </div>
   );
 }
@@ -470,10 +525,16 @@ function SpotCard({
   capital,
   name,
   built,
+  bldgDone,
+  onLook,
   onClose,
 }: {
   capital: KyotoCapital;
   name: string;
+  /** 造っている内裏の、でき上がった棟の数 */
+  bldgDone: number;
+  /** 1棟ずつ見られる所まで寄る */
+  onLook: () => void;
   /** 完成した段階の数 */
   built: number;
   onClose: () => void;
@@ -481,8 +542,11 @@ function SpotCard({
   const g = guideOf(capital, name);
   const [open, setOpen] = useState(false);
   if (!g) return null;
+  // 内裏の1棟なら、何番目に建つか
+  const nth = capital === "平安京" ? DAIRI.findIndex((b) => b.name === name) : -1;
   const id =
     SITES.find((s) => s.cap === capital && s.name === name)?.id ??
+    (nth >= 0 ? "dairi" : undefined) ??
     (name === "朱雀大路" ? CAPS[capital].road : CAPS[capital].sento);
   const no = KYOTO_STAGES.findIndex((s) => s.id === id) + 1;
   return (
@@ -506,12 +570,16 @@ function SpotCard({
             </span>
           )}
         </h2>
-        {no > built && (
+        {no > built && !(no === built + 1 && nth >= 0 && nth < bldgDone) && (
           <span
             className="mt-1 shrink-0 text-[12px] font-black"
             style={{ color: SHU }}
           >
-            {no === built + 1 ? "工事中" : `${no}番目に造る`}
+            {no !== built + 1
+              ? `${no}番目に造る`
+              : nth > bldgDone
+                ? "これから建てる"
+                : "工事中"}
           </span>
         )}
         <button
@@ -528,6 +596,15 @@ function SpotCard({
         <p className="mt-1.5 text-[12px] leading-relaxed text-rw-ink-soft">
           <span className="font-black">今</span>　{g.now}
         </p>
+      )}
+      {name === "内裏" && no <= built + 1 && (
+        <button
+          type="button"
+          onClick={onLook}
+          className="mt-1 mr-4 min-h-[44px] text-[13px] font-black underline underline-offset-4"
+        >
+          建物をひとつずつ見る
+        </button>
       )}
       {g.more && (
         <>
@@ -559,6 +636,68 @@ function SpotCard({
           )}
         </>
       )}
+    </section>
+  );
+}
+
+/** 「あゆみ」で見ている所の一言 */
+const walkText = (built: number): string =>
+  KYOTO_STAGES[built - 1]?.done ?? "都づくりが始まる前";
+
+/** あゆみ：都づくりの前から今までを、1段ずつ見返す */
+function WalkCard({
+  at,
+  max,
+  playing,
+  onPick,
+  onPlay,
+}: {
+  at: number;
+  max: number;
+  playing: boolean;
+  onPick: (built: number) => void;
+  onPlay: () => void;
+}) {
+  const step = "shrink-0 w-11 h-11 rounded-lg border border-rw-rule text-base font-black disabled:opacity-35";
+  return (
+    <section
+      className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      style={{ borderTop: `3px solid ${KIN}` }}
+      data-testid="kyoto-walk"
+    >
+      <p className="text-[12px] font-black" style={{ color: SHU }}>
+        都のあゆみ {at}/{max}
+      </p>
+      <p className="mt-0.5 text-lg font-black leading-snug" style={SERIF} aria-live="polite">
+        {walkText(at)}
+      </p>
+      <input
+        type="range"
+        min={0}
+        max={max}
+        value={at}
+        onChange={(e) => onPick(Number(e.target.value))}
+        aria-label="見る段階"
+        aria-valuetext={walkText(at)}
+        className="mt-1 block w-full h-11"
+        style={{ accentColor: SHU }}
+      />
+      <div className="flex items-center gap-2">
+        <button type="button" className={step} aria-label="前の段階" disabled={at <= 0} onClick={() => onPick(at - 1)}>
+          ‹
+        </button>
+        <button
+          type="button"
+          onClick={onPlay}
+          className="flex-1 h-11 rounded-lg text-sm font-black text-white"
+          style={{ background: SHU }}
+        >
+          {playing ? "止める" : at >= max ? "はじめから再生" : "再生"}
+        </button>
+        <button type="button" className={step} aria-label="次の段階" disabled={at >= max} onClick={() => onPick(at + 1)}>
+          ›
+        </button>
+      </div>
     </section>
   );
 }
@@ -617,25 +756,36 @@ function NowCard({
             </span>
           </button>
           <Bar
-            name="材木"
+            name="みんなの正解数"
             value={wood}
             waiting={gathered}
             color={KIN}
             rest={
-              view.lackTotal > 0 ? `あと ${n(view.lackTotal)}本` : "そろった"
+              view.lackTotal > 0 ? `あと ${n(view.lackTotal)}問` : "そろった"
             }
           />
           <Bar
-            name="大工"
+            name={`${n(c.each)}問以上 正解した人`}
             value={men}
             color="#6f8f73"
             rest={
               view.lackPeople > 0 ? `あと ${n(view.lackPeople)}人` : "そろった"
             }
           />
-          <p className="mt-2 text-[12px] text-rw-ink-soft">
-            1問正解で材木1本。合わせて{n(c.each)}問で大工になる
-          </p>
+          {c.id === "dairi" && (
+            <p className="mt-2 text-[13px] font-black" data-testid="kyoto-bldg">
+              {DAIRI.length}棟のうち{dairiProgress(Math.min(wood, men)).done}
+              棟ができた。いまは
+              {
+                DAIRI[
+                  Math.min(
+                    DAIRI.length - 1,
+                    dairiProgress(Math.min(wood, men)).done,
+                  )
+                ].name
+              }
+            </p>
+          )}
         </>
       )}
       {c && (left > 0 || next > 0) && (
@@ -646,12 +796,12 @@ function NowCard({
         >
           {left > 0 && (
             <span className="block">
-              今日の材木 残り {n(left)}本（日の入りまで）
+              いま工事に使っている正解 残り{n(left)}問ぶん
             </span>
           )}
           {next > 0 && (
             <span className="block">
-              たまった材木 {n(next)}本（次の日の出から使う）
+              新しい正解 {n(next)}問ぶんは 次の日の出から使う
             </span>
           )}
         </p>
@@ -661,7 +811,7 @@ function NowCard({
           to="/"
           className="mt-2 block rounded-lg border-2 border-rw-rule px-3 py-2 text-center text-[13px] font-black text-rw-ink no-underline"
         >
-          クイズで材木をためる ›
+          クイズに正解して都を造る ›
         </Link>
       )}
     </section>
@@ -711,11 +861,14 @@ function StageSheet({
   capital,
   onClose,
   onGo,
+  onWalk,
 }: {
   view: KyotoView;
   capital: KyotoCapital;
   onClose: () => void;
   onGo: (s: KyotoStage) => void;
+  /** でき上がったときの都を「あゆみ」で見る（完成した段階の数） */
+  onWalk: (built: number) => void;
 }) {
   const now = useRef<HTMLLIElement>(null);
   // 一覧の中だけを送る（scrollIntoView は画面ごと動かす）
@@ -768,13 +921,13 @@ function StageSheet({
                   {s.capital} {s.name}
                   {cur && "（工事中）"}
                 </span>
-                {can && (
+                {(done || can) && (
                   <button
                     type="button"
-                    onClick={() => onGo(s)}
+                    onClick={() => (done ? onWalk(i + 1) : onGo(s))}
                     className="px-2 py-1 text-[12px] font-bold text-rw-ink-soft"
                   >
-                    見に行く ›
+                    {done ? "できたとき ›" : "見に行く ›"}
                   </button>
                 )}
               </li>

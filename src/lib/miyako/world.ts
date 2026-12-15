@@ -26,6 +26,7 @@ import {
   poly,
   roof,
   sakura,
+  shrink,
   spr,
   tana,
   wallSeg,
@@ -36,8 +37,22 @@ import {
   type Sprite,
 } from "./art";
 
-/** 絵の控えの鍵・範囲・描き方 */
-type Art = readonly [string, Rect, () => void];
+import {
+  DAIRI,
+  DAIRI_R,
+  INNER,
+  KAIRO_AT,
+  NANTEI,
+  NORTH_YARDS,
+  TAG_FIRST,
+  WATARI,
+  at as dairiPt,
+  dairiProgress,
+  rectOf,
+} from "./dairi";
+
+/** 絵の控えの鍵・範囲・描き方・細かさ */
+type Art = readonly [string, Rect, () => void, number?];
 export type Site = {
   cap: KyotoCapital;
   id: string;
@@ -51,6 +66,8 @@ export type Site = {
   fest?: boolean;
   open?: boolean;
   parts?: readonly (readonly [number, number, Art])[];
+  /** 1棟ずつ建てて、1棟ずつ説明が出る所（内裏） */
+  bldg?: boolean;
   trees?: number;
   palace?: readonly Rect[];
   /** 都から遠い所。手前に雲を置き、方角だけ合わせて近くに描く */
@@ -85,8 +102,12 @@ export type Item = {
   rise?: number;
   hw?: number;
   hd?: number;
+  /** 縮めて描いた建物の倍率（shrink） */
+  rk?: number;
   /** その場で働く人 */
   hito?: readonly [number, number];
+  /** 人の大きさ（内裏は実寸なので小さく） */
+  hs?: number;
   ham?: number;
   /** 道を歩く人・牛車 */
   walk?: Walk;
@@ -105,7 +126,10 @@ export type Cloud = {
   seed: number;
   t: string;
 };
-export type Label = { p: Pt; t: string; now: boolean };
+/** min＝この大きさ以上に寄ったときだけ出す小さい名札、max＝そこまで寄ったら消す */
+export type Label = { p: Pt; t: string; now: boolean; min?: number; max?: number };
+/** 内裏の1棟ずつの名札と説明が出る大きさ */
+export const BLDG_SCALE = 1.7;
 type Ground = { r: Rect; c: string } | { r: Rect; pond: number };
 type Cap = {
   first: number;
@@ -307,19 +331,9 @@ export const SITES: readonly Site[] = [
     cap: "平安京",
     id: "dairi",
     name: "内裏",
-    r: [17.1, 1.2, 18.9, 3.5],
-    wall: true,
-    yard: "#f8f3e6",
-    parts: [
-      [18, 1.9, H(1.05, 0.6, { wz: 12, rh: 20, ...HIWA })],
-      [17.4, 2.75, H(0.3, 0.75, { wz: 9, rh: 11, pz: 3, ...HIWA })],
-      [18.6, 2.75, H(0.3, 0.75, { wz: 9, rh: 11, pz: 3, ...HIWA })],
-    ],
-    trees: 0,
-    fl: [
-      [17.75, 2.6],
-      [18.25, 2.6],
-    ],
+    r: DAIRI_R,
+    yard: "#f3e9cc",
+    bldg: true,
   },
   {
     cap: "平安京",
@@ -478,6 +492,18 @@ export const kamoAt = (cap: Cap, y: number): number => {
   const t = Math.max(0, Math.min(1, (y - a[1]) / (b[1] - a[1])));
   return a[0] + (b[0] - a[0]) * t;
 };
+
+/** 縮めて描く絵（k 倍で描いて 1/k に） */
+const small = (k: number, [key, b, fn]: Art): Art => [
+  `s${k}${key}`,
+  [b[0] / k, b[1] / k, b[2] / k, b[3] / k],
+  () => shrink(k, fn),
+  3 * k,
+];
+/** 内裏の絵の縮め方 */
+const DK = 4;
+const DH = (r: Rect, o: HallOpts): Art =>
+  small(DK, H(+((r[2] - r[0]) * DK).toFixed(2), +((r[3] - r[1]) * DK).toFixed(2), { ov: 0.08, ...o }));
 
 const inR = (r: Rect, x: number, y: number, m = 0): boolean =>
   x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m;
@@ -655,7 +681,125 @@ export function makeWorld(st: WorldState): World {
     if (gap === undefined) add((a + c) / 2, d, MON, (a + c) / 2 + d + 0.05);
   };
 
+  /** 内裏：f まで建てた所（1 なら全部）。外郭の築地は初めからある */
+  const drawDairi = (f: number) => {
+    const { done, now } = dairiProgress(f);
+    const tags: Label[] = [];
+    for (const r of NORTH_YARDS) ground.push({ r, c: "#efe2bd" });
+    if (done > 0) ground.push({ r: NANTEI, c: "#fffaf0" });
+    /** 辺に沿って、長さ step の絵を並べる（gaps＝門の所は空ける） */
+    const along = (
+      r: Rect,
+      sides: string,
+      step: number,
+      art: (len: number, dir: "x" | "y") => Art,
+      center: boolean,
+      gaps: readonly Rect[],
+    ) => {
+      const [a, b, c, d] = r;
+      for (const [k, x, y, len, dir] of [
+        ["n", a, b, c - a, "x"],
+        ["w", a, b, d - b, "y"],
+        ["e", c, b, d - b, "y"],
+        ["s", a, d, c - a, "x"],
+      ] as const) {
+        if (!sides.includes(k)) continue;
+        const m = Math.round(len / step),
+          l = len / m;
+        for (let i = 0; i < m; i++) {
+          const X = dir === "x" ? x + l * (i + 0.5) : x,
+            Y = dir === "x" ? y : y + l * (i + 0.5);
+          if (gaps.some((g) => inR(g, X, Y, 0.01))) continue;
+          if (center) add(X, Y, art(l, dir));
+          else add(dir === "x" ? X - l / 2 : X, dir === "x" ? Y : Y - l / 2, art(l, dir), X + Y);
+        }
+      }
+    };
+    const gateRects = DAIRI.filter((g) => g.kind).map((g) => rectOf(g.px));
+    const tsuiji = (len: number, dir: "x" | "y"): Art =>
+      small(3, [
+        `wall${dir}${(len * 3).toFixed(2)}`,
+        [-34, -24, 34, 24],
+        () => wallSeg(len * 3, dir),
+      ]);
+    along(DAIRI_R, "nwes", 0.12, tsuiji, false, gateRects);
+    for (const r of NORTH_YARDS) along(r, r[2] > 18.7 ? "ws" : "wes", 0.12, tsuiji, false, []);
+    if (done > KAIRO_AT)
+      along(
+        INNER,
+        "nwes",
+        0.25,
+        (len, dir) => {
+          const w = dir === "x" ? len : 0.075,
+            d = dir === "x" ? 0.075 : len;
+          return DH([0, 0, w, d], { ov: 0.02, ins: 0, wz: 10, rh: 9, pz: 3, up: 0, ...HIWA });
+        },
+        true,
+        gateRects,
+      );
+    const art = (b: (typeof DAIRI)[number], r: Rect): Art => {
+      if (b.kind === "outer" || b.kind === "gate") {
+        const roofC = b.kind === "gate" ? HIWA : {};
+        return DH(r, { ov: 0.1, wz: 16, rh: 13, pz: 4, ...roofC });
+      }
+      const main = b.name === "紫宸殿";
+      return DH(r, { wz: main ? 17 : 12, rh: main ? 24 : 15, pz: main ? 8 : 4, post: main ? C.shu : C.ki, ...HIWA });
+    };
+    DAIRI.forEach((b, i) => {
+      if (i > done || (i === done && now <= 0)) return;
+      const r = rectOf(b.px),
+        [x, y] = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+      if (i < done) add(x, y, art(b, r));
+      else
+        items.push({
+          d: x + y,
+          p: P(x, y),
+          s: spr(...art(b, r)),
+          rise: now,
+          hw: r[2] - r[0],
+          hd: r[3] - r[1],
+          rk: DK,
+        });
+      tags.push({ p: [P(x, y)[0], P(x, y)[1] - 7], t: b.name, now: i === done, min: BLDG_SCALE });
+      // 建てている棟の前で大工が働き、材木が積んである
+      if (i === done) {
+        const n = Math.max(1, Math.round(4 * st.men));
+        for (let k = 0; k < n; k++)
+          items.push({
+            d: x + r[3] + 0.06,
+            p: P(r[0] + ((r[2] - r[0]) * (k + 0.5)) / n, r[3] + 0.05),
+            hito: [4, k],
+            ham: k,
+            hs: 0.4,
+          });
+        if (st.stock > 0) add(r[0] - 0.04, r[3] + 0.05, small(3, MAKI(pile(st.stock))));
+      }
+    });
+    const pri = (t: Label) => {
+      const k = TAG_FIRST.indexOf(t.t);
+      return t.now ? -1 : k < 0 ? TAG_FIRST.length : k;
+    };
+    labels.push(...tags.sort((a, b) => pri(a) - pri(b)));
+    const has = (name: string) => DAIRI.findIndex((b) => b.name === name) < done;
+    for (const [px, p, q] of WATARI) {
+      if (!has(p) || !has(q)) continue;
+      const r = rectOf(px);
+      add((r[0] + r[2]) / 2, (r[1] + r[3]) / 2, DH(r, { ov: 0.04, ins: 0, wz: 7, rh: 5, pz: 3, up: 0, post: C.ki, ...HIWA }));
+    }
+    // 右近の橘・左近の桜と、壺（中庭）の木
+    for (const [x, y, t, k, name] of [
+      [655, 905, TREE.k, 3, "紫宸殿"],
+      [735, 905, TREE.s, 3, "紫宸殿"],
+      [488, 675, TREE.y, 4, "飛香舎"],
+      [495, 580, TREE.s, 4, "凝華舎"],
+      [902, 686, TREE.w, 4, "昭陽舎"],
+      [890, 548, TREE.k, 4, "淑景舎"],
+    ] as const)
+      if (has(name)) add(...dairiPt(x, y), small(k, t));
+  };
+
   const drawDone = (s: Site) => {
+    if (s.bldg) return drawDairi(1);
     // 名所ごとの種（建っても、町のほかの並びが変わらない）
     const R = mul(Math.round(s.r[0] * 131 + s.r[1] * 17));
     const [a, b, c, d] = s.r;
@@ -710,6 +854,7 @@ export function makeWorld(st: WorldState): World {
     const [a, b, c, d] = s.r;
     focus = focus ?? [(a + c) / 2, (b + d) / 2];
     ground.push({ r: s.r, c: "#e9d3a2" });
+    if (s.bldg) return drawDairi(f);
     if (s.pond && s.id !== "hosshoji")
       ground.push({ r: s.pond, pond: Math.max(0.02, f) });
     if (s.ichi)
@@ -785,7 +930,7 @@ export function makeWorld(st: WorldState): World {
             seed: 90 + i,
             t: "",
           });
-      if (done || now) labels.push({ p: at, t: s.name, now });
+      if (done || now) labels.push({ p: at, t: s.name, now, max: s.bldg ? BLDG_SCALE : undefined });
       else
         clouds.push({
           p: mid,

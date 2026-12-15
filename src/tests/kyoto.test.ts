@@ -2,10 +2,12 @@ import { describe, it, expect, vi } from "vitest";
 import { pickHomeCohort, readKyotoSeen, writeKyotoSeen } from "@/lib/ranking";
 import { CAPS, DRAWN_STAGE_IDS, SITES, kamoAt } from "@/lib/miyako/world";
 import { GUIDES } from "@/lib/miyako/guide";
+import { DAIRI, DAIRI_R, INNER, WATARI, dairiAt, dairiProgress, rectOf } from "@/lib/miyako/dairi";
 import { hourJst, jikoku, sunHours, sunrises, workDone } from "@/lib/jikoku";
 import {
   KYOTO_STAGES,
   KYOTO_EACH_THRESHOLDS,
+  kyotoBefore,
   kyotoCapital,
   entryYearOf,
   gradeOfEntryYear,
@@ -53,7 +55,7 @@ describe("京都の今", () => {
     expect(kyotoCapital(v)).toBe("平城京");
     expect(v.lackTotal).toBe(331 * 260 - 79821);
     expect(v.lackPeople).toBe(166 - 140);
-    expect(kyotoLine(v)).toEqual({ head: "唐招提寺を造っている", lack: "あと 6,239問・あと 26人が150問ずつ" });
+    expect(kyotoLine(v)).toEqual({ head: "唐招提寺を造っている", lack: ["みんなで あと 6,239問 正解", "150問以上 正解した人が あと 26人"] });
   });
   it("平城京が全部できたら平安遷都に入る（都が平安京に変わる）", () => {
     const all: Record<number, number> = {};
@@ -79,7 +81,7 @@ describe("京都の今", () => {
     expect(v.built).toBe(0);
     expect(v.lackTotal).toBe(0);
     expect(v.lackPeople).toBe(1);
-    expect(kyotoLine(v).lack).toBe("あと 1人が5問ずつ");
+    expect(kyotoLine(v).lack).toEqual(["5問以上 正解した人が あと 1人"]);
   });
   it("前の段階ができるまで後ろは建たない", () => {
     // 人数が5問の線だけ足りず、ほかは十分
@@ -94,7 +96,7 @@ describe("京都の今", () => {
     const v = kyotoView(tally(100, 100 * 5000, all));
     expect(v.built).toBe(KYOTO_STAGES.length);
     expect(v.current).toBeNull();
-    expect(kyotoLine(v)).toEqual({ head: KYOTO_STAGES[KYOTO_STAGES.length - 1].done, lack: null });
+    expect(kyotoLine(v)).toEqual({ head: KYOTO_STAGES[KYOTO_STAGES.length - 1].done, lack: [] });
   });
 });
 
@@ -109,6 +111,7 @@ describe("名所の説明", () => {
   it("地図の名所・朱雀大路・都そのものに説明があり、余りは無い", () => {
     const want = new Set([
       ...SITES.map((s) => `${s.cap} ${s.name}`),
+      ...DAIRI.map((b) => `平安京 ${b.name}`),
       "平城京 朱雀大路", "平安京 朱雀大路", "平城京 平城京", "平安京 平安京",
     ]);
     expect(Object.keys(GUIDES).sort()).toEqual([...want].sort());
@@ -119,6 +122,52 @@ describe("名所の説明", () => {
       expect([...g.text].length, k).toBeLessThanOrEqual(130);
       expect([...(g.now ?? "")].length, k).toBeLessThanOrEqual(45);
     }
+  });
+});
+
+describe("内裏の建物（京都市の発掘調査速報 No.45 の平面図を測った位置）", () => {
+  const c = (name: string) => {
+    const [l, t, r, b] = rectOf(DAIRI.find((x) => x.name === name)!.px);
+    return { x: (l + r) / 2, y: (t + b) / 2, w: r - l, d: b - t };
+  };
+  it("並び：真ん中の線に紫宸殿から北へ、西に清涼殿・藤壺、東に温明殿・桐壺", () => {
+    const mid = ["承明門", "紫宸殿", "仁寿殿", "承香殿", "常寧殿", "貞観殿", "玄輝門"].map(c);
+    for (let i = 1; i < mid.length; i++) {
+      expect(mid[i].y).toBeLessThan(mid[i - 1].y);
+      expect(Math.abs(mid[i].x - mid[0].x)).toBeLessThan(0.02);
+    }
+    for (const [w, e] of [["後涼殿", "清涼殿"], ["清涼殿", "仁寿殿"], ["仁寿殿", "綾綺殿"], ["綾綺殿", "温明殿"], ["校書殿", "紫宸殿"], ["紫宸殿", "宜陽殿"], ["弘徽殿", "常寧殿"], ["常寧殿", "麗景殿"], ["飛香舎", "弘徽殿"], ["麗景殿", "昭陽舎"]])
+      expect(c(w).x, `${w}→${e}`).toBeLessThan(c(e).x);
+    for (const [n, s] of [["襲芳舎", "凝華舎"], ["凝華舎", "飛香舎"], ["飛香舎", "後涼殿"], ["登華殿", "弘徽殿"], ["弘徽殿", "清涼殿"], ["宣耀殿", "麗景殿"], ["淑景北舎", "淑景舎"], ["淑景舎", "昭陽北舎"], ["昭陽北舎", "昭陽舎"], ["昭陽舎", "温明殿"], ["校書殿", "安福殿"], ["宜陽殿", "春興殿"]])
+      expect(c(n).y, `${n}→${s}`).toBeLessThan(c(s).y);
+    // 棟の向き
+    for (const n of ["清涼殿", "後涼殿", "校書殿", "宜陽殿", "綾綺殿", "温明殿", "弘徽殿", "麗景殿"]) expect(c(n).d, n).toBeGreaterThan(c(n).w);
+    for (const n of ["紫宸殿", "仁寿殿", "承香殿", "常寧殿", "貞観殿", "飛香舎", "昭陽舎"]) expect(c(n).w, n).toBeGreaterThan(c(n).d);
+  });
+  it("重ならず、門のほかは内郭の中、外郭の門は築地の上。中を押すとその建物", () => {
+    DAIRI.forEach((b, i) => {
+      const [l, t, r, d] = rectOf(b.px);
+      for (const o of DAIRI.slice(i + 1)) {
+        const q = rectOf(o.px);
+        expect(l < q[2] && q[0] < r && t < q[3] && q[1] < d, `${b.name}と${o.name}`).toBe(false);
+      }
+      if (!b.kind) expect(l > INNER[0] && r < INNER[2] && t > INNER[1] && d < INNER[3], b.name).toBe(true);
+      expect(dairiAt((l + r) / 2, (t + d) / 2)).toBe(b.name);
+    });
+    expect((DAIRI_R[2] - DAIRI_R[0]) / (DAIRI_R[3] - DAIRI_R[1])).toBeCloseTo(228 / 308, 2);
+    for (const [, p, q] of WATARI) for (const n of [p, q]) expect(DAIRI.some((b) => b.name === n), n).toBe(true);
+  });
+  it("材木と大工が集まるにつれて1棟ずつ建つ", () => {
+    expect(dairiProgress(0)).toEqual({ done: 0, now: 0 });
+    expect(dairiProgress(2.5 / DAIRI.length).done).toBe(2);
+    expect(dairiProgress(2.5 / DAIRI.length).now).toBeCloseTo(0.5);
+    expect(dairiProgress(1)).toEqual({ done: DAIRI.length, now: 0 });
+  });
+});
+
+describe("都のあゆみ", () => {
+  it("完成した段階の数ごとの都。始まる前は平城京、8段階まで平城京、9段階から平安京", () => {
+    expect([0, 1, 8, 9, 22].map(kyotoBefore)).toEqual(["平城京", "平城京", "平城京", "平安京", "平安京"]);
   });
 });
 
@@ -257,7 +306,7 @@ describe("今の時刻の都（材木の使い方）", () => {
     const full = { ...t, total: 26200 };
     const noon = kyotoNow(full, jst("15T11:58"));
     expect(noon.view.current?.id).toBe("toshodaiji");
-    expect(kyotoLine(noon.view).lack).toBe("材木も大工もそろった");
+    expect(kyotoLine(noon.view).lack).toEqual(["正解数も人数もそろった"]);
     expect(kyotoNow({ ...full, total: 26300 }, jst("15T17:00")).view.last?.id).toBe("toshodaiji");
   });
 });

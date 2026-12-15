@@ -84,6 +84,13 @@ export function withTarget(
     g = old;
   }
 }
+/** k 倍の大きさで描いたものを、1/k に縮めて置く（小さい建物でも線が太らない） */
+export function shrink(k: number, fn: () => void): void {
+  g.save();
+  g.scale(1 / k, 1 / k);
+  fn();
+  g.restore();
+}
 /** 角の丸い四角を今の道に足す（roundRect の無い古い Safari でも動くように自前で） */
 function rrect(x: number, y: number, w: number, h: number, r: number) {
   g.moveTo(x + r, y);

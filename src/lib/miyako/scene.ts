@@ -25,11 +25,15 @@ import {
   type Sprite,
 } from "./art";
 import { GATE } from "@/lib/jikoku";
+import { KYOTO_STAGES } from "@/lib/kyoto";
+import { dairiAt } from "./dairi";
 import {
+  BLDG_SCALE,
   SITES,
   inSite,
   kamoAt,
   makeWorld,
+  siteOfStage,
   type Cloud,
   type Item,
   type Label,
@@ -48,6 +52,10 @@ const TAP_MS = 600;
 const NEAR_PX = 24;
 const FRAME_MS = 30;
 const MAX_DPR = 2;
+/** いちばん寄れる大きさ（内裏の1棟が見える） */
+const MAX_SCALE = 6;
+/** 内裏の全体が画面の幅に入る大きさ */
+const DAIRI_SCALE = 2;
 const MINI_W = 112;
 const MINI_H = 66;
 
@@ -92,6 +100,8 @@ export class MiyakoScene {
   private pinch = 0;
   /** 指を置いた所と時刻（タップか、地図を動かしたかの見分け）。動かした・2本指なら null */
   private tap: { p: Pt; t: number } | null = null;
+  /** いま出ている、1棟ずつの名札 */
+  private tags = new Set<Label>();
   private miniBg: HTMLCanvasElement | null = null;
   private miniK = 1;
   private ro: ResizeObserver;
@@ -152,10 +162,11 @@ export class MiyakoScene {
   /** 工事中の所へ */
   lookHome(): void {
     const { focus, founded, st } = this.W;
-    this.look(focus, !founded ? 0.5 : st.built >= this.W.cap.last ? 0.8 : 1.25);
+    const bldg = SITES.some((s) => s.bldg && s.cap === st.capital && siteOfStage(KYOTO_STAGES[st.built]?.id ?? "", st.capital) === s);
+    this.look(focus, !founded ? 0.5 : st.built >= this.W.cap.last ? 0.8 : bldg ? DAIRI_SCALE : 1.25);
   }
   lookSite(s: Site): void {
-    this.look([(s.r[0] + s.r[2]) / 2, (s.r[1] + s.r[3]) / 2], 1.25);
+    this.look([(s.r[0] + s.r[2]) / 2, (s.r[1] + s.r[3]) / 2], s.bldg ? DAIRI_SCALE : 1.25);
   }
   lookAll(): void {
     const b = this.bounds();
@@ -168,7 +179,7 @@ export class MiyakoScene {
   }
   zoom(k: number, x = this.vw / 2, y = this.cy()): void {
     const c = this.cam;
-    const n = Math.max(0.1, Math.min(3, c.s * k));
+    const n = Math.max(0.1, Math.min(MAX_SCALE, c.s * k));
     c.x += (x - this.vw / 2) * (1 / c.s - 1 / n);
     c.y += (y - this.cy()) * (1 / c.s - 1 / n);
     c.s = n;
@@ -254,13 +265,32 @@ export class MiyakoScene {
     ];
     const clean = (t: string) => (t.endsWith("へ遷都") ? cap : t);
     for (const a of [...W.labels].reverse()) {
-      if (cam.s < PEOPLE_SCALE && !a.now) continue;
+      if (!this.shows(a)) continue;
+      if (a.min) {
+        if (!this.tags.has(a)) continue; // 重なって出していない名札
+      }
       const [x, y] = toScreen(a.p),
-        h = [...a.t.replace(/（.*）/, "")].length * (a.now ? 15 : 13) + 13;
+        h = [...a.t.replace(/（.*）/, "")].length * (a.now ? 15 : a.min ? 11 : 13) + 13;
       if (Math.abs(px - x) < 18 && py > y - h - 6 && py < y + 4)
         return clean(a.t);
     }
     if (!W.founded) return cap;
+    const dairi = SITES.find((s) => s.bldg && s.cap === cap);
+    if (dairi && cam.s >= BLDG_SCALE)
+      // 1棟ずつ。屋根の分だけ上に描かれるので、少し下の地面も見る
+      for (const [z, m] of [
+        [4, 0],
+        [0, 0],
+        [9, 0],
+        [4, 0.02],
+      ]) {
+        const q = inv(
+          (px - this.vw / 2) / cam.s + cam.x,
+          (py - this.cy()) / cam.s + cam.y + z,
+        );
+        const name = dairiAt(q[0], q[1], m);
+        if (name) return name;
+      }
     const size = (s: Site) => (s.r[2] - s.r[0]) * (s.r[3] - s.r[1]);
     const sites = SITES.filter((s) => s.cap === cap).sort(
       (a, b) => size(a) - size(b),
@@ -416,9 +446,9 @@ export class MiyakoScene {
             d: i.d,
             p: i.p,
             sp: hitoSprite(...i.hito),
-            sx: 1.3,
-            sy: 1.3,
-            dy,
+            sx: 1.3 * (i.hs ?? 1),
+            sy: 1.3 * (i.hs ?? 1),
+            dy: dy * (i.hs ?? 1),
           });
         } else if (
           (i.route && work) ||
@@ -488,11 +518,27 @@ export class MiyakoScene {
     for (const c of W.clouds) if (c.t || !W.founded) this.drawCloud(c, view);
     this.drawNight(view);
     g.setTransform(D, 0, 0, D, 0, 0);
+    this.tags.clear();
+    const boxes: Rect[] = [];
     for (const a of W.labels) {
+      if (!this.shows(a)) continue;
       const x = (a.p[0] - cam.x) * cam.s + vw / 2,
         y = (a.p[1] - cam.y) * cam.s + cy;
-      if (x > -30 && x < vw + 30 && y > 40 && y < vh + 60)
-        this.drawTag(x, y, a);
+      if (!(x > -30 && x < vw + 30 && y > 40 && y < vh + 60)) continue;
+      if (a.min) {
+        // 1棟ずつの名札は、先に出したもの（建てた順）に重なるなら出さない
+        const h = [...a.t].length * (a.now ? 15 : 11) + 13,
+          k = a.now ? 12 : 9;
+        const q: Rect = [x - k, y - h, x + k, y];
+        if (
+          !a.now &&
+          boxes.some((o) => q[0] < o[2] && o[0] < q[2] && q[1] < o[3] && o[1] < q[3])
+        )
+          continue;
+        boxes.push(q);
+        this.tags.add(a);
+      }
+      this.drawTag(x, y, a);
     }
   }
 
@@ -671,8 +717,9 @@ export class MiyakoScene {
       at = i.p,
       f = i.rise ?? 0;
     if (!s || !at) return;
-    const w = i.hw ?? 0.8,
-      d = i.hd ?? 0.8;
+    const rk = i.rk ?? 1;
+    const w = (i.hw ?? 0.8) * rk,
+      d = (i.hd ?? 0.8) * rk;
     const hw = w / 2 + 0.06,
       hd = d / 2 + 0.06,
       H = 34,
@@ -709,15 +756,17 @@ export class MiyakoScene {
     };
     g.save();
     g.translate(at[0], at[1]);
+    g.scale(1 / rk, 1 / rk);
     quad(-hw - 0.1, -hd - 0.1, hw + 0.1, hd + 0.1, C.ishi, INK);
     frame(false);
     if (rv > 0) {
-      const top = s.b[1] + 12,
+      const top = s.b[1] * rk + 12,
         bot = ((w + d) * A) / 4 + 6;
       g.save();
       g.beginPath();
-      g.rect(s.b[0], bot - (bot - top) * rv, s.b[2] - s.b[0], 400);
+      g.rect(s.b[0] * rk, bot - (bot - top) * rv, (s.b[2] - s.b[0]) * rk, 400);
       g.clip();
+      g.scale(rk, rk);
       put(s, 0, 0);
       g.restore();
     }
@@ -734,13 +783,20 @@ export class MiyakoScene {
     g.restore();
   }
 
+  /** 今の大きさで出す名札か */
+  private shows(a: Label): boolean {
+    const s = this.cam.s;
+    if (a.min) return s >= a.min;
+    if (a.max && s >= a.max) return false;
+    return s >= PEOPLE_SCALE || a.now;
+  }
+
   /** 名札：縦書きの短冊（工事中は朱） */
   private drawTag(x: number, y: number, a: Label): void {
-    if (this.cam.s < PEOPLE_SCALE && !a.now) return;
     const g = this.ctx,
       ch = [...a.t.replace(/（.*）/, "")],
-      fs = a.now ? 14 : 12;
-    const w = fs + 9,
+      fs = a.now ? 14 : a.min ? 10 : 12;
+    const w = fs + (a.min && !a.now ? 6 : 9),
       h = ch.length * (fs + 1) + 9,
       X = x - w / 2,
       Y = y - h - 4;
@@ -785,7 +841,7 @@ export class MiyakoScene {
       for (const i of this.W.items)
         if (i.s && i.p && i.rise === undefined) put(i.s, i.p[0], i.p[1]);
     });
-    const now = this.W.labels.filter((l) => l.now);
+    const now = this.W.labels.filter((l) => l.now && !l.min);
     g.fillStyle = "#b94a33";
     for (const l of now) {
       g.beginPath();
