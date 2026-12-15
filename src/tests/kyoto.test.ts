@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   KYOTO_STAGES,
   KYOTO_EACH_THRESHOLDS,
+  kyotoCapital,
   entryYearOf,
   kyotoLine,
   kyotoView,
@@ -26,25 +27,45 @@ describe("京都の段階の表", () => {
     expect(KYOTO_EACH_THRESHOLDS).toEqual([...new Set(KYOTO_STAGES.map((s) => s.each))].sort((a, b) => a - b));
   });
   it("人数と合計は登録者数の割合", () => {
-    const suzaku = KYOTO_STAGES.find((s) => s.id === "suzaku")!;
+    const suzaku = KYOTO_STAGES.find((s) => s.id === "heijo-suzaku")!;
     expect(peopleNeeded(suzaku, 331)).toBe(166); // 331 × 0.5 の切り上げ
     expect(peopleNeeded(suzaku, 29)).toBe(15);
     expect(peopleNeeded(suzaku, 1)).toBe(1);
-    expect(totalNeeded(suzaku, 331)).toBe(331 * 30);
-    expect(totalNeeded(suzaku, 0)).toBe(30);
+    expect(totalNeeded(suzaku, 331)).toBe(331 * 25);
+    expect(totalNeeded(suzaku, 0)).toBe(25);
   });
 });
 
 describe("京都の今", () => {
-  it("2026-12-15 の本番の1年に近い数：6つ建って神泉苑を造っている", () => {
-    // 登録331人・累計79,815問。150問以上の人数は本番では読んでいない（100問以上178人・200問以上119人の間）ので仮に150人
-    const t = tally(331, 79815, { 5: 278, 10: 268, 20: 255, 30: 243, 50: 215, 100: 178, 150: 150, 250: 100, 400: 60 });
+  it("2026-12-15 の本番の1年：平城京の7つが建って唐招提寺を造っている", () => {
+    // 登録331人・累計79,821問・100問以上178人・150問以上140人（本番の集計）。20・80問以上は読んでいないので間の仮の値
+    const t = tally(331, 79821, { 5: 278, 10: 268, 20: 255, 30: 243, 50: 215, 80: 190, 100: 178, 150: 140, 200: 119, 250: 96 });
     const v = kyotoView(t);
-    expect(v.built).toBe(6);
-    expect(v.current?.id).toBe("shinsenen");
-    expect(v.lackTotal).toBe(331 * 250 - 79815);
-    expect(v.lackPeople).toBe(166 - 150);
-    expect(kyotoLine(v)).toEqual({ head: "神泉苑を造っている", lack: "あと 2,935問・あと 16人が150問ずつ" });
+    expect(v.built).toBe(7);
+    expect(v.current?.id).toBe("toshodaiji");
+    expect(kyotoCapital(v)).toBe("平城京");
+    expect(v.lackTotal).toBe(331 * 260 - 79821);
+    expect(v.lackPeople).toBe(166 - 140);
+    expect(kyotoLine(v)).toEqual({ head: "唐招提寺を造っている", lack: "あと 6,239問・あと 26人が150問ずつ" });
+  });
+  it("平城京が全部できたら平安遷都に入る（都が平安京に変わる）", () => {
+    const all: Record<number, number> = {};
+    for (const k of KYOTO_EACH_THRESHOLDS) all[k] = 0;
+    for (const k of [5, 10, 20, 30, 50, 80, 100, 150]) all[k] = 100;
+    const v = kyotoView(tally(100, 100 * 300, all));
+    expect(v.built).toBe(8);
+    expect(v.last?.id).toBe("toshodaiji");
+    expect(v.current?.id).toBe("heian-sento");
+    expect(kyotoCapital(v)).toBe("平安京");
+    expect(kyotoLine(v).head).toBe("平安京への遷都を進めている");
+  });
+  it("段階は平城京が先で、そのあと平安京だけ", () => {
+    const caps = KYOTO_STAGES.map((s) => s.capital);
+    const firstHeian = caps.indexOf("平安京");
+    expect(caps.slice(0, firstHeian).every((c) => c === "平城京")).toBe(true);
+    expect(caps.slice(firstHeian).every((c) => c === "平安京")).toBe(true);
+    expect(KYOTO_STAGES[0].id).toBe("heijo-sento");
+    expect(KYOTO_STAGES[firstHeian].id).toBe("heian-sento");
   });
   it("問題数がそろっても人数が足りなければ建たない（人数だけ残る）", () => {
     const v = kyotoView(tally(10, 1000, { 5: 2, 10: 2 }));

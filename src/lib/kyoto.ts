@@ -8,19 +8,28 @@
  *   ① 1人平均 avg 問（＝代の累計 ÷ 登録者数）
  *   ② 登録者の share 割が、それぞれ each 問以上
  * - 量は 2026-12-15 の本番の1年（登録331人・累計79,815問・1人平均241問・週に1人約45問）から決めた。
- *   3年の3月に今の勢いの半分くらいで最後に届く。はじめて出たとき、今の1年は6つまで建って7つめ（神泉苑）を造っている
+ *   3年の3月に今の勢いの半分くらいで最後に届く。
+ * - 2026-12-15 ユーザー指示「みんなの平城京から遷都することにしよう。平城京できたら平安京へ」で、平城京の8段階を前に足し、
+ *   全22段階に組み直した（平城京が全部できたら平安遷都の段階に入る）。今の1年（本番・同日）は7つ建って8つめ（唐招提寺）を造っている
  * - サーバーは一人一人の数を返さない。each の値ごとに「その問題数以上の人数」だけを返す（eachThresholds）
  *
- * 段階の名前・説明は AI 作成・教員未確認。並びは史実の順（平等院鳳凰堂 1053 → 法勝寺の八角九重塔 1083 → 蓮華王院 1164）。
+ * 段階の名前・説明は AI 作成・教員未確認。平城京：710 藤原京から遷都・朱雀門は平城宮の正門・興福寺は遷都で左京三条七坊（外京）へ
+ * 移る（奈良文化財研究所の報告ほか）・東大寺の大仏開眼 752・鑑真の唐招提寺 759（奈良県の資料ほか）。平安京の並びは史実の順（平等院鳳凰堂 1053 → 法勝寺の八角九重塔 1083 → 蓮華王院 1164）。
  * 2026-12-15 に Web で照合：神泉苑＝平安京造営とともに大内裏の南に接する禁苑（京都市の史跡資料ほか）／東寺・西寺＝羅城門の
  * 東西・朱雀大路を挟んで対称の官寺（文化庁・国交省の多言語解説）／平等院鳳凰堂 1053（宇治）／法勝寺＝白河、八角九重塔 1083
  * （奈良文化財研究所の報告ほか）／蓮華王院＝後白河上皇が 1164 年に平清盛の造進で（国交省の多言語解説）。
  */
 
+export type KyotoCapital = "平城京" | "平安京";
+
 export type KyotoStage = {
   id: string;
+  /** どの都の段階か（2026-12-15 ユーザー指示「みんなの平城京から遷都することにしよう。平城京できたら平安京へ」） */
+  capital: KyotoCapital;
   /** 建つもの（短く） */
   name: string;
+  /** 造っている間の言い方（無ければ「〇〇を造っている」） */
+  doing?: string;
   /** 完成したときの一言 */
   done: string;
   /** 1人平均の問題数（代の累計 ÷ 登録者数） */
@@ -31,20 +40,30 @@ export type KyotoStage = {
 };
 
 export const KYOTO_STAGES: readonly KyotoStage[] = [
-  { id: "sento", name: "遷都", done: "都の地が定まった", avg: 5, share: 0.3, each: 5 },
-  { id: "rajomon", name: "羅城門", done: "都の正門、羅城門が建った", avg: 10, share: 0.4, each: 10 },
-  { id: "suzaku", name: "朱雀大路", done: "都の真ん中を朱雀大路が通った", avg: 30, share: 0.5, each: 20 },
-  { id: "daidairi", name: "大内裏", done: "役所の集まる大内裏ができた", avg: 60, share: 0.5, each: 30 },
-  { id: "toji", name: "東寺・西寺", done: "羅城門の東西に東寺と西寺が建った", avg: 100, share: 0.5, each: 50 },
-  { id: "ichi", name: "東市・西市", done: "東市と西市がにぎわいはじめた", avg: 150, share: 0.5, each: 100 },
-  { id: "shinsenen", name: "神泉苑", done: "大内裏の南に神泉苑の池ができた", avg: 250, share: 0.5, each: 150 },
-  { id: "dairi", name: "内裏", done: "紫宸殿・清涼殿の内裏がととのった", avg: 400, share: 0.45, each: 250 },
-  { id: "shinden", name: "貴族の邸宅", done: "寝殿造の邸宅が並んだ", avg: 600, share: 0.4, each: 400 },
-  { id: "aoi", name: "賀茂祭", done: "賀茂祭（葵祭）の行列が大路を進んだ", avg: 800, share: 0.4, each: 600 },
-  { id: "byodoin", name: "平等院鳳凰堂", done: "宇治に平等院鳳凰堂が建った", avg: 1100, share: 0.4, each: 800 },
-  { id: "hosshoji", name: "法勝寺", done: "白河に法勝寺の九重塔が建った", avg: 1500, share: 0.35, each: 1000 },
-  { id: "sanjusangendo", name: "蓮華王院", done: "蓮華王院（三十三間堂）が建った", avg: 2000, share: 0.35, each: 1200 },
-  { id: "hana", name: "花の都", done: "平安京が花の都になった", avg: 2500, share: 0.3, each: 1500 },
+  // 平城京（710 藤原京から遷都）
+  { id: "heijo-sento", capital: "平城京", name: "平城遷都", doing: "平城京への遷都を進めている", done: "藤原京から平城京へ都が移った", avg: 5, share: 0.3, each: 5 },
+  { id: "heijo-suzakumon", capital: "平城京", name: "朱雀門", done: "平城宮の正門、朱雀門が建った", avg: 10, share: 0.4, each: 10 },
+  { id: "heijo-suzaku", capital: "平城京", name: "朱雀大路", done: "朱雀門へまっすぐ朱雀大路が通った", avg: 25, share: 0.5, each: 20 },
+  { id: "heijo-daigokuden", capital: "平城京", name: "大極殿", done: "平城宮に大極殿が建った", avg: 50, share: 0.5, each: 30 },
+  { id: "heijo-ichi", capital: "平城京", name: "東市・西市", done: "東市と西市がにぎわいはじめた", avg: 80, share: 0.5, each: 50 },
+  { id: "kofukuji", capital: "平城京", name: "興福寺", done: "外京に興福寺が移ってきた", avg: 120, share: 0.5, each: 80 },
+  { id: "daibutsu", capital: "平城京", name: "東大寺の大仏", done: "東大寺の大仏が開眼した", avg: 180, share: 0.5, each: 100 },
+  { id: "toshodaiji", capital: "平城京", name: "唐招提寺", done: "鑑真が唐招提寺を開いた", avg: 260, share: 0.5, each: 150 },
+  // 平安京（794）
+  { id: "heian-sento", capital: "平安京", name: "平安遷都", doing: "平安京への遷都を進めている", done: "都が平安京へ移った", avg: 350, share: 0.45, each: 200 },
+  { id: "rajomon", capital: "平安京", name: "羅城門", done: "都の正門、羅城門が建った", avg: 450, share: 0.45, each: 250 },
+  { id: "suzaku", capital: "平安京", name: "朱雀大路", done: "都の真ん中を朱雀大路が通った", avg: 550, share: 0.45, each: 300 },
+  { id: "daidairi", capital: "平安京", name: "大内裏", done: "役所の集まる大内裏ができた", avg: 650, share: 0.4, each: 400 },
+  { id: "toji", capital: "平安京", name: "東寺・西寺", done: "羅城門の東西に東寺と西寺が建った", avg: 750, share: 0.4, each: 450 },
+  { id: "ichi", capital: "平安京", name: "東市・西市", done: "東市と西市がにぎわいはじめた", avg: 850, share: 0.4, each: 500 },
+  { id: "shinsenen", capital: "平安京", name: "神泉苑", done: "大内裏の南に神泉苑の池ができた", avg: 1000, share: 0.4, each: 600 },
+  { id: "dairi", capital: "平安京", name: "内裏", done: "紫宸殿・清涼殿の内裏がととのった", avg: 1150, share: 0.4, each: 700 },
+  { id: "shinden", capital: "平安京", name: "貴族の邸宅", doing: "貴族の邸宅を造っている", done: "寝殿造の邸宅が並んだ", avg: 1300, share: 0.35, each: 800 },
+  { id: "aoi", capital: "平安京", name: "賀茂祭", doing: "賀茂祭の支度をしている", done: "賀茂祭（葵祭）の行列が大路を進んだ", avg: 1500, share: 0.35, each: 900 },
+  { id: "byodoin", capital: "平安京", name: "平等院鳳凰堂", done: "宇治に平等院鳳凰堂が建った", avg: 1750, share: 0.35, each: 1000 },
+  { id: "hosshoji", capital: "平安京", name: "法勝寺", done: "白河に法勝寺の九重塔が建った", avg: 2000, share: 0.35, each: 1200 },
+  { id: "sanjusangendo", capital: "平安京", name: "蓮華王院", done: "蓮華王院（三十三間堂）が建った", avg: 2250, share: 0.3, each: 1300 },
+  { id: "hana", capital: "平安京", name: "花の都", doing: "都を花の都に育てている", done: "平安京が花の都になった", avg: 2500, share: 0.3, each: 1500 },
 ];
 
 /** サーバーが人数を返す問題数の線（段階の each を重複なく小さい順に） */
@@ -96,10 +115,16 @@ export function kyotoView(t: KyotoTally): KyotoView {
 /** ホームの1行の字。造っている段階と残り（問題数・人数の足りない方だけ） */
 export function kyotoLine(v: KyotoView): { head: string; lack: string | null } {
   if (!v.current) return { head: `${KYOTO_STAGES[KYOTO_STAGES.length - 1].done}`, lack: null };
+  const head = v.current.doing ?? `${v.current.name}を造っている`;
   const parts: string[] = [];
   if (v.lackTotal > 0) parts.push(`あと ${v.lackTotal.toLocaleString("ja-JP")}問`);
   if (v.lackPeople > 0) parts.push(`あと ${v.lackPeople}人が${v.current.each}問ずつ`);
-  return { head: `${v.current.name}を造っている`, lack: parts.length ? parts.join("・") : null };
+  return { head, lack: parts.length ? parts.join("・") : null };
+}
+
+/** いまの都（造っている段階の都。全部できたら最後の都） */
+export function kyotoCapital(v: KyotoView): KyotoCapital {
+  return (v.current ?? KYOTO_STAGES[KYOTO_STAGES.length - 1]).capital;
 }
 
 /** 入学年度（4月はじまりの年度 − 学年 + 1）。JST で数える */
