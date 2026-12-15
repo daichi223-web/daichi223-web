@@ -91,7 +91,7 @@ function MeaningBody({ body, detail }: { body: AuxExplainBody; detail: boolean }
     <div className="mt-0.5 mb-1 ml-[1.5em] space-y-1">
       {body.short && (
         <p className="text-[12.5px] leading-snug font-black">
-          <DeciderTypeTag type={body.short.type} />
+          <DeciderTypeTag type={body.short.type} strong />
           {body.short.text}
         </p>
       )}
@@ -99,12 +99,12 @@ function MeaningBody({ body, detail }: { body: AuxExplainBody; detail: boolean }
         <div className="border-l-2 border-rw-rule pl-2 text-[12px] leading-snug">
           <p>
             <span className="mr-1 text-[10.5px] font-black text-rw-ink-soft tracking-wider">{AUX_EXPLAIN_HEADINGS.decider}</span>
-            <DeciderTypeTag type={body.decider.type} />
+            <DeciderTypeTag type={body.decider.type} strong />
             {body.decider.summary}
           </p>
           {body.decider.cues.map((c, i) => (
             <p key={i} className="mt-0.5">
-              <DeciderTypeTag type={c.type} />
+              <DeciderTypeTag type={c.type} strong />
               {c.text ? <span className="font-bold">「{c.text}」</span> : null}
               {c.note}
             </p>
@@ -178,6 +178,32 @@ function MeaningRow({ m, open, onToggle }: { m: AuxExplainMeaning; open: boolean
   );
 }
 
+/**
+ * 文末・文中の見出し（2026-12-15 先生の指示「文中のむ、文末のむなど、意味の判定に効く観点はもっと目立つ表示にする」）：
+ * 「文末」「文中」を色の札で大きく、続けて語と注。この文の「む」がある側の吹き出しには「この文はこちら」。
+ */
+function SideHeading({ balloon }: { balloon: AuxExplainBalloon }) {
+  const word = balloon.side === "end" ? "文末" : "文中";
+  const rest = balloon.heading.startsWith(`${word}の`) ? balloon.heading.slice(word.length + 1) : balloon.heading;
+  const here = balloon.meanings.some((m) => m.current);
+  return (
+    <div className="flex items-center flex-wrap gap-x-1.5 gap-y-1">
+      <span
+        className="px-2.5 py-1 rounded-md text-[15px] font-black leading-none"
+        style={{ background: here ? "var(--rw-primary)" : "var(--rw-ink)", color: "var(--rw-paper)" }}
+      >
+        {word}
+      </span>
+      <span className="text-[15px] font-black text-rw-ink leading-snug">{rest}</span>
+      {here && (
+        <span className="text-[11px] font-black leading-none px-1.5 py-[3px] rounded-full border-2" style={{ borderColor: "var(--rw-primary)", color: "var(--rw-primary)" }}>
+          {T.sideHere}
+        </span>
+      )}
+    </div>
+  );
+}
+
 /** 吹き出し1つ */
 function Balloon({ balloon }: { balloon: AuxExplainBalloon }) {
   const [open, setOpen] = useState<Set<number>>(() => new Set(balloon.meanings.filter((m) => m.open).map((m) => m.index)));
@@ -190,7 +216,11 @@ function Balloon({ balloon }: { balloon: AuxExplainBalloon }) {
     });
   return (
     <div>
-      <p className="text-[11px] font-black text-rw-ink-soft tracking-wider">{balloon.heading}</p>
+      {balloon.side === "all" ? (
+        <p className="text-[11px] font-black text-rw-ink-soft tracking-wider">{balloon.heading}</p>
+      ) : (
+        <SideHeading balloon={balloon} />
+      )}
       {balloon.notice && (
         <p className="mt-0.5 text-[12px] font-bold leading-snug" style={{ color: "var(--rw-ng)" }}>
           {balloon.notice}

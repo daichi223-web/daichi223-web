@@ -58,6 +58,8 @@ export const TODAY_GRAMMAR_TEXT = {
   kuwashikuClose: "くわしく（閉じる）",
   markCurrent: "この文",
   markChosen: "あなたの答え",
+  /** 文末・文中の吹き出しで、この文の語がある側の印（AuxMeaningGroups の SideHeading） */
+  sideHere: "この文はこちら",
   /** 結果画面（設計書 1.5） */
   resultHead: "今日はここまで",
   resultScore: (n: number, c: number) => `${n}問中${c}問正解`,

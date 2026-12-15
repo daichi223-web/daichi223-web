@@ -158,7 +158,8 @@ describe("範囲のシート", () => {
     expect(initialSheetTab({ kind: "all" })).toBe("units");
     expect(initialSheetTab({ kind: "text", textId: "a" })).toBe("text");
     expect(initialSheetTab({ kind: "all" }, "text")).toBe("text");
-    expect(initialSheetWidth({ kind: "all" }, FIELDS)).toBe("all");
+    // 全部のときも単元の一覧を最初から開く（2026-12-15 先生の指示）
+    expect(initialSheetWidth({ kind: "all" }, FIELDS)).toBe("unit");
     expect(initialSheetWidth(YOGEN, FIELDS)).toBe("field");
     expect(initialSheetWidth({ kind: "units", from: "doushi-yodan", to: "doushi-yodan" }, FIELDS)).toBe("unit");
     expect(initialSheetWidth({ kind: "units", from: "doushi-yodan", to: "doushi-rahen" }, FIELDS)).toBe("unit");

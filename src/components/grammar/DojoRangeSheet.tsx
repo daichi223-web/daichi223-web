@@ -41,13 +41,13 @@ export function initialSheetTab(range: DojoRange, want?: SheetTab): SheetTab {
 }
 
 /**
- * シートを開いたときの幅（単語の initialWidth と同じ考え方）：1単元なら1単元、分野なら分野、全部なら全部（区切りは出さない）、
- * それ以外（はじめ〜おわり・教材）はいちばん狭い1単元。
+ * シートを開いたときの幅（単語の initialWidth と同じ考え方）：分野なら分野、それ以外（1単元・全部・はじめ〜おわり・教材）は
+ * いちばん狭い1単元で、単元の一覧を最初から開いて出す。全部のときに何も並ばなかったのを、2026-12-15 先生の指示
+ * 「範囲を選ぶで単元は最初から開いておいていい」でやめた。
  */
 export function initialSheetWidth(range: DojoRange, fields: readonly DojoFieldBlock[]): SheetWidth {
   const w = rangeWidthOf(range, fields);
   if (w === "field") return "field";
-  if (w === "all") return "all";
   return "unit";
 }
 
