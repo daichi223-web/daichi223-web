@@ -255,6 +255,26 @@ export async function fetchHomeSummary(): Promise<HomeSummary | null> {
   return summary;
 }
 
+/** 都の地図で、完成の知らせを見終えた段階の数（代＝入学年度ごと。端末が覚える） */
+export function readKyotoSeen(entryYear: number): number | null {
+  try {
+    const v = (JSON.parse(lsGet(STORAGE_KEYS.kyotoSeen) ?? '{}') as Record<string, unknown> | null)?.[String(entryYear)];
+    return typeof v === 'number' ? v : null;
+  } catch {
+    return null;
+  }
+}
+export function writeKyotoSeen(entryYear: number, built: number): void {
+  let all: Record<string, unknown> = {};
+  try {
+    const v = JSON.parse(lsGet(STORAGE_KEYS.kyotoSeen) ?? '{}');
+    if (v && typeof v === 'object' && !Array.isArray(v)) all = v as Record<string, unknown>;
+  } catch {
+    /* 壊れた控えは作り直す */
+  }
+  lsSet(STORAGE_KEYS.kyotoSeen, JSON.stringify({ ...all, [entryYear]: built }));
+}
+
 /** 設定の変更。nickname を null か空にすると匿名に戻る */
 export async function updateRanking(patch: { nickname?: string | null; visible?: boolean }): Promise<void> {
   const resp = await call('POST', { action: 'update', ...patch });

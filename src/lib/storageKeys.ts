@@ -27,6 +27,7 @@ export const STORAGE_KEYS = {
   rankingBoardCache: 'kobun.ranking.boardCache', // ランキング: 最後に読んだ板（開いた直後にすぐ出し、裏で読み直す。7日まで。lib/ranking.ts）
   rankingHomeSummary: 'kobun.ranking.homeSummary', // みんなの頑張り: ホームの京都の1行の控え（{at, summary}。今週の分だけ使う。2分は読み直さない。lib/ranking.ts）
   rankingHomeCohort: 'kobun.ranking.homeCohort', // みんなの頑張り: 先生がホームで選んだ代（入学年度。lib/ranking.ts の pickHomeCohort）
+  kyotoSeen: 'kobun.kyoto.seen',                // みんなの都（/kyoto）: 代（入学年度）ごとに、完成の知らせを見終えた段階の数（{"2026": 7}。lib/ranking.ts）
   rankingRivals: 'kobun.ranking.rivals',        // ランキング: 自分で選んだ好敵手（pid の配列・最大2人。lib/ranking.ts）
 
   // === 表示設定 (任意で export/import) ===

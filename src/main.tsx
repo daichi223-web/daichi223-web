@@ -51,6 +51,7 @@ const ReferenceTopic = lazy(() => import('./pages/ReferenceTopic.tsx'))
 const AffixList = lazy(() => import('./pages/AffixList.tsx'))
 const KanniTable = lazy(() => import('./pages/KanniTable.tsx'))
 const RankingPage = lazy(() => import('./pages/RankingPage.tsx'))
+const KyotoPage = lazy(() => import('./pages/KyotoPage.tsx')) // みんなの都の地図（2026-12-15）
 const GardenPage = lazy(() => import('./pages/GardenPage.tsx'))
 const GrammarDojoHome = lazy(() => import('./pages/GrammarDojoHome.tsx'))
 const Manabinaoshi = lazy(() => import('./pages/Manabinaoshi.tsx'))
@@ -121,6 +122,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/read/affixes" element={<AffixList />} />
           <Route path="/kanni" element={<KanniTable />} />
           <Route path="/ranking" element={<RankingPage />} />
+          <Route path="/kyoto" element={<KyotoPage />} />
           <Route path="/garden" element={<GardenPage />} />
           {/* 文法道場：/read/grammar は問題の画面（入口）、/read/grammar/list は単元の一覧（2026-12-14 入口の改訂 S2。固定の経路は :topicId より前） */}
           <Route path="/read/grammar" element={<GrammarToday />} />

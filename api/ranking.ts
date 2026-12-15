@@ -40,6 +40,7 @@ import {
   defaultPostOf,
 } from "./_rankingInput.js";
 import { effectiveStage } from "../src/lib/nobleData.js";
+import { sunrises } from "../src/lib/jikoku.js";
 import { KYOTO_EACH_THRESHOLDS, entryYearOf, gradeOfEntryYear, type KyotoTally } from "../src/lib/kyoto.js";
 
 async function userFromRequest(req: VercelRequest): Promise<User | null> {
@@ -559,6 +560,35 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
  * 「累計 k 問以上の人数」（k は src/lib/kyoto.ts の KYOTO_EACH_THRESHOLDS）。順位・一人一人の数・名前は返さない。
  * 板（readBoard）と違って、記録・昇進・位の推定は読まない（ホームを開くたびに呼ばれるので軽くする）。
  */
+// ---- 都の材木（昨日の日の出から今日の日の出まで・今日の日の出から）。代ごとに60秒 ----
+const woodCache = new Map<string, { at: number; wood: NonNullable<KyotoTally["wood"]> }>();
+/** 読めないときは undefined（画面は、全部使い終えた姿で出す） */
+async function kyotoWood(key: string, ids: string[]): Promise<KyotoTally["wood"]> {
+  const nowMs = Date.now();
+  const { prev, last } = sunrises(nowMs);
+  const hit = woodCache.get(key);
+  if (hit && hit.wood.from === last && nowMs - hit.at < COUNTS_TTL_MS) return hit.wood;
+  if (ids.length === 0) return undefined;
+  const sum = async (from: number, to: number) => {
+    const { data, error } = await supabaseAdmin.rpc("ranking_window_counts", {
+      p_users: ids,
+      p_from: new Date(from).toISOString(),
+      p_to: new Date(to).toISOString(),
+    });
+    if (error) throw new Error(`ranking_window_counts: ${error.message}`);
+    return ((data ?? []) as { n: number }[]).reduce((a, r) => a + r.n, 0);
+  };
+  try {
+    const [yesterday, since] = await Promise.all([sum(prev, last), sum(last, nowMs)]);
+    const wood = { from: last, yesterday, since };
+    woodCache.set(key, { at: nowMs, wood });
+    return wood;
+  } catch (e) {
+    console.error("kyoto wood", e);
+    return undefined;
+  }
+}
+
 /** 代（学校×入学年度）の京都の集計。ids は代の登録者 */
 function kyotoTallyOf(ids: string[], counts: Map<string, Counts>): KyotoTally {
   let total = 0;
@@ -605,8 +635,11 @@ async function teacherSummary(school: string, myGrade: number | null, res: Verce
   const cohorts = await Promise.all(
     years.map(async (y) => {
       const ids = byYear.get(y)!;
-      const counts = await correctCounts(`${school}|y${y}|${weekStart}|${monthStart}`, ids, weekStart, monthStart);
-      return { entryYear: y, grade: gradeOfEntryYear(y, nowMs), kyoto: kyotoTallyOf(ids, counts) };
+      const [counts, wood] = await Promise.all([
+        correctCounts(`${school}|y${y}|${weekStart}|${monthStart}`, ids, weekStart, monthStart),
+        kyotoWood(`${school}|y${y}`, ids),
+      ]);
+      return { entryYear: y, grade: gradeOfEntryYear(y, nowMs), kyoto: { ...kyotoTallyOf(ids, counts), wood } };
     }),
   );
   return res.status(200).json({ status: "viewer", weekStart, myGrade, cohorts });
@@ -638,13 +671,16 @@ async function summary(user: User, res: VercelResponse) {
   const nowMs = Date.now();
   const weekStart = new Date(weekStartJst(nowMs)).toISOString();
   const monthStart = new Date(monthStartJst(nowMs)).toISOString();
-  const counts = await correctCounts(`${me.school}|y${entryYear}|${weekStart}|${monthStart}`, ids, weekStart, monthStart);
+  const [counts, wood] = await Promise.all([
+    correctCounts(`${me.school}|y${entryYear}|${weekStart}|${monthStart}`, ids, weekStart, monthStart),
+    kyotoWood(`${me.school}|y${entryYear}`, ids),
+  ]);
   return res.status(200).json({
     status: "joined",
     weekStart,
     entryYear,
     week: counts.get(me.user_id)?.week ?? 0,
-    kyoto: kyotoTallyOf(ids, counts),
+    kyoto: { ...kyotoTallyOf(ids, counts), wood },
     shukke: !me.visible,
   });
 }

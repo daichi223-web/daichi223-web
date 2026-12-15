@@ -1,5 +1,7 @@
-import { describe, it, expect } from "vitest";
-import { pickHomeCohort } from "@/lib/ranking";
+import { describe, it, expect, vi } from "vitest";
+import { pickHomeCohort, readKyotoSeen, writeKyotoSeen } from "@/lib/ranking";
+import { CAPS, DRAWN_STAGE_IDS, SITES, kamoAt } from "@/lib/miyako/world";
+import { hourJst, jikoku, sunHours, sunrises, workDone } from "@/lib/jikoku";
 import {
   KYOTO_STAGES,
   KYOTO_EACH_THRESHOLDS,
@@ -7,6 +9,8 @@ import {
   entryYearOf,
   gradeOfEntryYear,
   kyotoLine,
+  kyotoNow,
+  kyotoProgress,
   kyotoView,
   peopleNeeded,
   totalNeeded,
@@ -122,5 +126,127 @@ describe("先生がホームで見る代", () => {
     expect(pickHomeCohort(list, null, 2)?.grade).toBe(2);
     expect(pickHomeCohort(list, 2019, null)?.grade).toBe(1);
     expect(pickHomeCohort([], null, 1)).toBeNull();
+  });
+});
+
+describe("都の地図の進み", () => {
+  it("材木は前の段階の分を引いて数え、大工は each 問に届いた人の割合", () => {
+    // 平城遷都〜東大寺の大仏（7つ）が完成し、唐招提寺を造っている
+    const t = tally(100, 18000 + 4000, { 5: 100, 10: 100, 20: 100, 30: 100, 50: 100, 80: 100, 100: 60, 150: 25 });
+    const v = kyotoView(t);
+    expect(v.current?.id).toBe("toshodaiji");
+    expect(kyotoProgress(v, t)).toEqual({ wood: 0.5, men: 0.5 }); // 18,000 → 26,000 の半分、50人のうち25人
+  });
+  it("条件の片方だけ足りたときは 1 で止まる。全部できたら 1", () => {
+    const t = tally(100, 900000, { 5: 10 });
+    expect(kyotoProgress(kyotoView(t), t)).toEqual({ wood: 1, men: 10 / 30 });
+    const all = tally(1, 99999, Object.fromEntries(KYOTO_EACH_THRESHOLDS.map((k) => [k, 1])));
+    expect(kyotoProgress(kyotoView(all), all)).toEqual({ wood: 1, men: 1 });
+  });
+  it("どの段階も地図に描く所がある", () => {
+    expect(KYOTO_STAGES.filter((s) => !DRAWN_STAGE_IDS.has(s.id)).map((s) => s.id)).toEqual([]);
+  });
+  it("名所は、実測の緯度経度から出した町の座標の所にある", () => {
+    // E:/A2A/_work/kobun-kyoto/layout/geo/conv.py の値（x 西→東、y 北→南。1＝1町）
+    const at: [string, number, number][] = [
+      ["平城京 大極殿", 16.03, 2.22], ["平城京 唐招提寺", 9.41, 17.3], ["平城京 興福寺", 41.35, 11.27], ["平城京 東大寺", 47.37, 6.59],
+      ["平安京 東寺", 19.32, 35.17], ["平安京 西寺", 12.95, 34.86], ["平安京 神泉苑", 19.66, 10.01], ["平安京 高陽院", 23.56, 5.27],
+      ["平安京 東三条殿", 24.72, 9.49], ["平安京 法勝寺（白河）", 45.57, 8.32], ["平安京 蓮華王院", 35.04, 28.93],
+    ];
+    for (const [name, x, y] of at) {
+      const s = SITES.find((v) => `${v.cap} ${v.name}` === name);
+      expect(s, name).toBeDefined();
+      const [a, b, c, d] = s!.r;
+      expect(x >= a && x <= c && y >= b && y <= d, name).toBe(true);
+    }
+  });
+  it("名所どうしは重ならず、鴨川に掛からない", () => {
+    for (const cap of ["平城京", "平安京"] as const) {
+      const list = SITES.filter((s) => s.cap === cap && !s.open && !s.fest);
+      list.forEach((s, i) => {
+        for (const o of list.slice(i + 1))
+          expect(s.r[0] < o.r[2] && o.r[0] < s.r[2] && s.r[1] < o.r[3] && o.r[1] < s.r[3], `${s.name}と${o.name}`).toBe(false);
+        for (let y = s.r[1]; y <= s.r[3]; y += 0.5) {
+          const k = kamoAt(CAPS[cap], y);
+          expect(k + 0.7 < s.r[0] || k - 0.7 > s.r[2], `${s.name}と鴨川`).toBe(true);
+        }
+      });
+    }
+  });
+});
+
+describe("当時の時刻", () => {
+  const jst = (s: string) => Date.parse(`${s}:00+09:00`);
+  it("子の刻は23時から。1刻は30分、1分は3分", () => {
+    expect([0, 1, 5, 12, 17, 22.9, 23.5].map((h) => jikoku(h).name)).toEqual(["子の刻", "丑の刻", "卯の刻", "午の刻", "酉の刻", "亥の刻", "子の刻"]);
+    expect([23, 0, 6, 7.1, 21.75].map((h) => jikoku(h).full)).toEqual(["子一刻", "子三刻", "卯三刻", "辰一刻二分", "亥二刻五分"]);
+  });
+  it("日の出・日の入りは延喜式の表。春分の日ごろは卯三刻と酉三刻", () => {
+    const of = (d: string) => { const s = sunHours(jst(`${d}T12:00`)); return [jikoku(s.rise).full, jikoku(s.set).full]; };
+    expect(of("2026-12-15")).toEqual(["辰一刻一分", "申四刻七分"]); // 大雪の1〜12日
+    expect(of("2026-12-25")).toEqual(["辰一刻二分", "申四刻六分"]); // 大雪13日〜冬至15日
+    expect(of("2027-03-25")).toEqual(["卯三刻", "酉三刻"]);
+    expect(of("2027-06-25")).toEqual(["寅四刻六分", "戌一刻二分"]);
+  });
+  it("一年のどの日も、日の出は4時半〜7時半・日の入りは16時半〜19時半で、隣の日と12分より離れない（原文でいちばん大きい段差が12分）", () => {
+    let before = sunHours(jst("2026-01-01T12:00"));
+    for (let i = 1; i <= 366; i++) {
+      const s = sunHours(jst("2026-01-01T12:00") + i * 86400e3);
+      expect(s.rise).toBeGreaterThan(4.5); expect(s.rise).toBeLessThan(7.5);
+      expect(s.set).toBeGreaterThan(16.5); expect(s.set).toBeLessThan(19.5);
+      expect(Math.abs(s.rise - before.rise)).toBeLessThan(12 / 60 + 1e-9);
+      expect(Math.abs(s.set - before.set)).toBeLessThan(12 / 60 + 1e-9);
+      before = s;
+    }
+  });
+  it("日の出から日の入りまでが仕事。夜は前の日の仕事が終わった姿", () => {
+    const { last, prev, next } = sunrises(jst("2026-12-15T03:00"));
+    expect([prev, last, next].map((m) => new Date(m + 9 * 3600e3).toISOString().slice(5, 16))).toEqual(["12-13T07:03", "12-14T07:03", "12-15T07:03"]);
+    expect(workDone(jst("2026-12-15T03:00"))).toBe(1);
+    expect(workDone(jst("2026-12-15T07:03"))).toBe(0);
+    expect(workDone(jst("2026-12-15T11:57"))).toBeCloseTo(0.5, 2);
+    expect(workDone(jst("2026-12-15T16:51"))).toBe(1);
+    expect(hourJst(jst("2026-12-15T16:51"))).toBeCloseTo(16.85, 5);
+  });
+});
+
+describe("今の時刻の都（材木の使い方）", () => {
+  const jst = (s: string) => Date.parse(`2026-12-${s}:00+09:00`);
+  const from = sunrises(jst("15T12:00")).last; // 15日 7:03
+  const at: Record<number, number> = Object.fromEntries(KYOTO_EACH_THRESHOLDS.map((k) => [k, 100]));
+  // 登録100人・累計 22,000（唐招提寺 18,000〜26,000 の途中）。前の一日に 1,000、今日の日の出のあとに 300
+  const t: KyotoTally = { ...tally(100, 22000, at), wood: { from, yesterday: 1000, since: 300 } };
+  it("前の一日の分を日の出から日の入りまでに使い、今日の分は次の日の出まで積んでおく", () => {
+    expect(kyotoNow(t, jst("15T07:03"))).toMatchObject({ today: 1000, left: 1000, next: 300, used: { total: 20700 } });
+    expect(kyotoNow(t, jst("15T11:58"))).toMatchObject({ left: 500, next: 300, used: { total: 21200 } });
+    expect(kyotoNow(t, jst("15T20:00"))).toMatchObject({ left: 0, next: 300, used: { total: 21700 } });
+    expect(kyotoNow(t, jst("16T03:00"))).toMatchObject({ left: 0, next: 300 });
+  });
+  it("控えが日の出をまたいでも続きになる。2日たった控えは使い終えた姿", () => {
+    expect(kyotoNow(t, jst("16T07:04"))).toMatchObject({ today: 300, left: 300, next: 0 });
+    expect(kyotoNow(t, jst("17T12:00"))).toMatchObject({ today: 0, left: 0, next: 0, used: { total: 22000 } });
+    expect(kyotoNow({ ...t, wood: undefined }, jst("15T12:00"))).toMatchObject({ left: 0, next: 0, used: { total: 22000 } });
+  });
+  it("残りの本数は、積んである分も集まった分に入れる。足りていれば使い終えたときに完成する", () => {
+    expect(kyotoNow(t, jst("15T07:03")).view.lackTotal).toBe(4000);
+    const full = { ...t, total: 26200 };
+    const noon = kyotoNow(full, jst("15T11:58"));
+    expect(noon.view.current?.id).toBe("toshodaiji");
+    expect(kyotoLine(noon.view).lack).toBe("材木も大工もそろった");
+    expect(kyotoNow({ ...full, total: 26300 }, jst("15T17:00")).view.last?.id).toBe("toshodaiji");
+  });
+});
+
+describe("完成の知らせを見終えた段階", () => {
+  it("代ごとに覚える。壊れた控えは無いものとする", () => {
+    const m = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) });
+    expect(readKyotoSeen(2026)).toBeNull();
+    writeKyotoSeen(2026, 7);
+    writeKyotoSeen(2025, 0);
+    expect([readKyotoSeen(2026), readKyotoSeen(2025)]).toEqual([7, 0]);
+    localStorage.setItem("kobun.kyoto.seen", "{broken");
+    expect(readKyotoSeen(2026)).toBeNull();
+    vi.unstubAllGlobals();
   });
 });

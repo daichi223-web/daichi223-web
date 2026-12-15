@@ -6,32 +6,29 @@
  * 比べる形にしない：順位・ほかの人の数は出さず、代（同じ学校・同じ入学年度）みんなで造っている段階と残り、自分の今週の数だけ。
  * 先生（「先生には見えない？」「みたい。」）には、自分の学校の1〜3年の代のうち1つ（「先生は並べてではなくて選んで表示」）。
  * 上の学年の札で選び、端末が覚える（lib/ranking.ts の pickHomeCohort）。今週の数の代わりに入学年度と学年。
- * 押すと「みんなの頑張り」（/ranking）。段階の決まりは lib/kyoto.ts、読み込みは lib/ranking.ts の fetchHomeSummary。
- * 前に読んだ控えをすぐ出し、2分を過ぎていれば裏で読み直す。お試しの端末・出せない端末（未登録・学年の無い登録）には出さない。
+ * 押すと都の地図（/kyoto。pages/KyotoPage.tsx。「みんなの頑張り」へはそこから）。段階の決まりは lib/kyoto.ts、読み込みは hooks/useHomeSummary.ts。
+ * 段階は、その時刻までに使い終えた材木で決まる（lib/kyoto.ts の kyotoNow。地図と同じ）。たまっている材木（1問正解＝1本）があれば本数を足す。
+ * お試しの端末・出せない端末（未登録・学年の無い登録）には出さない。
  */
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import {
-  HOME_SUMMARY_REFRESH_MS,
-  fetchHomeSummary,
   pickHomeCohort,
   readHomeCohortChoice,
-  readHomeSummary,
   writeHomeCohortChoice,
   type HomeCohort,
-  type HomeSummary,
 } from "@/lib/ranking";
 import {
   KYOTO_STAGES,
   kyotoCapital,
   kyotoLine,
-  kyotoView,
+  kyotoNow,
   type KyotoTally,
 } from "@/lib/kyoto";
-import { isGuest } from "@/lib/guest";
+import { useHomeSummary } from "@/hooks/useHomeSummary";
 
 /** 先生の学年の札（押すとその代に替える。行のリンクの外に置く） */
-function CohortTabs({
+export function CohortTabs({
   cohorts,
   current,
   onPick,
@@ -83,7 +80,8 @@ function Row({
   right: { label: string; value: string };
   top?: ReactNode;
 }) {
-  const view = kyotoView(kyoto);
+  const { view, left, next } = kyotoNow(kyoto);
+  const wood = left + next;
   const line = kyotoLine(view);
   const step = Math.min(view.built + 1, KYOTO_STAGES.length);
   return (
@@ -93,7 +91,7 @@ function Row({
     >
       {top}
       <Link
-        to="/ranking"
+        to="/kyoto"
         className="block px-4 py-3 no-underline text-rw-ink"
         style={{ textDecoration: "none" }}
       >
@@ -111,6 +109,11 @@ function Row({
             {line.lack && (
               <span className="block text-[11px] font-bold text-rw-ink-soft leading-snug">
                 {line.lack}
+              </span>
+            )}
+            {wood > 0 && (
+              <span className="block text-[11px] font-black text-rw-primary leading-snug">
+                材木 {wood.toLocaleString("ja-JP")}本 たまっている
               </span>
             )}
           </span>
@@ -132,36 +135,10 @@ function Row({
 }
 
 export function HomeKyotoRow() {
-  const off = isGuest();
-  const [summary, setSummary] = useState<HomeSummary | null>(() =>
-    off ? null : (readHomeSummary()?.summary ?? null),
-  );
+  const { summary } = useHomeSummary();
   const [chosen, setChosen] = useState<number | null>(() =>
     readHomeCohortChoice(),
   );
-
-  useEffect(() => {
-    if (off) return;
-    const cached = readHomeSummary();
-    // 控えが新しいうちは読み直さない（出せない端末の印は readHomeSummary が1時間だけ返す）
-    if (
-      cached &&
-      (cached.summary === null ||
-        Date.now() - cached.at < HOME_SUMMARY_REFRESH_MS)
-    )
-      return;
-    let alive = true;
-    fetchHomeSummary()
-      .then((s) => {
-        if (alive) setSummary(s);
-      })
-      .catch(() => {
-        // 読めないときは控えのまま（控えも無ければ出さない）
-      });
-    return () => {
-      alive = false;
-    };
-  }, [off]);
 
   if (!summary) return null;
   if (summary.kind === "teacher") {

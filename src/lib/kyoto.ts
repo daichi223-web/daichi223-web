@@ -20,6 +20,8 @@
  * （奈良文化財研究所の報告ほか）／蓮華王院＝後白河上皇が 1164 年に平清盛の造進で（国交省の多言語解説）。
  */
 
+import { sunrises, workDone } from "./jikoku.js";
+
 export type KyotoCapital = "平城京" | "平安京";
 
 export type KyotoStage = {
@@ -70,7 +72,13 @@ export const KYOTO_STAGES: readonly KyotoStage[] = [
 export const KYOTO_EACH_THRESHOLDS: readonly number[] = [...new Set(KYOTO_STAGES.map((s) => s.each))].sort((a, b) => a - b);
 
 /** 代の集計（サーバーの summary）。atLeast[k]＝累計 k 問以上の人数（k は KYOTO_EACH_THRESHOLDS） */
-export type KyotoTally = { members: number; total: number; atLeast: Record<number, number> };
+export type KyotoTally = {
+  members: number;
+  total: number;
+  atLeast: Record<number, number>;
+  /** 材木の分け方（kyotoNow）。from＝サーバーが数えたときの直前の日の出（ms）、yesterday＝その前の一日の正解数、since＝from からの正解数 */
+  wood?: { from: number; yesterday: number; since: number };
+};
 
 /** 人数の条件の人数（登録者数 × 割合 の切り上げ。登録者が1人でも1人は要る） */
 export function peopleNeeded(stage: KyotoStage, members: number): number {
@@ -112,6 +120,55 @@ export function kyotoView(t: KyotoTally): KyotoView {
   };
 }
 
+/**
+ * 造っている段階の、材木（問題数）と大工（人数）の進み 0〜1（都の地図 /kyoto。1問正解＝材木1本、each 問に届いた人＝大工）。
+ * 材木は前の段階の量を引いた、この段階の分だけで数える。全部できたら 1
+ */
+export function kyotoProgress(v: KyotoView, t: KyotoTally): { wood: number; men: number } {
+  if (!v.current) return { wood: 1, men: 1 };
+  const from = v.last ? totalNeeded(v.last, t.members) : 0;
+  const to = totalNeeded(v.current, t.members);
+  const clamp = (x: number) => Math.max(0, Math.min(1, x));
+  return {
+    wood: clamp((t.total - from) / (to - from)),
+    men: clamp((t.atLeast[v.current.each] ?? 0) / peopleNeeded(v.current, t.members)),
+  };
+}
+
+export type KyotoNow = {
+  /** 建物に使い終えた材木までの集計 */
+  used: KyotoTally;
+  /** 造っている段階。lackTotal は、まだ使っていない材木も集まった分に入れた残り */
+  view: KyotoView;
+  /** 今日使う材木（前の日の出から今日の日の出までに、みんなが正解した数）と、その残り */
+  today: number;
+  left: number;
+  /** 今日の日の出のあとに正解した数＝次の日の出から使う材木 */
+  next: number;
+};
+/**
+ * 今の時刻の都（2026-12-15 ユーザー「単語をとくと材料がたまる」「人が働き始める時間に材料を消費して建設始める」「たまった材料は、一日で消費して建築する」
+ * 「現実の時間とリンクさせて」）。1問正解＝材木1本。前の日の出から今日の日の出までの正解が今日の材木で、日の出から日の入りまでに均等に使い切る。
+ * だれが・いつ開いても、同じ代なら同じ様子になる（ホームの1行も同じ計算）
+ */
+export function kyotoNow(t: KyotoTally, nowMs: number = Date.now()): KyotoNow {
+  const { last, prev } = sunrises(nowMs);
+  // 控えが日の出をまたいだときは、since がそのまま今日の材木になる。2日以上前の控えは全部使い終えた姿
+  const w = t.wood;
+  const today = !w ? 0 : w.from === last ? w.yesterday : w.from === prev ? w.since : 0;
+  const next = w && w.from === last ? Math.min(w.since, t.total) : 0;
+  const left = Math.min(t.total - next, Math.round(today * (1 - Math.floor(workDone(nowMs) * 100) / 100)));
+  const used = { ...t, total: t.total - next - left };
+  const view = kyotoView(used);
+  return {
+    used,
+    view: { ...view, lackTotal: view.current ? Math.max(0, totalNeeded(view.current, t.members) - t.total) : 0 },
+    today,
+    left,
+    next,
+  };
+}
+
 /** ホームの1行の字。造っている段階と残り（問題数・人数の足りない方だけ） */
 export function kyotoLine(v: KyotoView): { head: string; lack: string | null } {
   if (!v.current) return { head: `${KYOTO_STAGES[KYOTO_STAGES.length - 1].done}`, lack: null };
@@ -119,7 +176,8 @@ export function kyotoLine(v: KyotoView): { head: string; lack: string | null } {
   const parts: string[] = [];
   if (v.lackTotal > 0) parts.push(`あと ${v.lackTotal.toLocaleString("ja-JP")}問`);
   if (v.lackPeople > 0) parts.push(`あと ${v.lackPeople}人が${v.current.each}問ずつ`);
-  return { head, lack: parts.length ? parts.join("・") : null };
+  // 材木も大工もそろい、あとは材木を使い終えるのを待つだけ（kyotoNow の view のときだけ）
+  return { head, lack: parts.length ? parts.join("・") : "材木も大工もそろった" };
 }
 
 /** いまの都（造っている段階の都。全部できたら最後の都） */
