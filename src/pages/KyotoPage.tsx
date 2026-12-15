@@ -514,7 +514,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             left={left}
             next={next}
             quiz={!teacher}
-            onFocus={() => scene.current?.lookHome()}
+            onFocus={() => scene.current?.lookHome(true)}
           />
         )}
       </div>

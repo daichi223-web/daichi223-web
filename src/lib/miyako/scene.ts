@@ -59,6 +59,8 @@ const MAX_DPR = 2;
 const MAX_SCALE = 6;
 /** 内裏の全体が画面の幅に入る大きさ */
 const DAIRI_SCALE = 2;
+/** 開いたときの大きさ（2026-12-16 ユーザー「ズームされすぎ。もう少し引きで」で 1.25 から下げた） */
+const START_SCALE = 0.6;
 /** 自分の家へ寄る大きさ・土地を選ぶときの大きさ */
 const HOME_SCALE = 3.4;
 const PICK_SCALE = 1.5;
@@ -177,11 +179,11 @@ export class MiyakoScene {
     this.dirty = this.stale = true;
   }
 
-  /** 工事中の所へ */
-  lookHome(): void {
+  /** 工事中の所へ（near＝「見に行く」で近くへ寄る） */
+  lookHome(near = false): void {
     const { focus, founded, st } = this.W;
     const bldg = SITES.some((s) => s.bldg && s.cap === st.capital && siteOfStage(KYOTO_STAGES[st.built]?.id ?? "", st.capital) === s);
-    this.look(focus, !founded ? 0.5 : st.built >= this.W.cap.last ? 0.8 : bldg ? DAIRI_SCALE : 1.25);
+    this.look(focus, !founded ? 0.5 : bldg ? DAIRI_SCALE : near ? 1.25 : START_SCALE);
   }
   lookSite(s: Site): void {
     this.look([(s.r[0] + s.r[2]) / 2, (s.r[1] + s.r[3]) / 2], s.bldg ? DAIRI_SCALE : 1.25);
