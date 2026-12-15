@@ -13,13 +13,13 @@ export const TEACHER_VOICE_ENABLED = true;
 
 export type BaseTeacherId = 'sei' | 'murasaki' | 'michizane' | 'tsurayuki' | 'teika' | 'komachi' | 'izumi' | 'koshikibu' | 'ukyo' | 'narihira';
 // 教材の先生（2026-11-17 ユーザー指示）。その教材の読解テストに出て、クリアすると選べるようになる（workTeachers.ts）。
-export type GuestTeacherId = 'kaguya' | 'yoshihide' | 'kenko' | 'takasuenomusume' | 'nukata' | 'yotsugi' | 'kazan' | 'taketorinookina' | 'mikado' | 'ishitsukuri' | 'kuramochi' | 'abenomiushi' | 'otomonomiyuki' | 'isonokami' | 'kiritsubo' | 'murasakinoue' | 'onnasannomiya' | 'hikaru' | 'akashi' | 'aoi' | 'kaoru' | 'oigimi' | 'wakamurasaki' | 'nakanokimi' | 'kinto' | 'yukinari' | 'norinaga';
+export type GuestTeacherId = 'kaguya' | 'yoshihide' | 'kenko' | 'takasuenomusume' | 'nukata' | 'yotsugi' | 'kazan' | 'taketorinookina' | 'mikado' | 'ishitsukuri' | 'kuramochi' | 'abenomiushi' | 'otomonomiyuki' | 'isonokami' | 'kiritsubo' | 'murasakinoue' | 'onnasannomiya' | 'hikaru' | 'akashi' | 'aoi' | 'kaoru' | 'oigimi' | 'wakamurasaki' | 'nakanokimi' | 'kinto' | 'yukinari' | 'norinaga' | 'yoshinaka' | 'kanehira' | 'tomoe';
 export type TeacherId = BaseTeacherId | GuestTeacherId;
 
 /** はじめから選べる先生（設定欄に並ぶ順） */
 export const TEACHER_IDS: readonly BaseTeacherId[] = ['sei', 'murasaki', 'michizane', 'tsurayuki', 'teika', 'komachi', 'izumi', 'koshikibu', 'ukyo', 'narihira'];
 /** 教材をクリアすると手に入る先生 */
-export const GUEST_TEACHER_IDS: readonly GuestTeacherId[] = ['kaguya', 'yoshihide', 'kenko', 'takasuenomusume', 'nukata', 'yotsugi', 'kazan', 'taketorinookina', 'mikado', 'ishitsukuri', 'kuramochi', 'abenomiushi', 'otomonomiyuki', 'isonokami', 'kiritsubo', 'murasakinoue', 'onnasannomiya', 'hikaru', 'akashi', 'aoi', 'kaoru', 'oigimi', 'wakamurasaki', 'nakanokimi', 'kinto', 'yukinari', 'norinaga'];
+export const GUEST_TEACHER_IDS: readonly GuestTeacherId[] = ['kaguya', 'yoshihide', 'kenko', 'takasuenomusume', 'nukata', 'yotsugi', 'kazan', 'taketorinookina', 'mikado', 'ishitsukuri', 'kuramochi', 'abenomiushi', 'otomonomiyuki', 'isonokami', 'kiritsubo', 'murasakinoue', 'onnasannomiya', 'hikaru', 'akashi', 'aoi', 'kaoru', 'oigimi', 'wakamurasaki', 'nakanokimi', 'kinto', 'yukinari', 'norinaga', 'yoshinaka', 'kanehira', 'tomoe'];
 /** 台詞・人物解説を持つ先生のすべて */
 export const ALL_TEACHER_IDS: readonly TeacherId[] = [...TEACHER_IDS, ...GUEST_TEACHER_IDS];
 
@@ -359,6 +359,33 @@ export const TEACHERS: Record<TeacherId, TeacherMeta> = {
     oneLiner: '先生の説でも誤りは正す、一語の人',
     profile: '江戸時代中期の国学者。松坂で町医者として働きながら、『源氏物語』の本質を「もののあはれを知る」ことと説いた。',
   },
+  // 木曾義仲（教材の先生。2026-12-15 追加。設定 = E:\A2A\_work\work-teachers\design\yoshinaka.json）
+  yoshinaka: {
+    id: 'yoshinaka',
+    name: '木曾義仲',
+    kana: 'きそよしなか',
+    title: '『平家物語』の朝日の将軍',
+    oneLiner: '思い立ったらすぐ駆け出す、木曾の大将',
+    profile: '平安時代末の武将。源義仲ともいう。木曾の山で育ち、平家の大軍を破って京に入った。『平家物語』では「朝日の将軍」と名のる。',
+  },
+  // 今井四郎兼平（教材の先生。2026-12-15 追加。設定 = E:\A2A\_work\work-teachers\design\kanehira.json）
+  kanehira: {
+    id: 'kanehira',
+    name: '今井四郎兼平',
+    kana: 'いまいのしろうかねひら',
+    title: '『平家物語』木曾義仲の乳母子',
+    oneLiner: '段取りと励ましで支える、落ち着いた副将',
+    profile: '平安時代末期の武士。木曾義仲の乳母子で、その軍を支えた。『平家物語』では、弱音をはく義仲を言葉で励ます副将として語られる。',
+  },
+  // 巴（教材の先生。2026-12-15 追加。設定 = E:\A2A\_work\work-teachers\design\tomoe.json）
+  tomoe: {
+    id: 'tomoe',
+    name: '巴',
+    kana: 'ともえ',
+    title: '『平家物語』木曾殿に従う武者',
+    oneLiner: '迷ったら前へ。馬が得意な、さっぱりした先輩',
+    profile: '『平家物語』で木曾義仲に従う武者。「一人当千の兵者」と語られる。同じころの記録に名は見えず、実在したかは分からない。',
+  },
 };
 
 // 先生の絵の「みやび」（2026-11-13、Codex 作。背景は透明）。ファイル名は作業中の仮の名のまま <id>-anime.webp。
@@ -389,6 +416,7 @@ const EXPRESSION_PENDING: readonly TeacherId[] = [
   'taketorinookina', 'mikado', 'ishitsukuri', 'kuramochi', 'abenomiushi', 'otomonomiyuki', 'isonokami',
   'kiritsubo', 'murasakinoue', 'onnasannomiya', 'hikaru', 'akashi', 'aoi', 'kaoru', 'oigimi',
   'wakamurasaki', 'nakanokimi', 'kinto', 'yukinari', 'norinaga',
+  'yoshinaka', 'kanehira', 'tomoe', // 2026-12-15。みやびの絵もまだ（ANIME_TEACHER_IDS に書くまで、しっとりの絵で出る）
 ];
 
 /** 表情差分の絵がある画風（先生ごと）。足したらここに書く */

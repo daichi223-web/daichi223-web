@@ -59,6 +59,8 @@ export const BY_TEXT: Readonly<Record<string, TeacherId>> = {
   f1c4b82dd3: 'kinto', // 大鏡「公任、三船の誉れ」
   ff9c2346eb: 'yukinari', // 枕草子「上にさぶらふ御猫は」（清少納言から行成へ。ユーザー選択）
   '8bb763a731': 'norinaga', // 源氏物語玉の小櫛「もののあはれ論」
+  // 2026-12-15 ユーザー指示「巴、義仲、今井四郎も先生に入れて」。2人は COMPANIONS で一緒に加わる
+  b09dfcc20b: 'yoshinaka', // 平家物語「木曾の最期」
 };
 
 /** この教材の先生。決まっていなければ null（選んでいる先生のまま） */
@@ -115,6 +117,7 @@ export function unlockTeacher(id: TeacherId): boolean {
 /** 一緒に加わる：大君を手に入れると、妹の中の君も（「お姉さまと一緒に来ました」） */
 export const COMPANIONS: Readonly<Partial<Record<GuestTeacherId, readonly GuestTeacherId[]>>> = {
   oigimi: ['nakanokimi'],
+  yoshinaka: ['kanehira', 'tomoe'], // 2026-12-15 木曾義仲と、今井四郎・巴
 };
 
 /** 育って加わる：若紫を手に入れたあと、源氏物語のほかの教材を1本クリアすると、大人になった紫の上も */
@@ -172,6 +175,9 @@ export const GUEST_UNLOCK_HINT: Readonly<Record<GuestTeacherId, string>> = {
   nukata: '「万葉の歌」の読解テストをクリア',
   yotsugi: '大鏡「雲林院にて」の読解テストをクリア',
   kazan: '大鏡「花山院の出家」の読解テストをクリア',
+  yoshinaka: '平家物語「木曾の最期」の読解テストをクリア',
+  kanehira: '平家物語「木曾の最期」の読解テストをクリア（木曾義仲・巴と一緒に）',
+  tomoe: '平家物語「木曾の最期」の読解テストをクリア（木曾義仲・今井四郎と一緒に）',
 };
 
 export function useUnlockedTeachers(): GuestTeacherId[] {

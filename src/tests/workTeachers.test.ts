@@ -124,6 +124,14 @@ describe('クリアで先生が手に入る', () => {
     expect(unlockOnTextClear('4c5d7950dd', '源氏物語（二）')).toEqual([]);
   });
 
+  it('「木曾の最期」をクリアすると、木曾義仲と、今井四郎・巴が一緒に加わる（2026-12-15）', () => {
+    expect(workTeacherOf('b09dfcc20b', '平家物語')).toBe('yoshinaka');
+    // 同じ平家物語でも、ほかの教材は選んでいる先生のまま
+    expect(workTeacherOf('cbf3db0edb', '平家物語')).toBeNull();
+    expect(unlockOnTextClear('b09dfcc20b', '平家物語')).toEqual(['yoshinaka', 'kanehira', 'tomoe']);
+    expect(unlockOnTextClear('b09dfcc20b', '平家物語')).toEqual([]);
+  });
+
   it('若紫を手に入れたあと、源氏物語のほかの教材をクリアすると紫の上も加わる', () => {
     // 若紫より前に源氏のほかの教材を解いても、紫の上は来ない
     expect(unlockOnTextClear('f78ab86be9', '源氏物語（二）')).toEqual(['hikaru']);

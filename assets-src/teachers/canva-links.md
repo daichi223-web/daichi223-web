@@ -29,6 +29,9 @@
 | abenomiushi | 右大臣阿部御主人（同） | https://www.canva.com/M/MAHbOnDaQgs | https://www.canva.com/M/MAHbOmxDmh8 | https://www.canva.com/M/MAHbOunZIPs |
 | otomonomiyuki | 大納言大伴御行（同） | https://www.canva.com/M/MAHbOv_CtQo | https://www.canva.com/M/MAHbOkcucd8 | https://www.canva.com/M/MAHbOpW80qE |
 | isonokami | 中納言石上麻呂足（同） | https://www.canva.com/M/MAHbOtERMgY | https://www.canva.com/M/MAHbOoWGXrc | https://www.canva.com/M/MAHbOmPTJKc |
+| yoshinaka | 木曾義仲（2026-12-15・しっとりはかぐや姫の絵を画風の参照に） | https://www.canva.com/M/MAHdzfSypVY | https://www.canva.com/M/MAHdzckvoGg | https://www.canva.com/M/MAHdzd8Zwj8 |
+| kanehira | 今井四郎兼平（同。しっとりは義仲の絵を画風の参照に） | https://www.canva.com/M/MAHdzZfQZyk | https://www.canva.com/M/MAHdzSuzOEA | https://www.canva.com/M/MAHdzZmdGCM |
+| tomoe | 巴（同） | https://www.canva.com/M/MAHdzanv0h4 | https://www.canva.com/M/MAHdzXSz-Xs | https://www.canva.com/M/MAHdzWmEU3M |
 
 不採用（見本）: 博士 https://www.canva.com/M/MAHZui3s-XQ
 
