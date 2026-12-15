@@ -10,6 +10,7 @@ import { blocksFor, initialWidth, RANGE_WIDTHS, type Range } from '../lib/quiz/r
 // 細かい指定は「数字で細かく指定」を開くと、今までの RangeField（始・終の数字と矢印）が出る。
 // 2026-12-15「単語の範囲の方に出すのがいい」：onPickHyougen を渡すと、上に「単語｜表現」のタブが付く。
 // 「表現」は慣用表現・複合表現・表現別文法（lib/quiz/hyougen.ts）。選ぶと呼ぶ側が /hyougen へ移る。
+// 2026-12-16「範囲の下に表現を出して」：「範囲」のボタンの下に「表現」のボタンを置き、押すと同じシートが「表現」のタブで開く。
 // 値の形は RangeField と同じ（{ from, to }）。呼ぶ側の onChange も今までのまま使える。
 
 type Props = {
@@ -33,7 +34,6 @@ export function RangeBlockPicker({ value, onChange, min = 1, max = 330, classNam
   useEffect(() => {
     if (!open) return;
     setWidth(initialWidth(value, max));
-    setTab(hyougen ? 'hyougen' : 'word');
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -46,13 +46,17 @@ export function RangeBlockPicker({ value, onChange, min = 1, max = 330, classNam
     onChange(r);
     setOpen(false);
   };
+  const openWith = (t: 'word' | 'hyougen') => {
+    setTab(t);
+    setOpen(true);
+  };
   const isCurrent = (r: Range) => value.from === r.from && value.to === r.to;
 
   return (
     <div className={className}>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => openWith(hyougen ? 'hyougen' : 'word')}
         className="w-full flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg border-2 border-rw-rule bg-rw-bg text-rw-ink text-[13px] font-bold hover:border-rw-primary"
         aria-haspopup="dialog"
       >
@@ -60,6 +64,19 @@ export function RangeBlockPicker({ value, onChange, min = 1, max = 330, classNam
         <span className={hyougen ? 'min-w-0 truncate' : 'font-mono'}>{label}</span>
         <span className="text-rw-ink-soft text-[10px]">▾</span>
       </button>
+      {onPickHyougen && !hyougen && (
+        <button
+          type="button"
+          onClick={() => openWith('hyougen')}
+          className="mt-2 w-full flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg border-2 border-rw-rule bg-rw-bg text-rw-ink text-[13px] font-bold hover:border-rw-primary"
+          aria-haspopup="dialog"
+          aria-label="表現のクイズの範囲を選ぶ"
+        >
+          <span className="text-[10px] font-bold text-rw-ink-soft">表現</span>
+          <span className="min-w-0 truncate">慣用表現など</span>
+          <span className="text-rw-ink-soft text-[10px]">▾</span>
+        </button>
+      )}
 
       {open && createPortal(
         <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label="範囲を選ぶ">
