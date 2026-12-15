@@ -175,11 +175,33 @@ export function readBoardCache(grade?: number): Board | null {
 export type HomeCohort = { entryYear: number; grade: number; kyoto: KyotoTally };
 export type HomeSummary =
   | { kind: 'student'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean }
-  | { kind: 'teacher'; weekStart: string; cohorts: HomeCohort[] };
+  | { kind: 'teacher'; weekStart: string; myGrade: number | null; cohorts: HomeCohort[] };
 /** ホームを開くたびに読み直さない間（この間は控えをそのまま出す） */
 export const HOME_SUMMARY_REFRESH_MS = 2 * 60e3;
 /** 出せない端末（未登録・学年の無い登録）と分かったあと、読み直さない間 */
 export const HOME_SUMMARY_NONE_MS = 3600e3;
+
+/**
+ * 先生がホームで選んだ代（入学年度）。選んだ代が無ければ、先生の登録の学年の代、それも無ければいちばん下の学年の代
+ * （2026-12-15 ユーザー「先生は並べてではなくて選んで表示」）
+ */
+export function pickHomeCohort(cohorts: readonly HomeCohort[], chosenEntryYear: number | null, myGrade: number | null): HomeCohort | null {
+  if (cohorts.length === 0) return null;
+  return (
+    cohorts.find((c) => c.entryYear === chosenEntryYear) ??
+    cohorts.find((c) => c.grade === myGrade) ??
+    [...cohorts].sort((a, b) => a.grade - b.grade)[0]
+  );
+}
+
+export function readHomeCohortChoice(): number | null {
+  const n = Number(lsGet(STORAGE_KEYS.rankingHomeCohort));
+  return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+export function writeHomeCohortChoice(entryYear: number): void {
+  lsSet(STORAGE_KEYS.rankingHomeCohort, String(entryYear));
+}
 
 /**
  * 控え。summary が null＝出せない端末と分かった印（HOME_SUMMARY_NONE_MS の間）。
@@ -220,14 +242,14 @@ export async function fetchHomeSummary(): Promise<HomeSummary | null> {
   if (!resp.ok) throw await errorOf(resp);
   type Res =
     | { status: 'joined'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean }
-    | { status: 'viewer'; weekStart: string; cohorts: HomeCohort[] }
+    | { status: 'viewer'; weekStart: string; myGrade?: number | null; cohorts: HomeCohort[] }
     | { status: 'ineligible' };
   const json = (await resp.json()) as Res;
   let summary: HomeSummary | null = null;
   if (json.status === 'joined') {
     summary = { kind: 'student', weekStart: json.weekStart, entryYear: json.entryYear, week: json.week, kyoto: json.kyoto, shukke: json.shukke };
   } else if (json.status === 'viewer') {
-    summary = { kind: 'teacher', weekStart: json.weekStart, cohorts: json.cohorts };
+    summary = { kind: 'teacher', weekStart: json.weekStart, myGrade: json.myGrade ?? null, cohorts: json.cohorts };
   }
   writeHomeSummary(summary);
   return summary;

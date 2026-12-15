@@ -6,7 +6,7 @@
 //        | { status: "joined", weekStart, me, people: [{ pid, nickname, stageN, score, post, week, total, promotions: [[stageN, atISO, post]] }] }
 //   GET  /api/ranking?action=summary（ホームの1行。2026-12-15 ユーザー指示「みんなの頑張りをホームに」・競争をあおらない形）
 //        → { status: "ineligible" } | { status: "joined", weekStart, entryYear, week, kyoto: { members, total, atLeast }, shukke }
-//          | { status: "viewer", weekStart, cohorts: [{ entryYear, grade, kyoto }] }（先生。自分の学校の1〜3年の代）
+//          | { status: "viewer", weekStart, myGrade, cohorts: [{ entryYear, grade, kyoto }] }（先生。自分の学校の1〜3年の代。myGrade＝先生の登録の学年）
 //          week＝自分の今週の正解数。kyoto＝同じ学校・同じ入学年度の代（出家・先生が隠した人も含む）の登録者数・累計の正解数の
 //          合計・「累計 k 問以上の人数」（京都の段階＝src/lib/kyoto.ts）。順位・ほかの人の数・名前は返さない
 //   POST /api/ranking { action: "update", nickname?（null か空で匿名に戻す）, visible? }
@@ -576,7 +576,7 @@ function kyotoTallyOf(ids: string[], counts: Map<string, Counts>): KyotoTally {
  * 先生のホーム（2026-12-15 ユーザー「先生には見えない？」「みたい。」）：自分の学校の代ごとの京都（1〜3年。今の学年の代だけ）。
  * 一人一人の数・名前は返さない
  */
-async function teacherSummary(school: string, res: VercelResponse) {
+async function teacherSummary(school: string, myGrade: number | null, res: VercelResponse) {
   await backfillMembers();
   const byYear = new Map<number, string[]>();
   for (let from = 0; ; from += 1000) {
@@ -609,14 +609,14 @@ async function teacherSummary(school: string, res: VercelResponse) {
       return { entryYear: y, grade: gradeOfEntryYear(y, nowMs), kyoto: kyotoTallyOf(ids, counts) };
     }),
   );
-  return res.status(200).json({ status: "viewer", weekStart, cohorts });
+  return res.status(200).json({ status: "viewer", weekStart, myGrade, cohorts });
 }
 
 async function summary(user: User, res: VercelResponse) {
   const me = await ensureMember(user);
   if (!me) {
     const v = await viewerOf(user);
-    if (v?.kind === "teacher") return await teacherSummary(v.school, res);
+    if (v?.kind === "teacher") return await teacherSummary(v.school, v.grade, res);
     return res.status(200).json({ status: "ineligible" });
   }
   await backfillMembers();

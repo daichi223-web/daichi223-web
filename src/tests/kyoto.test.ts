@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { pickHomeCohort } from "@/lib/ranking";
 import {
   KYOTO_STAGES,
   KYOTO_EACH_THRESHOLDS,
@@ -110,5 +111,16 @@ describe("代の今の学年", () => {
     expect(gradeOfEntryYear(2025, jst("2026-12-15"))).toBe(2);
     expect(gradeOfEntryYear(2026, jst("2027-04-01"))).toBe(2);
     for (const g of [1, 2, 3]) expect(gradeOfEntryYear(entryYearOf(g, jst("2027-01-10")), jst("2027-01-10"))).toBe(g);
+  });
+});
+
+describe("先生がホームで見る代", () => {
+  const c = (entryYear: number, grade: number) => ({ entryYear, grade, kyoto: { members: 1, total: 0, atLeast: {} } });
+  const list = [c(2026, 1), c(2025, 2), c(2024, 3)];
+  it("選んだ代 → 先生の登録の学年 → いちばん下の学年", () => {
+    expect(pickHomeCohort(list, 2024, 1)?.grade).toBe(3);
+    expect(pickHomeCohort(list, null, 2)?.grade).toBe(2);
+    expect(pickHomeCohort(list, 2019, null)?.grade).toBe(1);
+    expect(pickHomeCohort([], null, 1)).toBeNull();
   });
 });
