@@ -4,6 +4,10 @@
 //        → { status: "ineligible" }
 //        | { status: "viewer", school, grade, grades, weekStart, people }（先生。見るだけ。?grade= で学年を選ぶ）
 //        | { status: "joined", weekStart, me, people: [{ pid, nickname, stageN, score, post, week, total, promotions: [[stageN, atISO, post]] }] }
+//   GET  /api/ranking?action=summary（ホームの1行。2026-12-15 ユーザー指示「みんなの頑張りをホームに」・競争をあおらない形）
+//        → { status: "ineligible" } | { status: "joined", weekStart, entryYear, week, kyoto: { members, total, atLeast }, shukke }
+//          week＝自分の今週の正解数。kyoto＝同じ学校・同じ入学年度の代（出家・先生が隠した人も含む）の登録者数・累計の正解数の
+//          合計・「累計 k 問以上の人数」（京都の段階＝src/lib/kyoto.ts）。順位・ほかの人の数・名前は返さない
 //   POST /api/ranking { action: "update", nickname?（null か空で匿名に戻す）, visible? }
 //
 // * 参加は自動（2026-12-09 ユーザー指示「基本全員参加。匿名で。ニックネームを入れたら名前が変わる」）：
@@ -35,6 +39,7 @@ import {
   defaultPostOf,
 } from "./_rankingInput.js";
 import { effectiveStage } from "../src/lib/nobleData.js";
+import { KYOTO_EACH_THRESHOLDS, entryYearOf } from "../src/lib/kyoto.js";
 
 async function userFromRequest(req: VercelRequest): Promise<User | null> {
   const body = (req.method === "POST" ? req.body || {} : {}) as { _accessToken?: string };
@@ -115,6 +120,8 @@ type MemberRow = {
   hidden_by_teacher: boolean;
   school: string;
   grade: number;
+  /** 入学年度（030。京都＝src/lib/kyoto.ts の代）。流す前の行・古い行は null */
+  entry_year: number | null;
   rank_score: number;
   stage_n: number;
   post: string | null;
@@ -122,7 +129,7 @@ type MemberRow = {
   created_at: string;
 };
 
-const MEMBER_COLS = "user_id, pid, nickname, nickname_key, visible, hidden_by_teacher, school, grade, rank_score, stage_n, post, progress_at, created_at";
+const MEMBER_COLS = "user_id, pid, nickname, nickname_key, visible, hidden_by_teacher, school, grade, entry_year, rank_score, stage_n, post, progress_at, created_at";
 
 async function memberOf(userId: string): Promise<MemberRow | null> {
   const { data, error } = await supabaseAdmin.from("ranking_members").select(MEMBER_COLS).eq("user_id", userId).maybeSingle();
@@ -155,7 +162,8 @@ const isUniqueViolation = (e: { code?: string } | null) => e?.code === "23505";
 async function followSchoolGrade(user: User, me: MemberRow): Promise<MemberRow> {
   const sg = await schoolGradeOf(user).catch(() => null);
   if (!sg || (sg.school === me.school && sg.grade === me.grade)) return me;
-  let patch: Record<string, unknown> = { school: sg.school, grade: sg.grade, updated_at: new Date().toISOString() };
+  // 学年が変わったら入学年度も決め直す（京都の代。進級で登録し直したときは同じ年度になる）
+  let patch: Record<string, unknown> = { school: sg.school, grade: sg.grade, entry_year: entryYearOf(sg.grade), updated_at: new Date().toISOString() };
   let { error } = await supabaseAdmin.from("ranking_members").update(patch).eq("user_id", user.id);
   if (isUniqueViolation(error)) {
     patch = { ...patch, nickname: null, nickname_key: null };
@@ -172,7 +180,7 @@ async function ensureMember(user: User): Promise<MemberRow | null> {
   if (!sg) return null;
   const { error } = await supabaseAdmin
     .from("ranking_members")
-    .insert({ user_id: user.id, school: sg.school, grade: sg.grade, post: defaultPostOf(1) });
+    .insert({ user_id: user.id, school: sg.school, grade: sg.grade, entry_year: entryYearOf(sg.grade), post: defaultPostOf(1) });
   // 同時に2回作ろうとした（板と進みが同時に届いた）ときは、先にできた行を使う
   if (error && !isUniqueViolation(error)) throw new Error(`ranking_members: ${error.message}`);
   return await memberOf(user.id);
@@ -242,7 +250,7 @@ async function backfillMembers(): Promise<void> {
     const missing = ids.filter((p) => !have.has(p.id));
     if (missing.length === 0) return;
     const encKey = await getEncryptionKey();
-    const rows: { user_id: string; school: string; grade: number; post: string }[] = [];
+    const rows: { user_id: string; school: string; grade: number; entry_year: number; post: string }[] = [];
     for (let i = 0; i < missing.length; i += 200) {
       const { data, error } = await supabaseAdmin.from("profiles").select("id, profile_enc, cohort").in("id", missing.slice(i, i + 200).map((p) => p.id));
       if (error) throw new Error(`profiles: ${error.message}`);
@@ -255,7 +263,7 @@ async function backfillMembers(): Promise<void> {
           if (o.role === "teacher" || (typeof o.email === "string" && isTeacherEmail(o.email))) continue;
           const g = typeof o.grade === "number" && Number.isInteger(o.grade) && o.grade >= 1 && o.grade <= 6 ? o.grade : null;
           if (g === null) continue;
-          rows.push({ user_id: pr.id, school: schoolCode(pr.cohort), grade: g, post: defaultPostOf(1) });
+          rows.push({ user_id: pr.id, school: schoolCode(pr.cohort), grade: g, entry_year: entryYearOf(g), post: defaultPostOf(1) });
         } catch {
           // 読めないプロフィールは飛ばす
         }
@@ -543,6 +551,54 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
   return { weekStart, monthStart, records, shown, view };
 }
 
+/**
+ * ホームの1行（2026-12-15 ユーザー指示「みんなの頑張りをホームに出すのはどうか？」→「競争をあおりすぎる？」→
+ * 「みんなの頑張りで京都が発展していくことにしようか」「学年ごとのコホート作る」「人数も必要に」「登録者の割合で」）。
+ * 自分の今週の正解数と、同じ学校・同じ入学年度の代（京都の単位）の集計だけを返す：登録者数・累計の正解数の合計・
+ * 「累計 k 問以上の人数」（k は src/lib/kyoto.ts の KYOTO_EACH_THRESHOLDS）。順位・一人一人の数・名前は返さない。
+ * 板（readBoard）と違って、記録・昇進・位の推定は読まない（ホームを開くたびに呼ばれるので軽くする）。
+ */
+async function summary(user: User, res: VercelResponse) {
+  const me = await ensureMember(user);
+  if (!me) return res.status(200).json({ status: "ineligible" });
+  await backfillMembers();
+  const entryYear = me.entry_year ?? entryYearOf(me.grade);
+  const ids: string[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabaseAdmin
+      .from("ranking_members")
+      .select("user_id")
+      .eq("school", me.school)
+      .eq("entry_year", entryYear)
+      .order("user_id", { ascending: true })
+      .range(from, from + 999);
+    if (error) throw new Error(`ranking_members: ${error.message}`);
+    ids.push(...((data ?? []) as { user_id: string }[]).map((r) => r.user_id));
+    if (!data || data.length < 1000) break;
+  }
+  if (!ids.includes(me.user_id)) ids.push(me.user_id);
+  const nowMs = Date.now();
+  const weekStart = new Date(weekStartJst(nowMs)).toISOString();
+  const monthStart = new Date(monthStartJst(nowMs)).toISOString();
+  const counts = await correctCounts(`${me.school}|y${entryYear}|${weekStart}|${monthStart}`, ids, weekStart, monthStart);
+  let total = 0;
+  const atLeast: Record<number, number> = {};
+  for (const k of KYOTO_EACH_THRESHOLDS) atLeast[k] = 0;
+  for (const u of ids) {
+    const t = counts.get(u)?.total ?? 0;
+    total += t;
+    for (const k of KYOTO_EACH_THRESHOLDS) if (t >= k) atLeast[k]++;
+  }
+  return res.status(200).json({
+    status: "joined",
+    weekStart,
+    entryYear,
+    week: counts.get(me.user_id)?.week ?? 0,
+    kyoto: { members: ids.length, total, atLeast },
+    shukke: !me.visible,
+  });
+}
+
 async function board(user: User, req: VercelRequest, res: VercelResponse) {
   const me = await ensureMember(user);
   if (me) {
@@ -666,7 +722,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       (req.method === "POST" ? (req.body as { action?: string } | undefined)?.action : undefined);
 
     if (req.method === "GET") {
-      if (action !== "board") return res.status(400).json({ error: "unknown action" });
+      if (action !== "board" && action !== "summary") return res.status(400).json({ error: "unknown action" });
     } else if (req.method === "POST") {
       if (action !== "update" && action !== "progress") return res.status(400).json({ error: "unknown action" });
     } else {
@@ -677,6 +733,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!user) return res.status(401).json({ error: "unauthorized" });
 
     if (action === "board") return await board(user, req, res);
+    if (action === "summary") return await summary(user, res);
     if (action === "update") return await update(user, req.body, res);
     return await progress(user, req.body, res);
   } catch (e) {

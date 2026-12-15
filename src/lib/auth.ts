@@ -124,6 +124,7 @@ export async function signOutToAnonymous(): Promise<void> {
   // 共用PCで次の人に前の人のランキング・出家の印を出さない
   try {
     localStorage.removeItem(STORAGE_KEYS.rankingBoardCache);
+    localStorage.removeItem(STORAGE_KEYS.rankingHomeSummary);
     localStorage.removeItem(STORAGE_KEYS.rankingShukke);
   } catch {
     // 消せなくても続ける

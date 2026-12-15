@@ -19,6 +19,7 @@ import { usePortraitTone } from '@/lib/portraitTone';
 import { quizRangeHeadline, type QuizRange } from '@/lib/quizRange';
 import { TEACHER_VOICE_ENABLED } from '@/lib/teachers';
 import { TeacherGreeting } from '@/components/quiz/TeacherGreeting';
+import { HomeKyotoRow } from '@/components/ranking/HomeKyotoRow';
 import { isGuest } from '@/lib/guest';
 import { PostName } from '@/components/noble/KanshokuPicker';
 
@@ -410,6 +411,9 @@ export default function HomeReiwa({
           <span className="text-rw-ink-soft text-sm">▸</span>
         </div>
       </button>
+
+      {/* みんなの平安京（2026-12-15 ユーザー指示。代みんなで造る京都の段階と自分の今週の数。順位は出さない。押すと /ranking） */}
+      <HomeKyotoRow />
 
       {/* 学び始め（どこから始めればいいかわからない生徒の入口。旧名 学び直し） */}
       <Link

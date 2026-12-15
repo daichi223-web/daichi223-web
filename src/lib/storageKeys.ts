@@ -25,6 +25,7 @@ export const STORAGE_KEYS = {
   rankingSync: 'kobun.ranking.sync',            // ランキング: 最後に送った進み（{at, stageN, score, post, historySent}。送りすぎ対策。lib/ranking.ts）
   rankingShukke: 'kobun.ranking.shukke',        // ランキング: 出家中なら '1'（ホームと学習履歴の位階を修行の段に替える。RankingPage が板を読んだとき・出家／還俗のときに書く。lib/shugyo.ts）
   rankingBoardCache: 'kobun.ranking.boardCache', // ランキング: 最後に読んだ板（開いた直後にすぐ出し、裏で読み直す。7日まで。lib/ranking.ts）
+  rankingHomeSummary: 'kobun.ranking.homeSummary', // みんなの頑張り: ホームの京都の1行の控え（{at, summary}。今週の分だけ使う。2分は読み直さない。lib/ranking.ts）
   rankingRivals: 'kobun.ranking.rivals',        // ランキング: 自分で選んだ好敵手（pid の配列・最大2人。lib/ranking.ts）
 
   // === 表示設定 (任意で export/import) ===

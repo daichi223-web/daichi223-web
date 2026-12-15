@@ -11,6 +11,7 @@ import { STORAGE_KEYS } from './storageKeys';
 import { STAGES, effectiveStage, rankFullName, robeColorOf } from './nobleData';
 import { readPromotionHistory } from './promotionHistory';
 import { weekStartJst } from './rankingRules';
+import type { KyotoTally } from './kyoto';
 
 export { checkNickname, weekStartJst, NICKNAME_MAX } from './rankingRules';
 
@@ -98,10 +99,10 @@ async function accessToken(refresh = false): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
-async function call(method: 'GET' | 'POST', body?: Record<string, unknown>, query = ''): Promise<Response> {
+async function call(method: 'GET' | 'POST', body?: Record<string, unknown>, query = '', getAction: 'board' | 'summary' = 'board'): Promise<Response> {
   const send = (token: string) =>
     method === 'GET'
-      ? fetch(`/api/ranking?action=board${query}`, { headers: { Authorization: `Bearer ${token}` } })
+      ? fetch(`/api/ranking?action=${getAction}${query}`, { headers: { Authorization: `Bearer ${token}` } })
       : fetch('/api/ranking', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -167,6 +168,50 @@ export function readBoardCache(grade?: number): Board | null {
   } catch {
     return null;
   }
+}
+
+// ---- ホームの1行：みんなの頑張りで育つ京都（2026-12-15 ユーザー指示。段階の決まり = lib/kyoto.ts） ----
+export type HomeSummary = { weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean };
+/** ホームを開くたびに読み直さない間（この間は控えをそのまま出す） */
+export const HOME_SUMMARY_REFRESH_MS = 2 * 60e3;
+
+/** 控え（今週のものだけ。週が変わった控えは自分の今週の数が違うので出さない） */
+export function readHomeSummary(nowMs = Date.now()): { at: number; summary: HomeSummary } | null {
+  try {
+    const raw = lsGet(STORAGE_KEYS.rankingHomeSummary);
+    if (!raw) return null;
+    const c = JSON.parse(raw) as { at: number; summary: HomeSummary };
+    if (!c?.summary?.kyoto || typeof c.at !== 'number') return null;
+    if (c.summary.weekStart !== new Date(weekStartJst(nowMs)).toISOString()) return null;
+    return c;
+  } catch {
+    return null;
+  }
+}
+
+/** ホームの1行の中身を読む。参加者でない端末（未登録・お試し・先生）は null（進みも送らない印を付ける） */
+export async function fetchHomeSummary(): Promise<HomeSummary | null> {
+  let resp: Response;
+  try {
+    resp = await call('GET', undefined, '', 'summary');
+  } catch (e) {
+    if (e instanceof RankingError && e.status === 401) return null;
+    throw e;
+  }
+  if (resp.status === 401 || resp.status === 403) {
+    markIneligible(true);
+    return null;
+  }
+  if (!resp.ok) throw await errorOf(resp);
+  const json = (await resp.json()) as ({ status: 'joined' } & HomeSummary) | { status: 'ineligible' };
+  if (json.status !== 'joined') {
+    markIneligible(true);
+    lsSet(STORAGE_KEYS.rankingHomeSummary, null);
+    return null;
+  }
+  const summary: HomeSummary = { weekStart: json.weekStart, entryYear: json.entryYear, week: json.week, kyoto: json.kyoto, shukke: json.shukke };
+  lsSet(STORAGE_KEYS.rankingHomeSummary, JSON.stringify({ at: Date.now(), summary }));
+  return summary;
 }
 
 /** 設定の変更。nickname を null か空にすると匿名に戻る */
