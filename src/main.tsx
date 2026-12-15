@@ -8,7 +8,8 @@ import { ensureAnonSession } from './lib/anonAuth.ts'
 import { captureGuestParam } from './lib/guest.ts'
 import { applyUnlockFromUrl } from './lib/fullAccess.ts'
 import { applyCohortFromUrl } from './lib/cohort.ts'
-import { initTeacherBond } from './lib/teacherBond.ts'
+import { chosenTeacher, initTeacherBond } from './lib/teacherBond.ts'
+import { loadTone } from './lib/teacherToneStore.ts'
 import { ReiwaThemeProvider } from './theme/ThemeContext'
 import './index.css'
 
@@ -19,6 +20,8 @@ applyUnlockFromUrl()
 applyCohortFromUrl()
 // 先生との親しさ（口調の段）。前から使っている端末かどうかを、学習を始める前に決める。
 initTeacherBond()
+// 選んでいる先生の段の台詞を先に取り始める
+void loadTone(chosenTeacher())
 
 // 単語のホームとクイズ（App）も遅延ロードにする（2026-11-16）。
 // 教材や文法のページを直接開いたときに、単語データ（約720KB）まで読まなくて済む。
