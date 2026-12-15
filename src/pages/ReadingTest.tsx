@@ -33,6 +33,7 @@ import { QUIZ_BACKGROUND_COLORS, useQuizBackground, useQuizBackgroundColor } fro
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage, type TeacherId } from "@/lib/teachers";
 import { useChatTeacher } from "@/lib/chatTeacher";
 import { bondStage, noteBondAnswer } from "@/lib/teacherBond";
+import { useToneReady } from "@/lib/teacherToneStore";
 import { isReadingTestCleared, isTeacherUnlocked, unlockOnTextClear, workTeacherOf } from "@/lib/workTeachers";
 import { ALL_GROUPS, groupsOfRun, readClearedGroups, recordClearedGroups, remainingGroups } from "@/lib/readingClear";
 import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
@@ -221,6 +222,7 @@ export default function ReadingTest() {
   const [chosenTeacher] = useChatTeacher();
   const workTeacher = text ? workTeacherOf(textId ?? "", text.source) : null;
   const teacherId = workTeacher ?? chosenTeacher;
+  useToneReady(teacherId);
   const [tone] = usePortraitTone();
   const myStage = useMemo(readMyStage, []);
   const [quizBackground] = useQuizBackground();

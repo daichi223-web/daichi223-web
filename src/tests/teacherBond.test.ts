@@ -1,14 +1,16 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { bondStage, DAILY_MIN, initTeacherBond, markStageSaid, noteBondAnswer, stageIsNew, stageOfDays } from '../lib/teacherBond';
+import { existsSync, readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { applyPastBonds, applyPastBondsFromDevice, bondStage, DAILY_MIN, pastBondsPending, initTeacherBond, markStageSaid, noteBondAnswer, stageIsNew, stageOfDays } from '../lib/teacherBond';
+import { pastBondsOf } from '../lib/teacherBondDays';
 import { isPoliteStage, lessonLinesFor, stageUpLine, toneGreeting, wordLinesFor } from '../lib/teacherTone';
-import { TEACHER_TONES } from '../lib/teacherToneData';
+import { loadTone, toneLinesOf } from '../lib/teacherToneStore';
 import { TEACHER_LINES } from '../lib/teacherLines';
 import { TEACHER_LESSON_LINES } from '../lib/teacherLessonLinesData';
 import { LESSON_LINE_KEYS } from '../lib/teacherLessonLines';
 import { EXPORTABLE_KEYS } from '../lib/storageKeys';
 import { drillThread } from '../lib/kobun/drillThread';
 import type { GrammarDrill } from '../lib/kobun/types';
-import type { TeacherId } from '../lib/teachers';
+import { ALL_TEACHER_IDS, type TeacherId } from '../lib/teachers';
 
 // テストは node で動くので、localStorage の代わりを置く
 const mem = new Map<string, string>();
@@ -58,6 +60,59 @@ describe('親しさの日数', () => {
     expect(bondStage('sei')).toBe(1);
   });
 
+  it('これまでの記録から日数を出す：日本時間の1日に同じ先生と10問。印の無い回答は、その日の先生か今の先生', () => {
+    const at = (d: number, h: number, n: number, teacher: string | null) =>
+      Array.from({ length: n }, () => ({ at: new Date(Date.UTC(2026, 3, d, h)).toISOString(), teacher }));
+    const now = Date.UTC(2026, 3, 10, 3);
+    const past = pastBondsOf(
+      [
+        ...at(1, 3, 10, 'sei'), // 1日
+        ...at(2, 14, 5, 'sei'), ...at(2, 15, 5, 'sei'), // 23時と翌0時に分かれるので、どちらも足りない
+        ...at(4, 3, 6, 'sei'), ...at(4, 3, 4, null), // 文法の分を足して1日
+        ...at(5, 3, 12, null), // 先生の印が無い日は、いまの先生
+        ...at(10, 2, 30, 'sei'), // 今日の分は別に返す
+      ],
+      'teika',
+      now,
+    );
+    expect(past.sei).toEqual({ d: 2, today: 30, total: 60 });
+    expect(past.teika).toEqual({ d: 1, today: 0, total: 12 });
+  });
+
+  it('前から使っている端末：取り込んだら、やった日数の段になる。取り込みは1回だけ', () => {
+    localStorage.setItem('kobun-quiz-type-correct', '{}');
+    initTeacherBond();
+    answer(50, 3);
+    expect(bondStage('sei', day(50))).toBe(4);
+    expect(pastBondsPending()).toBe(true);
+    applyPastBonds({ sei: { d: 40, today: 12, total: 900 }, teika: { d: 3, today: 0, total: 45 } }, day(50));
+    expect(bondStage('sei', day(50))).toBe(6);
+    expect(bondStage('teika', day(50))).toBe(2);
+    expect(stageIsNew('sei', 6)).toBe(false); // もう会っている先生は言い直さない
+    expect(stageIsNew('murasaki', 1)).toBe(true);
+    expect(pastBondsPending()).toBe(false);
+    applyPastBonds({ sei: { d: 1, today: 0, total: 10 } }, day(50));
+    expect(bondStage('sei', day(50))).toBe(6);
+    answer(51, DAILY_MIN);
+    expect(JSON.parse(localStorage.getItem('kobun.teacher.bond')!).sei.d).toBe(42); // 40日＋取り込んだ日＋次の日
+  });
+
+  it('やった分が少なければ、仮の段4から下がる。記録が無ければ段1', () => {
+    localStorage.setItem('kobun-quiz-type-correct', '{}');
+    initTeacherBond();
+    applyPastBonds({}, day(0));
+    expect(bondStage('sei', day(0))).toBe(1);
+    expect(stageIsNew('sei', 1)).toBe(true);
+  });
+
+  it('お試しの端末は、端末に残る連続学習日数から', () => {
+    localStorage.setItem('kobun.streak.longest', '8');
+    localStorage.setItem('kobun.chat.teacher', 'sei');
+    initTeacherBond();
+    applyPastBondsFromDevice();
+    expect(bondStage('sei')).toBe(3);
+  });
+
   it('段の一言は1回だけ', () => {
     initTeacherBond();
     expect(stageIsNew('sei', 1)).toBe(true);
@@ -78,19 +133,41 @@ describe('親しさの日数', () => {
 });
 
 describe('段ごとの台詞', () => {
-  const ids = Object.keys(TEACHER_TONES) as TeacherId[];
+  const ids = ALL_TEACHER_IDS as readonly TeacherId[];
 
-  it('段4・段を渡さないとき・7段の台詞が無い先生は、今までの台詞そのもの', () => {
-    expect(wordLinesFor('sei', 4)).toBe(TEACHER_LINES.sei);
-    expect(wordLinesFor('sei')).toBe(TEACHER_LINES.sei);
+  it('読み込む前と、読み込めないときは、今までの台詞そのもの', async () => {
     expect(wordLinesFor('murasaki', 1)).toBe(TEACHER_LINES.murasaki);
     expect(lessonLinesFor('murasaki', 1)).toBe(TEACHER_LESSON_LINES.murasaki);
     expect(stageUpLine('murasaki', 1)).toBeNull();
+    // 上の呼び出しで始まった読み込みは、テストでは通信できないので失敗する
+    await loadTone('murasaki');
+    vi.stubGlobal('fetch', async (path: string) =>
+      existsSync(`public${path}`)
+        ? new Response(readFileSync(`public${path}`, 'utf8'), { headers: { 'content-type': 'application/json' } })
+        : new Response('', { status: 404 }),
+    );
+    await loadTone('murasaki');
+    expect(toneLinesOf('murasaki')).toBeUndefined(); // 1分は取り直さない
+    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000);
+    await loadTone('inai');
+    expect(toneLinesOf('inai')).toBeUndefined();
+    await Promise.all(ids.map(loadTone));
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('先生全員ぶんある', () => {
+    for (const id of ids) expect(toneLinesOf(id), id).toBeDefined();
+  });
+
+  it('段4・段を渡さないときは、今までの台詞そのもの', () => {
+    expect(wordLinesFor('sei', 4)).toBe(TEACHER_LINES.sei);
+    expect(wordLinesFor('sei')).toBe(TEACHER_LINES.sei);
   });
 
   it('6つの段に 正解30・不正解30・ホーム20・文法10ずつ。先生の中で重複なし・変数の書き忘れなし', () => {
     for (const id of ids) {
-      const t = TEACHER_TONES[id]!;
+      const t = toneLinesOf(id)!;
       expect(Object.keys(t.stages)).toEqual(['1', '2', '3', '5', '6', '7']);
       const all = Object.values(t.stages).flatMap((s) => {
         expect([s.correct, s.wrong, s.home, s.drillCorrect, s.drillWrong].map((x) => x.length)).toEqual([30, 30, 20, 10, 10]);
@@ -119,16 +196,16 @@ describe('段ごとの台詞', () => {
     const drill = { id: 'x', topicId: 't', kind: 'choice', prompt: '', answer: '完了', choices: ['完了', '強意'] } as unknown as GrammarDrill;
     const b = drillThread(drill, '完了', { teacher: 'sei', voice: true, streak: 5, stage: 1 });
     const texts = b.map((x) => ('text' in x ? x.text : ''));
-    expect(TEACHER_TONES.sei!.stages['1'].drillCorrect).toContain(texts[1]);
+    expect(toneLinesOf('sei')!.stages['1'].drillCorrect).toContain(texts[1]);
     expect(texts[2]).toMatch(/です|ましょう|ます/);
     // 表現のクイズは意味を問うので、単語の台詞
     const h = drillThread({ ...drill, id: 'y', topicId: 'kanyou-shukke' }, '完了', { teacher: 'sei', voice: true, stage: 1 });
-    expect(TEACHER_TONES.sei!.stages['1'].correct).toContain('text' in h[1] ? h[1].text : '');
+    expect(toneLinesOf('sei')!.stages['1'].correct).toContain('text' in h[1] ? h[1].text : '');
   });
 
   it('文法の台詞は、問題によっては間違いになる手がかりを言わない', () => {
     for (const id of ids)
-      for (const s of Object.values(TEACHER_TONES[id]!.stages))
+      for (const s of Object.values(toneLinesOf(id)!.stages))
         for (const x of [...s.drillCorrect, ...s.drillWrong]) expect(x).not.toMatch(/直後|接続|活用|表|形/);
   });
 

@@ -38,6 +38,7 @@ import { answerTone, scrollBehavior } from "@/components/quiz/writingVerdict";
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from "@/lib/teachers";
 import { useChatTeacher } from "@/lib/chatTeacher";
 import { bondStage } from "@/lib/teacherBond";
+import { useToneReady } from "@/lib/teacherToneStore";
 import { usePortraitTone } from "@/lib/portraitTone";
 import { readMyStage } from "@/lib/myStage";
 import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
@@ -134,6 +135,7 @@ export function AuxCardSession({ questions, route, boxes, srs, onComplete, onSav
   });
 
   const [teacherId] = useChatTeacher();
+  useToneReady(teacherId);
   const [tone] = usePortraitTone();
   const myStage = useMemo(readMyStage, []);
   const teacher = TEACHERS[teacherId];

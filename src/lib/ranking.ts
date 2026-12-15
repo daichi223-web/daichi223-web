@@ -12,6 +12,10 @@ import { STAGES, effectiveStage, rankFullName, robeColorOf } from './nobleData';
 import { readPromotionHistory } from './promotionHistory';
 import { weekStartJst } from './rankingRules';
 import type { KyotoTally } from './kyoto';
+import { isGuest } from './guest';
+import { readChatTeacher } from './chatTeacher';
+import { applyPastBonds, applyPastBondsFromDevice, pastBondsPending } from './teacherBond';
+import type { PastBond } from './teacherBondDays';
 
 export { checkNickname, weekStartJst, NICKNAME_MAX } from './rankingRules';
 
@@ -99,7 +103,7 @@ async function accessToken(refresh = false): Promise<string | null> {
   return data.session?.access_token ?? null;
 }
 
-async function call(method: 'GET' | 'POST', body?: Record<string, unknown>, query = '', getAction: 'board' | 'summary' = 'board'): Promise<Response> {
+async function call(method: 'GET' | 'POST', body?: Record<string, unknown>, query = '', getAction: 'board' | 'summary' | 'bond' = 'board'): Promise<Response> {
   const send = (token: string) =>
     method === 'GET'
       ? fetch(`/api/ranking?action=${getAction}${query}`, { headers: { Authorization: `Bearer ${token}` } })
@@ -412,6 +416,23 @@ export async function syncRankingProgress(score: number, opts: { force?: boolean
     return 'fail';
   } finally {
     inflight = false;
+  }
+}
+
+/**
+ * 先生との親しさの、これまでの日数を取り込む（端末ごとに1回。lib/teacherBond.ts）。取れなければ次に開いたときにやり直す。
+ * まだ登録していない端末は取り込まない（登録したあとに、その人の分を入れる）
+ */
+export async function syncPastBonds(): Promise<void> {
+  if (!pastBondsPending()) return;
+  if (isGuest()) return applyPastBondsFromDevice();
+  try {
+    const resp = await call('GET', undefined, `&teacher=${readChatTeacher()}`, 'bond');
+    if (!resp.ok) return;
+    const { bonds } = (await resp.json()) as { bonds?: Record<string, PastBond> };
+    if (bonds) applyPastBonds(bonds);
+  } catch {
+    /* 次に開いたときにやり直す */
   }
 }
 

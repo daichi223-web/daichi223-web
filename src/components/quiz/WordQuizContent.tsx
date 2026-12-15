@@ -11,6 +11,7 @@ import { deciderTypeOf } from '../../lib/kobun/vocabIndexList';
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from '../../lib/teachers';
 import { useChatTeacher } from '../../lib/chatTeacher';
 import { bondStage } from '../../lib/teacherBond';
+import { useToneReady } from '../../lib/teacherToneStore';
 import { usePortraitTone } from '../../lib/portraitTone';
 import { readMyStage } from '../../lib/myStage';
 import {
@@ -128,6 +129,7 @@ export function WordQuizContent({
 
   // 答え合わせ（LINE 風）の画面データ。先生と画風は端末の設定、位階は通信なしで読み、この問の間は固定（セッション中は更新しない）
   const [teacherId] = useChatTeacher();
+  useToneReady(teacherId);
   const [tone] = usePortraitTone();
   const myStage = useMemo(readMyStage, [question?.correct?.qid]);
   const teacher = TEACHERS[teacherId];

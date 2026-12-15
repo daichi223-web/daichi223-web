@@ -12,7 +12,7 @@ import {
   rankFullName,
 } from '@/lib/nobleData';
 import { recordPromotion } from '@/lib/promotionHistory';
-import { maybeSyncRankingProgress } from '@/lib/ranking';
+import { maybeSyncRankingProgress, syncPastBonds } from '@/lib/ranking';
 import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, shugyoProgress, useShukke } from '@/lib/shugyo';
 import { celebrationFrom } from '@/lib/teacherPromotions';
 import { usePortraitTone } from '@/lib/portraitTone';
@@ -114,6 +114,11 @@ export default function HomeReiwa({
   }, [nobleStage?.n]);
 
   // 位階の点数をランキングへ送る（登録した生徒は自動で参加。参加できない端末は12時間送らない。段が変わればすぐ・ほかは5分に1回まで。lib/ranking.ts）。見た目は変えない
+  // 先生との親しさ（口調の段）に、これまでの学習の日数を入れる（端末ごとに1回）。次にあいさつを出すときから変わる
+  useEffect(() => {
+    void syncPastBonds();
+  }, []);
+
   useEffect(() => {
     if (!masteryLoading) maybeSyncRankingProgress(rankScore);
   }, [masteryLoading, rankScore]);

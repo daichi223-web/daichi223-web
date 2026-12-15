@@ -3,22 +3,23 @@ import { pickVariant } from './teachers';
 import { TEACHER_LINES } from './teacherLines';
 import type { LessonLines } from './teacherLessonLines';
 import { TEACHER_LESSON_LINES } from './teacherLessonLinesData';
-import { POLITE_HOME, POLITE_LESSON_LINES, POLITE_LINES, POLITE_PROMOTIONS, TEACHER_TONES, type ToneLines } from './teacherToneData';
+import { POLITE_HOME, POLITE_LESSON_LINES, POLITE_LINES, POLITE_PROMOTIONS, type ToneLines } from './teacherToneData';
+import { toneLinesOf } from './teacherToneStore';
 import { USUAL_STAGE } from './teacherBond';
 import { QUIZ_SOON_DAYS } from './teacherGreetings';
 
 /**
  * 段（teacherBond.ts の bondStage）に合わせた台詞を選ぶ純関数（設計 docs/teacher-tone-design.md）。
  * 段1〜3＝敬語、段4＝今までの台詞、段5〜7＝判定とホームの一言が親しい口調に替わる。
- * 7段の台詞が無い先生と、stage を渡さない呼び出しは、今までの台詞のまま。
+ * 先生ごとの台詞は使うときに読み込む（teacherToneStore.ts）。読み込めていないときと、stage を渡さない呼び出しは、今までの台詞のまま。
  */
 const POLITE_MAX = 3;
 
 function toneOf(teacher: TeacherId, stage: number | undefined): ToneLines | undefined {
-  return stage === undefined || stage === USUAL_STAGE ? undefined : TEACHER_TONES[teacher]?.stages[String(stage)];
+  return stage === undefined || stage === USUAL_STAGE ? undefined : toneLinesOf(teacher)?.stages[String(stage)];
 }
 
-/** 敬語の段か（7段の台詞がある先生だけ） */
+/** 敬語の段か（段の台詞が読み込めているときだけ） */
 export function isPoliteStage(teacher: TeacherId, stage: number | undefined): boolean {
   return stage !== undefined && stage <= POLITE_MAX && toneOf(teacher, stage) !== undefined;
 }
@@ -56,7 +57,7 @@ export function hyougenVerdict(i: { teacher: TeacherId; stage?: number; topicId:
 
 /** その段に上がったとき（段1は初めて会ったとき）に、ホームで1回だけ言う一言 */
 export function stageUpLine(teacher: TeacherId, stage: number): string | null {
-  return TEACHER_TONES[teacher]?.up[String(stage)] ?? null;
+  return toneLinesOf(teacher)?.up[String(stage)] ?? null;
 }
 
 /** 敬語の段の昇進のお祝い（{位} はそのまま返す）。敬語の段でなければ null */

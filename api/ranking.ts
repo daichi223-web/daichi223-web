@@ -4,6 +4,7 @@
 //        → { status: "ineligible" }
 //        | { status: "viewer", school, grade, grades, weekStart, people }（先生。見るだけ。?grade= で学年を選ぶ）
 //        | { status: "joined", weekStart, me, people: [{ pid, nickname, stageN, score, post, week, total, promotions: [[stageN, atISO, post]] }] }
+//   GET  /api/ranking?action=bond&teacher=<いま選んでいる先生>（先生との親しさの、これまでの日数。本人の分だけ）
 //   GET  /api/ranking?action=summary（ホームの1行。2026-12-15 ユーザー指示「みんなの頑張りをホームに」・競争をあおらない形）
 //        → { status: "ineligible" } | { status: "joined", weekStart, entryYear, week, kyoto: { members, total, atLeast }, shukke }
 //          | { status: "viewer", weekStart, myGrade, cohorts: [{ entryYear, grade, kyoto }] }（先生。自分の学校の1〜3年の代。myGrade＝先生の登録の学年）
@@ -42,6 +43,10 @@ import {
 import { effectiveStage } from "../src/lib/nobleData.js";
 import { sunrises } from "../src/lib/jikoku.js";
 import { KYOTO_EACH_THRESHOLDS, entryYearOf, gradeOfEntryYear, type KyotoTally } from "../src/lib/kyoto.js";
+import { pastBondsOf, type AnswerRow } from "../src/lib/teacherBondDays.js";
+
+/** 先生との親しさの日数を出すときに読む回答の上限（新しい順） */
+const BOND_ROWS_MAX = 30000;
 
 async function userFromRequest(req: VercelRequest): Promise<User | null> {
   const body = (req.method === "POST" ? req.body || {} : {}) as { _accessToken?: string };
@@ -645,6 +650,32 @@ async function teacherSummary(school: string, myGrade: number | null, res: Verce
   return res.status(200).json({ status: "viewer", weekStart, myGrade, cohorts });
 }
 
+/**
+ * 先生との親しさ（口調の段）のこれまでの日数。本人の回答の時刻と、そのときの先生だけを読む（端末ごとに1回。src/lib/teacherBond.ts）。
+ * 読解テスト（readq）は教材の先生が答えるので、端末と同じく先生の印があるときだけ数える
+ */
+async function bond(user: User, req: VercelRequest, res: VercelResponse) {
+  if (isAnonymousUser(user)) return res.status(403).json({ error: "登録した人だけ" });
+  const rows: AnswerRow[] = [];
+  for (let from = 0; from < BOND_ROWS_MAX; from += 1000) {
+    const { data, error } = await supabaseAdmin
+      .from("learning_events")
+      .select("at, target_type, teacher:ctx->>teacher")
+      .eq("user_id", user.id)
+      .eq("action", "answer")
+      .order("at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(from, from + 999);
+    if (error) throw new Error(`learning_events: ${error.message}`);
+    const page = (data ?? []) as unknown as (AnswerRow & { target_type: string })[];
+    for (const r of page) if (r.target_type !== "readq" || r.teacher) rows.push({ at: r.at, teacher: r.teacher });
+    if (page.length < 1000) break;
+  }
+  const t = req.query?.teacher;
+  const fallback = typeof t === "string" && /^[a-z]{2,24}$/.test(t) ? t : "sei";
+  return res.status(200).json({ bonds: pastBondsOf(rows, fallback, Date.now()) });
+}
+
 async function summary(user: User, res: VercelResponse) {
   const me = await ensureMember(user);
   if (!me) {
@@ -808,7 +839,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       (req.method === "POST" ? (req.body as { action?: string } | undefined)?.action : undefined);
 
     if (req.method === "GET") {
-      if (action !== "board" && action !== "summary") return res.status(400).json({ error: "unknown action" });
+      if (action !== "board" && action !== "summary" && action !== "bond") return res.status(400).json({ error: "unknown action" });
     } else if (req.method === "POST") {
       if (action !== "update" && action !== "progress") return res.status(400).json({ error: "unknown action" });
     } else {
@@ -820,6 +851,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (action === "board") return await board(user, req, res);
     if (action === "summary") return await summary(user, res);
+    if (action === "bond") return await bond(user, req, res);
     if (action === "update") return await update(user, req.body, res);
     return await progress(user, req.body, res);
   } catch (e) {

@@ -8,6 +8,7 @@ import { pickGreeting } from '../../lib/teacherGreetings';
 import { pickPromotion, rankFullName } from '../../lib/teacherPromotions';
 import { bondStage, markStageSaid, stageIsNew } from '../../lib/teacherBond';
 import { politePromotion, stageUpLine, toneGreeting } from '../../lib/teacherTone';
+import { useToneReady } from '../../lib/teacherToneStore';
 import { daysUntil } from '../../lib/quizRange';
 
 // 先生の季節・行事のあいさつ（1行の吹き出し）。中身は lib/teacherGreetings.ts の pickGreeting。
@@ -40,7 +41,9 @@ export function TeacherGreeting({ quizDueDate = null, className = '', onAvatarCl
   const [avoid] = useState(() => lastShown);
   // 先生との親しさの段（口調。lib/teacherBond.ts）。段が上がったとき（段1は初めて会ったとき）の一言は1回だけ
   const stage = bondStage(teacher);
-  const upLine = useMemo(() => (stageIsNew(teacher, stage) ? stageUpLine(teacher, stage) : null), [teacher, stage]);
+  // 段の台詞は先生ごとに読み込む。届くまでは吹き出しの場所だけ取っておく（今までの口調を一瞬見せない）
+  const ready = useToneReady(teacher);
+  const upLine = useMemo(() => (stageIsNew(teacher, stage) ? stageUpLine(teacher, stage) : null), [teacher, stage, ready]);
   // 同じ訪問の中（描き直し）では同じ一言。先生を変えたら同じ種で選び直す
   const promoLine = useMemo(
     () =>
@@ -48,21 +51,21 @@ export function TeacherGreeting({ quizDueDate = null, className = '', onAvatarCl
         ? politePromotion(teacher, stage, `visit${visit}`)?.replace(/\{位\}/g, rankFullName(promotion.rank)) ??
           pickPromotion({ teacher, n: promotion.n, rank: promotion.rank, seed: `visit${visit}` })
         : null,
-    [teacher, stage, promotion, visit],
+    [teacher, stage, promotion, visit, ready],
   );
   const greetingLine = useMemo(
     () =>
       toneGreeting({ teacher, stage, quizDaysLeft: daysUntil(quizDueDate), visit, avoid }) ??
       pickGreeting({ teacher, date: new Date(), quizDaysLeft: daysUntil(quizDueDate), seed: `visit${visit}`, avoid }),
-    [teacher, stage, quizDueDate, visit, avoid],
+    [teacher, stage, quizDueDate, visit, avoid, ready],
   );
   // 昇進のお祝い → 段が上がったときの一言 → ふだんのあいさつ の順（お祝いの台詞の無い先生はあいさつ）
   const line = promoLine ?? upLine ?? greetingLine;
   useEffect(() => {
-    if (promoLine) return;
+    if (promoLine || !ready) return;
     if (upLine) markStageSaid(teacher, stage);
     else lastShown = greetingLine;
-  }, [promoLine, upLine, greetingLine, teacher, stage]);
+  }, [promoLine, upLine, greetingLine, teacher, stage, ready]);
   if (!line) return null;
 
   const t = TEACHERS[teacher];
@@ -89,10 +92,10 @@ export function TeacherGreeting({ quizDueDate = null, className = '', onAvatarCl
           )
         }
       >
-        {promoLine && promotion && (
+        {ready && promoLine && promotion && (
           <span className="block text-[10px] font-black text-rw-accent mb-0.5">昇進 ― {rankFullName(promotion.rank)}</span>
         )}
-        {line}
+        <span className={ready ? '' : 'invisible'}>{line}</span>
       </ChatRow>
     </div>
   );

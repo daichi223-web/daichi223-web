@@ -16,6 +16,7 @@ import { scrollBehavior } from "@/components/quiz/writingVerdict";
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from "@/lib/teachers";
 import { useChatTeacher } from "@/lib/chatTeacher";
 import { bondStage } from "@/lib/teacherBond";
+import { useToneReady } from "@/lib/teacherToneStore";
 import { usePortraitTone } from "@/lib/portraitTone";
 import { readMyStage } from "@/lib/myStage";
 import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
@@ -143,6 +144,7 @@ export function DrillSession({
 
   // 答え合わせの先生と自分（単語クイズと同じ設定）
   const [teacherId] = useChatTeacher();
+  useToneReady(teacherId);
   const [tone] = usePortraitTone();
   const myStage = useMemo(readMyStage, []);
 

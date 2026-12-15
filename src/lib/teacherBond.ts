@@ -1,22 +1,26 @@
 import { STORAGE_KEYS } from './storageKeys';
 import { isGuest } from './guest';
+import { DAILY_MIN, type PastBond } from './teacherBondDays';
 
 /**
  * 先生との親しさ（口調の7段）を数える（2026-12-15 先生の指示「使っているとだんだん口調が変わってくるように」「最初は敬語でよそよそしく」。
  * 設計 docs/teacher-tone-design.md）。台詞は teacherTone.ts。
  * - 1日10問以上答えた日を、その先生の1日と数える。先生ごとに別。減らない。問題数（total）も残す（数え方を変えられるように）。
  * - 段は「きのうまでの日数」で決める。その日のうちは変わらず、次の日に上がる（クイズの途中で口調が変わらない）。
- * - 端末だけに置く。前から使っている端末は、今選んでいる先生だけ段4（今までの口調）から始める。
+ * - 端末に置く。これまでの分は、サーバーの学習の記録から1回だけ取り込む（applyPastBonds。ユーザー指示「前から使っている端末も、
+ *   やった分にあわせて」。取りに行くのは ranking.ts の syncPastBonds）。取り込めるまでは、前から使っている端末の今の先生だけ段4（今までの口調）。
  * learningEvents.ts から呼ぶので、台詞のデータ（teachers.ts ほか）を import しない。
  */
 export const STAGE_DAYS = [0, 3, 7, 14, 25, 40, 60] as const;
 /** 今までの口調の段。数えられないとき（端末に書けない等）もこれ */
 export const USUAL_STAGE = 4;
-export const DAILY_MIN = 10;
+export { DAILY_MIN };
 
 /** d＝数えた日数（今日の分も含む）／last・n＝最後に答えた日とその日の問題数／total＝問題数の合計／up＝一言を言い終えた段 */
 type Bond = { d: number; last: string; n: number; total: number; up: number };
 type Store = Record<string, Bond>;
+/** 取り込みが済んだ印（先生の id と重ならない鍵） */
+const PAST_DONE = '_past';
 
 // 学習すると中身が残る鍵。どれかがあれば「前から使っている端末」
 const USED_KEYS = [STORAGE_KEYS.quizTypeCorrect, STORAGE_KEYS.yomiProgress, STORAGE_KEYS.dojoLastTopic, STORAGE_KEYS.streakDays];
@@ -32,7 +36,7 @@ export function dayKey(date: Date): string {
 }
 
 // 選んでいる先生（chatTeacher.ts と同じ鍵と既定。軽くするため検証はしない）
-const chosenTeacher = (): string => localStorage.getItem(STORAGE_KEYS.chatTeacher) ?? (isGuest() ? 'michizane' : 'sei');
+export const chosenTeacher = (): string => localStorage.getItem(STORAGE_KEYS.chatTeacher) ?? (isGuest() ? 'michizane' : 'sei');
 
 function readStore(): Store {
   const raw = localStorage.getItem(STORAGE_KEYS.teacherBond);
@@ -89,6 +93,48 @@ export function noteBondAnswer(teacher?: string, now: Date = new Date()): void {
     localStorage.setItem(STORAGE_KEYS.teacherBond, JSON.stringify({ ...store, [id]: b }));
   } catch {
     /* 数えられなくても学習は止めない */
+  }
+}
+
+/** これまでの分の取り込みがまだか */
+export function pastBondsPending(): boolean {
+  try {
+    return !(PAST_DONE in readStore());
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * これまでの分を入れる（端末ごとに1回）。仮の段4を、実際の日数に置き換える。
+ * 今日の分は、端末とサーバーの多い方。すでに会っている先生は、段の一言を言い直さない。
+ */
+export function applyPastBonds(past: Record<string, PastBond>, now: Date = new Date()): void {
+  try {
+    const store = readStore();
+    if (PAST_DONE in store) return;
+    const today = dayKey(now);
+    const next: Record<string, Bond | number> = { [PAST_DONE]: 1 };
+    for (const id of new Set([...Object.keys(store), ...Object.keys(past)])) {
+      const b = bondOf(store[id]);
+      const p = past[id] ?? { d: 0, today: 0, total: 0 };
+      const n = Math.max(b.last === today ? b.n : 0, p.today);
+      const d = num(p.d) + (n >= DAILY_MIN ? 1 : 0);
+      next[id] = { d, last: n > 0 ? today : '', n, total: Math.max(b.total, num(p.total)), up: p.total > 0 ? stageOfDays(num(p.d)) : b.up >= USUAL_STAGE ? 0 : b.up };
+    }
+    localStorage.setItem(STORAGE_KEYS.teacherBond, JSON.stringify(next));
+  } catch {
+    /* 次に開いたときにやり直す */
+  }
+}
+
+/** お試しの端末はサーバーに記録が無いので、端末に残る連続学習日数のいちばん長い所を日数にする */
+export function applyPastBondsFromDevice(): void {
+  try {
+    const d = num(Number(localStorage.getItem(STORAGE_KEYS.streakLongest)));
+    applyPastBonds(d > 0 ? { [chosenTeacher()]: { d, today: 0, total: d } } : {});
+  } catch {
+    /* noop */
   }
 }
 
