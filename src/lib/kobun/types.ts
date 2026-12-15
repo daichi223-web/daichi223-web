@@ -112,7 +112,7 @@ export interface TokenDecider {
 export interface GrammarTopic {
   id: string;
   title: string;
-  category: "用言" | "助動詞" | "助詞" | "敬語" | "識別";
+  category: "用言" | "助動詞" | "助詞" | "敬語" | "識別" | "慣用表現" | "複合表現" | "表現別文法";
   layer: LayerId;
   summary: string;
   keyPoints?: string[];

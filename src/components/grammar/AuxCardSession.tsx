@@ -37,6 +37,7 @@ import { ChatFeedback } from "@/components/quiz/ChatFeedback";
 import { answerTone, scrollBehavior } from "@/components/quiz/writingVerdict";
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from "@/lib/teachers";
 import { useChatTeacher } from "@/lib/chatTeacher";
+import { bondStage } from "@/lib/teacherBond";
 import { usePortraitTone } from "@/lib/portraitTone";
 import { readMyStage } from "@/lib/myStage";
 import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
@@ -231,6 +232,7 @@ export function AuxCardSession({ questions, route, boxes, srs, onComplete, onSav
     ? auxCardThread(q, chosen, {
         teacher: teacherId,
         voice: TEACHER_VOICE_ENABLED,
+        stage: bondStage(teacherId),
         streak: noteAnswer(q, chosen === q.answerIndex),
       })
     : [];

@@ -21,6 +21,7 @@ import { logEvent, markQuestionShown } from "@/lib/learningEvents";
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from "@/lib/teachers";
 import { lessonLine, type LessonLines, type LessonVars } from "@/lib/teacherLessonLines";
 import { useChatTeacher } from "@/lib/chatTeacher";
+import { bondStage } from "@/lib/teacherBond";
 import { usePortraitTone } from "@/lib/portraitTone";
 import { readMyStage } from "@/lib/myStage";
 import { shuffle } from "@/lib/shuffle";
@@ -96,7 +97,7 @@ export function LessonSession({
   const teacher = TEACHERS[teacherId];
   const teacherSrc = teacherImage(teacherId, tone);
   // 説明の前後の一言は、選んだ先生の文法の台詞（2026-11-16。説明そのものは全員共通）
-  const L = (key: keyof LessonLines, seed: string, vars: LessonVars = {}) => lessonLine(key, vars, `${topic.id}:${seed}`, teacherId, TEACHER_VOICE_ENABLED);
+  const L = (key: keyof LessonLines, seed: string, vars: LessonVars = {}) => lessonLine(key, vars, `${topic.id}:${seed}`, teacherId, TEACHER_VOICE_ENABLED, bondStage(teacherId));
   const startOpts = termOptions(startTerms);
   const startLines = [
     L("start", "start", { 単元: quoteName(topic.title) }),
@@ -340,7 +341,7 @@ export function LessonSession({
         {choiceButtons(key, choiceOrder[key] ?? [], (c) => isDrillAnswerCorrect(st.drill, c), (c) => answer(ev.sec, st, c), active)}
         {chosen !== undefined && (
           <ChatFeedback
-            bubbles={drillThread(st.drill, chosen, { teacher: teacherId, voice: TEACHER_VOICE_ENABLED })}
+            bubbles={drillThread(st.drill, chosen, { teacher: teacherId, voice: TEACHER_VOICE_ENABLED, stage: bondStage(teacherId) })}
             canAdvance={false}
             onNext={() => {}}
             teacher={teacher}

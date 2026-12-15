@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { pickHomeCohort, readKyotoSeen, writeKyotoSeen } from "@/lib/ranking";
 import { CAPS, DRAWN_STAGE_IDS, SITES, kamoAt } from "@/lib/miyako/world";
+import { GUIDES } from "@/lib/miyako/guide";
 import { hourJst, jikoku, sunHours, sunrises, workDone } from "@/lib/jikoku";
 import {
   KYOTO_STAGES,
@@ -90,10 +91,34 @@ describe("京都の今", () => {
   it("全部建ったら current は null、一言は最後の段階", () => {
     const all: Record<number, number> = {};
     for (const k of KYOTO_EACH_THRESHOLDS) all[k] = 100;
-    const v = kyotoView(tally(100, 100 * 3000, all));
+    const v = kyotoView(tally(100, 100 * 5000, all));
     expect(v.built).toBe(KYOTO_STAGES.length);
     expect(v.current).toBeNull();
     expect(kyotoLine(v)).toEqual({ head: KYOTO_STAGES[KYOTO_STAGES.length - 1].done, lack: null });
+  });
+});
+
+describe("平安京の量（2026-12-15 ユーザー「平安京ができあがる基準が低いと思う」）", () => {
+  it("花の都は1人平均5,000問・登録者の半分が2,000問。平城京の8段階は変えない", () => {
+    expect(KYOTO_STAGES[21]).toMatchObject({ id: "hana", avg: 5000, share: 0.5, each: 2000 });
+    expect(KYOTO_STAGES[7]).toMatchObject({ id: "toshodaiji", avg: 260, share: 0.5, each: 150 });
+  });
+});
+
+describe("名所の説明", () => {
+  it("地図の名所・朱雀大路・都そのものに説明があり、余りは無い", () => {
+    const want = new Set([
+      ...SITES.map((s) => `${s.cap} ${s.name}`),
+      "平城京 朱雀大路", "平安京 朱雀大路", "平城京 平城京", "平安京 平安京",
+    ]);
+    expect(Object.keys(GUIDES).sort()).toEqual([...want].sort());
+  });
+  it("読みはひらがな、説明は130字まで", () => {
+    for (const [k, g] of Object.entries(GUIDES)) {
+      expect(g.yomi, k).toMatch(/^[ぁ-んー]+$/);
+      expect([...g.text].length, k).toBeLessThanOrEqual(130);
+      expect([...(g.now ?? "")].length, k).toBeLessThanOrEqual(45);
+    }
   });
 });
 

@@ -26,6 +26,7 @@ import {
 } from "./art";
 import { GATE } from "@/lib/jikoku";
 import {
+  SITES,
   inSite,
   kamoAt,
   makeWorld,
@@ -40,6 +41,11 @@ import {
 const SERIF = '"Noto Serif JP","Yu Mincho",serif';
 /** これより小さく見ているときは、人を描かない */
 const PEOPLE_SCALE = 0.42;
+/** タップとみなす動きと長さ */
+const TAP_PX = 8;
+const TAP_MS = 600;
+/** 敷地を外しても、この近さなら押したことにする（px） */
+const NEAR_PX = 24;
 const FRAME_MS = 30;
 const MAX_DPR = 2;
 const MINI_W = 112;
@@ -84,6 +90,8 @@ export class MiyakoScene {
   private still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   private pointers = new Map<number, Pt>();
   private pinch = 0;
+  /** 指を置いた所と時刻（タップか、地図を動かしたかの見分け）。動かした・2本指なら null */
+  private tap: { p: Pt; t: number } | null = null;
   private miniBg: HTMLCanvasElement | null = null;
   private miniK = 1;
   private ro: ResizeObserver;
@@ -95,6 +103,8 @@ export class MiyakoScene {
     private mini: HTMLCanvasElement,
     st: WorldState,
     private clock: Clock,
+    /** 名所を押した（名札・敷地・まだの雲）。何も無い所なら null */
+    private onTap: (name: string | null) => void = () => {},
   ) {
     const ctx = cv.getContext("2d");
     if (!ctx) throw new Error("canvas を使えません");
@@ -201,12 +211,19 @@ export class MiyakoScene {
     this.cv.setPointerCapture(e.pointerId);
     this.pointers.set(e.pointerId, this.local(e));
     this.pinch = 0;
+    this.tap =
+      this.pointers.size === 1 ? { p: this.local(e), t: e.timeStamp } : null;
   };
   private onMove = (e: PointerEvent): void => {
     const old = this.pointers.get(e.pointerId);
     if (!old) return;
     const p = this.local(e);
     this.pointers.set(e.pointerId, p);
+    if (
+      this.tap &&
+      Math.hypot(p[0] - this.tap.p[0], p[1] - this.tap.p[1]) > TAP_PX
+    )
+      this.tap = null;
     if (this.pointers.size === 1) {
       this.cam.x -= (p[0] - old[0]) / this.cam.s;
       this.cam.y -= (p[1] - old[1]) / this.cam.s;
@@ -222,7 +239,64 @@ export class MiyakoScene {
   private onUp = (e: PointerEvent): void => {
     this.pointers.delete(e.pointerId);
     this.pinch = 0;
+    const t = this.tap;
+    this.tap = null;
+    if (t && e.type === "pointerup" && e.timeStamp - t.t < TAP_MS)
+      this.onTap(this.nameAt(t.p));
   };
+  /** 画面のその点にある名所の名（名札 → 敷地の小さい順 → 雲 → 朱雀大路 → 近くの名所） */
+  nameAt([px, py]: Pt): string | null {
+    const { W, cam } = this,
+      cap = W.st.capital;
+    const toScreen = ([x, y]: Pt): Pt => [
+      (x - cam.x) * cam.s + this.vw / 2,
+      (y - cam.y) * cam.s + this.cy(),
+    ];
+    const clean = (t: string) => (t.endsWith("へ遷都") ? cap : t);
+    for (const a of [...W.labels].reverse()) {
+      if (cam.s < PEOPLE_SCALE && !a.now) continue;
+      const [x, y] = toScreen(a.p),
+        h = [...a.t.replace(/（.*）/, "")].length * (a.now ? 15 : 13) + 13;
+      if (Math.abs(px - x) < 18 && py > y - h - 6 && py < y + 4)
+        return clean(a.t);
+    }
+    if (!W.founded) return cap;
+    const size = (s: Site) => (s.r[2] - s.r[0]) * (s.r[3] - s.r[1]);
+    const sites = SITES.filter((s) => s.cap === cap).sort(
+      (a, b) => size(a) - size(b),
+    );
+    const mx = (px - this.vw / 2) / cam.s + cam.x,
+      my = (py - this.cy()) / cam.s + cam.y;
+    // 高い建物は敷地より上に描かれるので、押した点の少し下の地面も見る
+    for (const z of [0, 35, 70]) {
+      const x = (mx / P(1, 0)[0] + (my + z) / P(1, 0)[1]) / 2,
+        y = ((my + z) / P(1, 0)[1] - mx / P(1, 0)[0]) / 2;
+      for (const s of sites)
+        if (
+          (z === 0 || !!s.parts) &&
+          !(z > 0 && s.palace) &&
+          x >= s.r[0] &&
+          x <= s.r[2] &&
+          y >= s.r[1] &&
+          y <= s.r[3]
+        )
+          return s.name;
+      if (z === 0 && Math.abs(x - 16) < 0.6 && y > 8 && y < 36)
+        return "朱雀大路";
+    }
+    // 全体を見ているときは小さいので、近くの名所
+    let best: string | null = null,
+      d = NEAR_PX;
+    for (const s of sites) {
+      const [x, y] = toScreen(P((s.r[0] + s.r[2]) / 2, (s.r[1] + s.r[3]) / 2));
+      const q = Math.hypot(x - px, y - py);
+      if (q < d) {
+        d = q;
+        best = s.name;
+      }
+    }
+    return best;
+  }
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
     const [x, y] = this.local(e);

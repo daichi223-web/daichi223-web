@@ -37,6 +37,7 @@ export const STORAGE_KEYS = {
   chatTeacher: 'kobun.chat.teacher',           // 単語クイズの答え合わせの先生 (sei/murasaki/michizane/tsurayuki/teika/komachi/izumi/koshikibu/ukyo/narihira)
   unlockedTeachers: 'kobun.chat.unlockedTeachers', // 教材をクリアして手に入れた先生 (JSON の配列。kaguya ほか。workTeachers.ts)
   readtestCleared: 'kobun.readtest.cleared', // 読解テストで8割以上を取った分類 ({ 教材ID: 分類ID[] }。全部そろうと教材の先生が手に入る。readingClear.ts)
+  teacherBond: 'kobun.teacher.bond',         // 先生との親しさ: 先生ごとの日数・問題数・一言を言い終えた段（口調の7段。lib/teacherBond.ts）
   chatBackground: 'kobun.chat.background',   // 単語クイズ画面の和柄 (seigaiha/shippo/asanoha/kikko/ichimatsu/uroko/yagasuri)
   chatBackgroundColor: 'kobun.chat.backgroundColor', // 和柄の色 (kinari/sakura/wakatake/sora/yamabuki/fuji)
   reiwaTheme: 'kobun.reiwaTheme',                       // 令和テーマ
@@ -57,7 +58,6 @@ export const STORAGE_KEYS = {
   nanoCoach: 'kobun:nano-coach',
   cohort: 'kobun:cohort',                        // 所属コホート (学年・学校・クラス別教材セット)
   guest: 'kobun.guest',                          // お試し（ゲスト）の端末の印。?guest=1 で付く（lib/guest.ts）
-  noticeSeen: 'kobun.notice.seen',               // 変更の案内: 見た（見たことにした）案内の id の配列（lib/changeNotices.ts。バックアップで戻すと同じ案内を二度出さない）
 } as const;
 
 // Export/Import で扱うキー一覧 (上記 STORAGE_KEYS の値全部)

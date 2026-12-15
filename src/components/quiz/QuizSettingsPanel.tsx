@@ -52,6 +52,8 @@ type PanelProps<T extends string> = {
   defaultNumQuestions: number;
   range: Range;
   onRangeChange: (r: Range) => void;
+  /** 範囲のシートの「表現」で選んだ（単語モードだけ渡す） */
+  onPickHyougen?: (range: string) => void;
 };
 
 export function QuizSettingsPanel<T extends string>({
@@ -66,6 +68,7 @@ export function QuizSettingsPanel<T extends string>({
   defaultNumQuestions,
   range,
   onRangeChange,
+  onPickHyougen,
 }: PanelProps<T>) {
   const fullSelect = useFullSelectInput();
   return (
@@ -135,7 +138,7 @@ export function QuizSettingsPanel<T extends string>({
       </div>
       {/* 右列: 範囲選択（ボタン1つ→シートで幅と区切りをタップ。2026-11-13 ユーザー指示。components/RangeBlockPicker.tsx） */}
       <div>
-        <RangeBlockPicker value={range} onChange={onRangeChange} min={1} max={330} />
+        <RangeBlockPicker value={range} onChange={onRangeChange} min={1} max={330} onPickHyougen={onPickHyougen} />
       </div>
     </div>
   );

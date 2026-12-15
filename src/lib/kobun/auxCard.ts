@@ -34,6 +34,7 @@ import {
 } from "@/lib/kobun/auxKeys";
 import { AUXILIARY_INFO } from "@/lib/kobun/auxiliaryInfo";
 import { lessonLine } from "@/lib/teacherLessonLines";
+import { isPoliteStage } from "@/lib/teacherTone";
 import { streakPraise } from "@/lib/answerStreak";
 import { splitSentences } from "@/lib/splitSentences";
 
@@ -409,16 +410,16 @@ export function singleMeaningLine(auxName: string, meaning: string): string {
 export function auxCardThread(
   q: AuxCardQuestion,
   chosen: number,
-  opts: { teacher: TeacherId; voice: boolean; streak?: number },
+  opts: { teacher: TeacherId; voice: boolean; streak?: number; stage?: number },
 ): AuxCardThreadGroup[] {
   const ok = chosen === q.answerIndex;
   const correctLabel = q.choices[q.answerIndex] ?? "";
-  const say = lessonLine(ok ? "drillCorrect" : "drillWrong", { 正解: correctLabel }, `aux:${q.id}`, opts.teacher, opts.voice);
+  const say = lessonLine(ok ? "drillCorrect" : "drillWrong", { 正解: correctLabel }, `aux:${q.id}`, opts.teacher, opts.voice, opts.stage);
   const head: ChatBubble[] = [
     { side: "me", kind: "answer", text: q.choices[chosen] ?? "（無回答）" },
     { side: "teacher", kind: "verdict", text: say, verdict: ok ? "ok" : "ng" },
   ];
-  const praise = ok ? streakPraise(opts.teacher, opts.streak, `aux:${q.id}`, opts.voice) : null;
+  const praise = ok ? streakPraise(opts.teacher, opts.streak, `aux:${q.id}`, opts.voice && !isPoliteStage(opts.teacher, opts.stage)) : null;
   if (praise) head.push({ side: "teacher", kind: "text", text: praise });
 
   // (2) 解説

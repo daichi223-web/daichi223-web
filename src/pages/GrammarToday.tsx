@@ -19,7 +19,6 @@
  *   /read/grammar/today（古いリンク）は /read/grammar へ replace で移す（?text= は持っていく）。
  * - 回の途中で画面を離れて戻ったときは、新しい回を組む（途中の回は持たない。答えた問題には記録があるので続きから出る）。
  * 今日の文法は到達度（grammar_topic_progress）に書かない（S1 8節 J4）。1問ごとの記録は各段の部品が送る。
- * - 変更の案内はこの画面には出さない（2026-12-15 先生の指示で、ホームの先生のあいさつで1回だけ言う＝components/quiz/TeacherGreeting.tsx）。
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";

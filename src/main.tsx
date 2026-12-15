@@ -8,6 +8,7 @@ import { ensureAnonSession } from './lib/anonAuth.ts'
 import { captureGuestParam } from './lib/guest.ts'
 import { applyUnlockFromUrl } from './lib/fullAccess.ts'
 import { applyCohortFromUrl } from './lib/cohort.ts'
+import { initTeacherBond } from './lib/teacherBond.ts'
 import { ReiwaThemeProvider } from './theme/ThemeContext'
 import './index.css'
 
@@ -16,6 +17,8 @@ import './index.css'
 applyUnlockFromUrl()
 // `?cohort=<コホート名>` を消費して localStorage に保存。学年・学校別教材セットの選択。
 applyCohortFromUrl()
+// 先生との親しさ（口調の段）。前から使っている端末かどうかを、学習を始める前に決める。
+initTeacherBond()
 
 // 単語のホームとクイズ（App）も遅延ロードにする（2026-11-16）。
 // 教材や文法のページを直接開いたときに、単語データ（約720KB）まで読まなくて済む。
@@ -52,6 +55,7 @@ const AffixList = lazy(() => import('./pages/AffixList.tsx'))
 const KanniTable = lazy(() => import('./pages/KanniTable.tsx'))
 const RankingPage = lazy(() => import('./pages/RankingPage.tsx'))
 const KyotoPage = lazy(() => import('./pages/KyotoPage.tsx')) // みんなの都の地図（2026-12-15）
+const HyougenQuiz = lazy(() => import('./pages/HyougenQuiz.tsx')) // 表現のクイズ（2026-12-15）
 const GardenPage = lazy(() => import('./pages/GardenPage.tsx'))
 const GrammarDojoHome = lazy(() => import('./pages/GrammarDojoHome.tsx'))
 const Manabinaoshi = lazy(() => import('./pages/Manabinaoshi.tsx'))
@@ -123,6 +127,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/kanni" element={<KanniTable />} />
           <Route path="/ranking" element={<RankingPage />} />
           <Route path="/kyoto" element={<KyotoPage />} />
+          <Route path="/hyougen" element={<HyougenQuiz />} />
           <Route path="/garden" element={<GardenPage />} />
           {/* 文法道場：/read/grammar は問題の画面（入口）、/read/grammar/list は単元の一覧（2026-12-14 入口の改訂 S2。固定の経路は :topicId より前） */}
           <Route path="/read/grammar" element={<GrammarToday />} />

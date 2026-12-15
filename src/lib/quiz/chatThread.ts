@@ -4,6 +4,7 @@ import { selfJudgePrompt, senseLabel, stripSenseBrackets } from '../../component
 import { fillTemplate, pickVariant, type TeacherId, type TeacherLines, type TeacherVars } from '../teachers';
 import { TEACHER_LINES, NEUTRAL_LINES } from '../teacherLines';
 import { streakPraise } from '../answerStreak';
+import { isPoliteStage, wordLinesFor } from '../teacherTone';
 
 /**
  * 単語クイズの答え合わせ（LINE 風）のやりとりを組む純関数。
@@ -85,6 +86,8 @@ export type ThreadInput = {
   voice?: boolean;
   /** この問題の時点の連続正解数（answerStreak.ts の noteAnswer）。5・10・以後5ごとに正解なら先生が褒める */
   streak?: number;
+  /** 先生との親しさの段（teacherBond.ts の bondStage）。渡さなければ今までの口調 */
+  stage?: number;
 };
 
 export const NO_ANSWER_LABEL = '（無回答）';
@@ -176,7 +179,7 @@ function chosenSiblingQid(input: ThreadInput, verdict: ChatVerdict, siblings: Si
 
 export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdvance: boolean } {
   const { word, quizType, seed } = input;
-  const lines = input.voice === false ? NEUTRAL_LINES : (TEACHER_LINES[input.teacher] ?? TEACHER_LINES.sei);
+  const lines = input.voice === false ? NEUTRAL_LINES : wordLinesFor(input.teacher, input.stage);
   const say = (key: keyof TeacherLines, vars: TeacherVars): string =>
     fillTemplate(pickVariant(lines[key], `${seed}:${key}`), vars);
   const isWriting = quizType === 'meaning-writing';
@@ -198,7 +201,7 @@ export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdv
   bubbles.push({ side: 'teacher', kind: 'verdict', text: say(outcome.lineKey, outcome.vars), verdict: outcome.verdict });
   // 連続正解のお褒め（2026-11-19）。判定のすぐ後の1吹き出し。記述の保留→自己判定で正解は、自己判定の台詞の後ろ
   const praise = (): void => {
-    const text = streakPraise(input.teacher, input.streak, seed, input.voice !== false);
+    const text = streakPraise(input.teacher, input.streak, seed, input.voice !== false && !isPoliteStage(input.teacher, input.stage));
     if (text) bubbles.push({ side: 'teacher', kind: 'text', text });
   };
   if (outcome.verdict === 'ok') praise();

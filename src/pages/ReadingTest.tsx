@@ -32,6 +32,7 @@ import { answerTone, scrollBehavior } from "@/components/quiz/writingVerdict";
 import { QUIZ_BACKGROUND_COLORS, useQuizBackground, useQuizBackgroundColor } from "@/lib/quizBackground";
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage, type TeacherId } from "@/lib/teachers";
 import { useChatTeacher } from "@/lib/chatTeacher";
+import { bondStage, noteBondAnswer } from "@/lib/teacherBond";
 import { isReadingTestCleared, isTeacherUnlocked, unlockOnTextClear, workTeacherOf } from "@/lib/workTeachers";
 import { ALL_GROUPS, groupsOfRun, readClearedGroups, recordClearedGroups, remainingGroups } from "@/lib/readingClear";
 import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
@@ -231,6 +232,7 @@ export default function ReadingTest() {
   const [newTeachers, setNewTeachers] = useState<TeacherId[]>([]);
   const choose = (i: number) => {
     if (!q || chosen !== null) return;
+    noteBondAnswer(teacherId);
     setAnswers((a) => a.map((x, k) => (k === idx ? i : x)));
     logEvent({
       area: "text",
@@ -471,7 +473,7 @@ export default function ReadingTest() {
               {chosen !== null && (
                 <div ref={feedbackRef} className="scroll-mb-4">
                   <ChatFeedback
-                    bubbles={readingThread(q, chosen, { teacher: teacherId, voice: TEACHER_VOICE_ENABLED, streak: noteAnswer(q, chosen === q.answerIndex) })}
+                    bubbles={readingThread(q, chosen, { teacher: teacherId, voice: TEACHER_VOICE_ENABLED, stage: bondStage(teacherId), streak: noteAnswer(q, chosen === q.answerIndex) })}
                     canAdvance
                     onNext={next}
                     teacher={TEACHERS[teacherId]}

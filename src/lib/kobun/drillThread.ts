@@ -4,6 +4,7 @@ import type { ChatBubble } from '../quiz/chatThread';
 import type { TeacherId } from '../teachers';
 import { lessonLine } from '../teacherLessonLines';
 import { streakPraise } from '../answerStreak';
+import { hyougenVerdict, isPoliteStage } from '../teacherTone';
 
 /**
  * 文法ドリルの答え合わせ（ChatFeedback に渡す吹き出し）を組む純関数（2026-11-06。文法道場の見直し ⑤）。
@@ -41,16 +42,20 @@ export function drillFeedbackWord(drill: GrammarDrill): Word {
 export function drillThread(
   drill: GrammarDrill,
   chosen: string | null,
-  opts: { teacher: TeacherId; voice: boolean; streak?: number },
+  opts: { teacher: TeacherId; voice: boolean; streak?: number; stage?: number },
 ): ChatBubble[] {
   const ok = chosen !== null && isDrillAnswerCorrect(drill, chosen);
-  const say = lessonLine(ok ? 'drillCorrect' : 'drillWrong', { 正解: drillAnswerLabel(drill) }, `drill:${drill.id}`, opts.teacher, opts.voice);
+  const say =
+    (opts.voice
+      ? hyougenVerdict({ teacher: opts.teacher, stage: opts.stage, topicId: drill.topicId, ok, answer: drillAnswerLabel(drill), seed: `drill:${drill.id}` })
+      : null) ??
+    lessonLine(ok ? 'drillCorrect' : 'drillWrong', { 正解: drillAnswerLabel(drill) }, `drill:${drill.id}`, opts.teacher, opts.voice, opts.stage);
   const bubbles: ChatBubble[] = [
     { side: 'me', kind: 'answer', text: chosen ?? DRILL_NO_ANSWER },
     { side: 'teacher', kind: 'verdict', text: say, verdict: ok ? 'ok' : 'ng' },
   ];
   // 連続正解のお褒め（2026-11-19。lib/answerStreak）
-  const praise = ok ? streakPraise(opts.teacher, opts.streak, `drill:${drill.id}`, opts.voice) : null;
+  const praise = ok ? streakPraise(opts.teacher, opts.streak, `drill:${drill.id}`, opts.voice && !isPoliteStage(opts.teacher, opts.stage)) : null;
   if (praise) bubbles.push({ side: 'teacher', kind: 'text', text: praise });
   const explanation = drill.explanation?.trim();
   if (explanation) bubbles.push({ side: 'teacher', kind: 'text', text: explanation });

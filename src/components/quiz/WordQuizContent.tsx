@@ -10,6 +10,7 @@ import { buildThread, optionLabel, withHeadword, type SiblingSense } from '../..
 import { deciderTypeOf } from '../../lib/kobun/vocabIndexList';
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from '../../lib/teachers';
 import { useChatTeacher } from '../../lib/chatTeacher';
+import { bondStage } from '../../lib/teacherBond';
 import { usePortraitTone } from '../../lib/portraitTone';
 import { readMyStage } from '../../lib/myStage';
 import {
@@ -265,6 +266,7 @@ export function WordQuizContent({
             exampleModern: question.exampleModern,
             seed: question.correct.qid,
           voice: TEACHER_VOICE_ENABLED,
+          stage: bondStage(teacherId),
             streak: writingStreak(question, writingResult, writingUserJudgment),
           });
           return (
@@ -534,6 +536,7 @@ export function WordQuizContent({
           exampleModern: question.exampleModern,
           seed: question.correct.qid,
           voice: TEACHER_VOICE_ENABLED,
+          stage: bondStage(teacherId),
           streak: noteAnswer(question, answeredCorrectly),
         });
         return (

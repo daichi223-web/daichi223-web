@@ -6,6 +6,7 @@
  *   「現実の時間とリンクさせて」：前の日の出から今日の日の出までにみんなが正解した数が今日の材木で、日の出から日の入りまでに使い切る
  *   （lib/kyoto.ts の kyotoNow）。時刻は今の時刻を当時の言い方で出し、日の出・日の入りは『延喜式』の表（lib/jikoku.ts）。夜に開けば夜の都が見える
  * - 段階が完成したら知らせる（見ていない間の完成も1回だけ。見終えた段階の数は端末が覚える）
+ * - 「朱雀門とか、唐招提寺とか、タップすると説明出るようにしたい」：名札・建物・まだの雲・朱雀大路を押すと、下の札が説明に替わる（lib/miyako/guide.ts）
  * - 平安京へ移ったあとも、でき上がった平城京を見られる
  * 描画は lib/miyako/（art＝絵の部品、world＝置き場所、scene＝canvas と指の動き）。
  */
@@ -38,7 +39,8 @@ import {
 } from "@/lib/kyoto";
 import { hourJst, jikoku, sunHours, sunrises } from "@/lib/jikoku";
 import { MiyakoScene, drawSite, type Clock } from "@/lib/miyako/scene";
-import { CAPS, siteOfStage, type WorldState } from "@/lib/miyako/world";
+import { guideOf } from "@/lib/miyako/guide";
+import { CAPS, SITES, siteOfStage, type WorldState } from "@/lib/miyako/world";
 
 const SERIF = { fontFamily: '"Noto Serif JP", "Yu Mincho", serif' };
 const KIN = "#cfa548";
@@ -168,6 +170,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const [old, setOld] = useState(false); // でき上がった平城京を見ている
   const [sheet, setSheet] = useState(false);
   const [news, setNews] = useState<KyotoStage | null>(null);
+  const [spot, setSpot] = useState<string | null>(null); // 説明を出している名所
   const cv = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
   const scene = useRef<MiyakoScene | null>(null);
@@ -198,6 +201,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       mini.current,
       drawn.current,
       first.current,
+      setSpot,
     );
     scene.current = s;
     return () => {
@@ -228,6 +232,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     setNews(null);
     const s = siteOfStage(stage.id, capital);
     if (s) scene.current?.lookSite(s);
+    setSpot(s?.name ?? null);
   };
 
   return (
@@ -290,7 +295,10 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
         {nowCapital === "平安京" && (
           <button
             type="button"
-            onClick={() => setOld((v) => !v)}
+            onClick={() => {
+              setSpot(null);
+              setOld((v) => !v);
+            }}
             className="rounded-md border border-rw-rule bg-rw-paper px-2.5 py-2 text-[12px] font-black"
           >
             {old ? "平安京へ戻る" : "平城京を見る"}
@@ -342,16 +350,26 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             </MapButton>
           </div>
         </div>
-        <NowCard
-          view={view}
-          wood={wood}
-          gathered={kyotoGathered(view, tally)}
-          men={men}
-          left={left}
-          next={next}
-          quiz={!teacher}
-          onFocus={() => (old ? setOld(false) : scene.current?.lookHome())}
-        />
+        {spot && guideOf(capital, spot) ? (
+          <SpotCard
+            key={spot}
+            capital={capital}
+            name={spot}
+            built={old ? CAPS["平城京"].last : view.built}
+            onClose={() => setSpot(null)}
+          />
+        ) : (
+          <NowCard
+            view={view}
+            wood={wood}
+            gathered={kyotoGathered(view, tally)}
+            men={men}
+            left={left}
+            next={next}
+            quiz={!teacher}
+            onFocus={() => (old ? setOld(false) : scene.current?.lookHome())}
+          />
+        )}
       </div>
 
       {sheet && (
@@ -444,6 +462,104 @@ function Bar({
       </span>
       <span className="text-right">{rest}</span>
     </div>
+  );
+}
+
+/** 押した名所の説明 */
+function SpotCard({
+  capital,
+  name,
+  built,
+  onClose,
+}: {
+  capital: KyotoCapital;
+  name: string;
+  /** 完成した段階の数 */
+  built: number;
+  onClose: () => void;
+}) {
+  const g = guideOf(capital, name);
+  const [open, setOpen] = useState(false);
+  if (!g) return null;
+  const id =
+    SITES.find((s) => s.cap === capital && s.name === name)?.id ??
+    (name === "朱雀大路" ? CAPS[capital].road : CAPS[capital].sento);
+  const no = KYOTO_STAGES.findIndex((s) => s.id === id) + 1;
+  return (
+    <section
+      className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      style={{ borderTop: `3px solid ${KIN}` }}
+      data-testid="kyoto-spot"
+      aria-live="polite"
+    >
+      <div className="flex items-start gap-2">
+        <h2 className="flex-1 leading-tight">
+          <span className="block text-[11px] font-bold text-rw-ink-soft">
+            {g.yomi}
+          </span>
+          <span className="text-lg font-black" style={SERIF}>
+            {name}
+          </span>
+          {g.when && (
+            <span className="ml-2 text-[12px] font-bold text-rw-ink-soft">
+              {g.when}
+            </span>
+          )}
+        </h2>
+        {no > built && (
+          <span
+            className="mt-1 shrink-0 text-[12px] font-black"
+            style={{ color: SHU }}
+          >
+            {no === built + 1 ? "工事中" : `${no}番目に造る`}
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="説明を閉じる"
+          className="-mr-2 -mt-1.5 shrink-0 w-11 h-11 text-lg font-black text-rw-ink-soft"
+        >
+          ×
+        </button>
+      </div>
+      <p className="mt-1 text-[14px] leading-relaxed">{g.text}</p>
+      {g.now && (
+        <p className="mt-1.5 text-[12px] leading-relaxed text-rw-ink-soft">
+          <span className="font-black">今</span>　{g.now}
+        </p>
+      )}
+      {g.more && (
+        <>
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="mt-1 min-h-[44px] text-[13px] font-black underline underline-offset-4"
+          >
+            {open ? "たたむ" : `くわしく（${g.more.length}）`}
+          </button>
+          {open && (
+            <dl
+              className="max-h-[34vh] overflow-y-auto overscroll-contain border-t border-rw-rule pt-2 space-y-2.5"
+              data-testid="kyoto-spot-more"
+            >
+              {g.more.map(([w, y, t]) => (
+                <div key={w}>
+                  <dt className="text-[14px] font-black" style={SERIF}>
+                    {w}
+                    <span className="ml-1.5 text-[11px] font-bold text-rw-ink-soft">
+                      {y}
+                    </span>
+                  </dt>
+                  <dd className="text-[13px] leading-relaxed">{t}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 

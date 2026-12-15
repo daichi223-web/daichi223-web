@@ -25,6 +25,7 @@ import { auxShort, type ChatBubble } from "@/lib/quiz/chatThread";
 import { splitSentences } from "@/lib/splitSentences";
 import { fillTemplate, pickVariant, type TeacherId, type TeacherLines } from "@/lib/teachers";
 import { streakPraise } from "@/lib/answerStreak";
+import { isPoliteStage, lessonLinesFor, wordLinesFor } from "@/lib/teacherTone";
 import { NEUTRAL_LINES, TEACHER_LINES } from "@/lib/teacherLines";
 import { fetchJsonAsset } from "@/lib/fetchJson";
 
@@ -618,13 +619,15 @@ export { splitSentences };
 export function readingThread(
   q: ReadingQ,
   chosen: number,
-  opts: { teacher: TeacherId; voice: boolean; streak?: number },
+  opts: { teacher: TeacherId; voice: boolean; streak?: number; stage?: number },
 ): ChatBubble[] {
-  const lines: TeacherLines = opts.voice ? (TEACHER_LINES[opts.teacher] ?? TEACHER_LINES.sei) : NEUTRAL_LINES;
+  const lines: TeacherLines = opts.voice ? wordLinesFor(opts.teacher, opts.stage) : NEUTRAL_LINES;
+  // 単語のほか（助動詞・訳など）の判定は、親しさの段の台詞があれば文法のほうを使う（単語の台詞は「この語」と言うものがあるため）
+  const toned = opts.voice && q.kind !== "vocab" && wordLinesFor(opts.teacher) !== lines ? lessonLinesFor(opts.teacher, opts.stage) : undefined;
   const ok = chosen === q.answerIndex;
   const correct = q.choices[q.answerIndex];
   const key: keyof TeacherLines = ok ? "correct" : "wrong";
-  const say = fillTemplate(pickVariant(lines[key], `read:${q.sentenceId}:${q.no}:${key}`), {
+  const say = fillTemplate(pickVariant((ok ? toned?.drillCorrect : toned?.drillWrong) ?? lines[key], `read:${q.sentenceId}:${q.no}:${key}`), {
     語: q.lemma ?? q.target ?? q.spanText,
     正解: correct,
   });
@@ -633,7 +636,7 @@ export function readingThread(
     { side: "teacher", kind: "verdict", text: say, verdict: ok ? "ok" : "ng" },
   ];
   // 連続正解のお褒め（2026-11-19。lib/answerStreak）
-  const praise = ok ? streakPraise(opts.teacher, opts.streak, `read:${q.sentenceId}:${q.no}`, opts.voice) : null;
+  const praise = ok ? streakPraise(opts.teacher, opts.streak, `read:${q.sentenceId}:${q.no}`, opts.voice && !isPoliteStage(opts.teacher, opts.stage)) : null;
   if (praise) bubbles.push({ side: "teacher", kind: "text", text: praise });
   const ex = q.explain;
   // 解説は一文ごとに別の吹き出しにする（2026-11-15 ユーザー指示）

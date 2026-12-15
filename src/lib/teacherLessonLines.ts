@@ -3,7 +3,7 @@
 // 先生ごとの文の正本 = F:\A2A\_work\kobun-chat-feedback\lesson-lines\<id>.json → validate.py → apply.py が
 // teacherLessonLinesData.ts を書き出す（ts を手で直さない）。決まり = 同フォルダの BRIEF.md。
 import { pickVariant, type TeacherId } from "./teachers";
-import { TEACHER_LESSON_LINES } from "./teacherLessonLinesData";
+import { lessonLinesFor } from "./teacherTone";
 
 /** 状況ごとの台詞（variant の配列） */
 export type LessonLines = {
@@ -91,8 +91,8 @@ export const NEUTRAL_LESSON_LINES: LessonLines = {
 export type LessonVars = { 単元?: string; 用語?: string; 部分?: string; 正解?: string };
 
 /** 台詞を1つ選んで変数を入れる。voice が false か、その先生の文が無いときは中立の文 */
-export function lessonLine(key: keyof LessonLines, vars: LessonVars, seed: string, teacher: TeacherId, voice: boolean): string {
-  const set = voice ? TEACHER_LESSON_LINES[teacher] : undefined;
+export function lessonLine(key: keyof LessonLines, vars: LessonVars, seed: string, teacher: TeacherId, voice: boolean, stage?: number): string {
+  const set = voice ? lessonLinesFor(teacher, stage) : undefined;
   const variants = set?.[key]?.length ? set[key] : NEUTRAL_LESSON_LINES[key];
   const table = vars as Record<string, string | undefined>;
   return pickVariant(variants, `${seed}:${key}`).replace(/\{([^{}]*)\}/g, (_m, k: string) => table[k.trim()] ?? "");

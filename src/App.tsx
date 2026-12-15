@@ -59,6 +59,7 @@ import HomeReiwa from './components/HomeReiwa';
 import { QuizResultScreen } from './components/quiz/QuizResultScreen';
 import { QuizModeTabs, QuizSettingsPanel } from './components/quiz/QuizSettingsPanel';
 import { QuizToolbar } from './components/quiz/QuizToolbar';
+import { hyougenPath } from './lib/quiz/hyougen';
 import { setFeedbackContext, clearFeedbackContext, WORD_QUIZ_CONTEXT_KEYS } from './lib/feedback';
 
 const WORD_QUIZ_LABELS: Record<WordQuizType, string> = {
@@ -1726,6 +1727,7 @@ function App() {
               defaultNumQuestions={10}
               range={wordRange}
               onRangeChange={handleWordRangeChange}
+              onPickHyougen={(r) => navigate(hyougenPath(r))}
             />
           ) : (
             <QuizSettingsPanel

@@ -15,6 +15,7 @@ import { ChatFeedback } from "@/components/quiz/ChatFeedback";
 import { scrollBehavior } from "@/components/quiz/writingVerdict";
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from "@/lib/teachers";
 import { useChatTeacher } from "@/lib/chatTeacher";
+import { bondStage } from "@/lib/teacherBond";
 import { usePortraitTone } from "@/lib/portraitTone";
 import { readMyStage } from "@/lib/myStage";
 import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
@@ -320,6 +321,7 @@ export function DrillSession({
             bubbles={drillThread(drill, selected, {
               teacher: teacherId,
               voice: TEACHER_VOICE_ENABLED,
+              stage: bondStage(teacherId),
               // 連続正解（もう一度の問題も別に数えるよう、問題の段 step ごと）
               streak: step ? noteAnswer(step, selected !== null && isDrillAnswerCorrect(drill, selected)) : undefined,
             })}

@@ -8,6 +8,7 @@
 import { supabase } from './supabase';
 import { isGuest } from './guest';
 import { currentAuthUid } from './anonAuth';
+import { noteBondAnswer } from './teacherBond';
 
 export type LearningArea = 'vocab' | 'grammar' | 'text';
 export type LearningAction = 'answer' | 'view' | 'open';
@@ -86,6 +87,8 @@ export function markQuestionShown(): void {
 export function logEvent(e: LearningEvent): void {
   try {
     if (!e.targetId) return;
+    // 先生との親しさの日数（端末だけ。お試しでも数える）。読解テストは教材の先生が答えるので ReadingTest.tsx で数える
+    if (e.action === 'answer' && e.targetType !== 'readq') noteBondAnswer();
     // お試し（ゲスト）の端末では分析用の記録を送らない（2026-11-13 ユーザー指示。lib/guest.ts）
     if (isGuest()) return;
     const now = Date.now();

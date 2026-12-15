@@ -8,7 +8,10 @@
  *   ① 1人平均 avg 問（＝代の累計 ÷ 登録者数）
  *   ② 登録者の share 割が、それぞれ each 問以上
  * - 量は 2026-12-15 の本番の1年（登録331人・累計79,815問・1人平均241問・週に1人約45問）から決めた。
- *   3年の3月に今の勢いの半分くらいで最後に届く。
+ * - 2026-12-15 ユーザー「平安京ができあがる基準が低いと思う」で、平安京の14段階を重くした（花の都＝1人平均 2,500問 → 5,000問、
+ *   人数は登録者の3割が1,500問 → 5割が2,000問）。前の量では、今の勢いのまま2年の12月に全部できてしまう。
+ *   今の勢い（直近4週で週に1人46問）が続けば3年の12月に花の都に届く。平城京の8段階は変えていない（造っている途中の代があるため）。
+ *   人数の線は、今の1年の散らばり（真ん中の人は平均の約半分）から、平均の条件とほぼ同じころに届く 平均の約4割にした。
  * - 2026-12-15 ユーザー指示「みんなの平城京から遷都することにしよう。平城京できたら平安京へ」で、平城京の8段階を前に足し、
  *   全22段階に組み直した（平城京が全部できたら平安遷都の段階に入る）。今の1年（本番・同日）は7つ建って8つめ（唐招提寺）を造っている
  * - サーバーは一人一人の数を返さない。each の値ごとに「その問題数以上の人数」だけを返す（eachThresholds）
@@ -52,20 +55,20 @@ export const KYOTO_STAGES: readonly KyotoStage[] = [
   { id: "daibutsu", capital: "平城京", name: "東大寺の大仏", done: "東大寺の大仏が開眼した", avg: 180, share: 0.5, each: 100 },
   { id: "toshodaiji", capital: "平城京", name: "唐招提寺", done: "鑑真が唐招提寺を開いた", avg: 260, share: 0.5, each: 150 },
   // 平安京（794）
-  { id: "heian-sento", capital: "平安京", name: "平安遷都", doing: "平安京への遷都を進めている", done: "都が平安京へ移った", avg: 350, share: 0.45, each: 200 },
-  { id: "rajomon", capital: "平安京", name: "羅城門", done: "都の正門、羅城門が建った", avg: 450, share: 0.45, each: 250 },
-  { id: "suzaku", capital: "平安京", name: "朱雀大路", done: "都の真ん中を朱雀大路が通った", avg: 550, share: 0.45, each: 300 },
-  { id: "daidairi", capital: "平安京", name: "大内裏", done: "役所の集まる大内裏ができた", avg: 650, share: 0.4, each: 400 },
-  { id: "toji", capital: "平安京", name: "東寺・西寺", done: "羅城門の東西に東寺と西寺が建った", avg: 750, share: 0.4, each: 450 },
-  { id: "ichi", capital: "平安京", name: "東市・西市", done: "東市と西市がにぎわいはじめた", avg: 850, share: 0.4, each: 500 },
-  { id: "shinsenen", capital: "平安京", name: "神泉苑", done: "大内裏の南に神泉苑の池ができた", avg: 1000, share: 0.4, each: 600 },
-  { id: "dairi", capital: "平安京", name: "内裏", done: "紫宸殿・清涼殿の内裏がととのった", avg: 1150, share: 0.4, each: 700 },
-  { id: "shinden", capital: "平安京", name: "貴族の邸宅", doing: "貴族の邸宅を造っている", done: "寝殿造の邸宅が並んだ", avg: 1300, share: 0.35, each: 800 },
-  { id: "aoi", capital: "平安京", name: "賀茂祭", doing: "賀茂祭の支度をしている", done: "賀茂祭（葵祭）の行列が大路を進んだ", avg: 1500, share: 0.35, each: 900 },
-  { id: "byodoin", capital: "平安京", name: "平等院鳳凰堂", done: "宇治に平等院鳳凰堂が建った", avg: 1750, share: 0.35, each: 1000 },
-  { id: "hosshoji", capital: "平安京", name: "法勝寺", done: "白河に法勝寺の九重塔が建った", avg: 2000, share: 0.35, each: 1200 },
-  { id: "sanjusangendo", capital: "平安京", name: "蓮華王院", done: "蓮華王院（三十三間堂）が建った", avg: 2250, share: 0.3, each: 1300 },
-  { id: "hana", capital: "平安京", name: "花の都", doing: "都を花の都に育てている", done: "平安京が花の都になった", avg: 2500, share: 0.3, each: 1500 },
+  { id: "heian-sento", capital: "平安京", name: "平安遷都", doing: "平安京への遷都を進めている", done: "都が平安京へ移った", avg: 400, share: 0.5, each: 200 },
+  { id: "rajomon", capital: "平安京", name: "羅城門", done: "都の正門、羅城門が建った", avg: 600, share: 0.5, each: 250 },
+  { id: "suzaku", capital: "平安京", name: "朱雀大路", done: "都の真ん中を朱雀大路が通った", avg: 800, share: 0.5, each: 350 },
+  { id: "daidairi", capital: "平安京", name: "大内裏", done: "役所の集まる大内裏ができた", avg: 1050, share: 0.5, each: 450 },
+  { id: "toji", capital: "平安京", name: "東寺・西寺", done: "羅城門の東西に東寺と西寺が建った", avg: 1300, share: 0.5, each: 550 },
+  { id: "ichi", capital: "平安京", name: "東市・西市", done: "東市と西市がにぎわいはじめた", avg: 1600, share: 0.5, each: 700 },
+  { id: "shinsenen", capital: "平安京", name: "神泉苑", done: "大内裏の南に神泉苑の池ができた", avg: 1900, share: 0.5, each: 800 },
+  { id: "dairi", capital: "平安京", name: "内裏", done: "紫宸殿・清涼殿の内裏がととのった", avg: 2250, share: 0.5, each: 950 },
+  { id: "shinden", capital: "平安京", name: "貴族の邸宅", doing: "貴族の邸宅を造っている", done: "寝殿造の邸宅が並んだ", avg: 2600, share: 0.5, each: 1100 },
+  { id: "aoi", capital: "平安京", name: "賀茂祭", doing: "賀茂祭の支度をしている", done: "賀茂祭（葵祭）の行列が大路を進んだ", avg: 3000, share: 0.5, each: 1250 },
+  { id: "byodoin", capital: "平安京", name: "平等院鳳凰堂", done: "宇治に平等院鳳凰堂が建った", avg: 3500, share: 0.5, each: 1400 },
+  { id: "hosshoji", capital: "平安京", name: "法勝寺", done: "白河に法勝寺の九重塔が建った", avg: 4000, share: 0.5, each: 1600 },
+  { id: "sanjusangendo", capital: "平安京", name: "蓮華王院", done: "蓮華王院（三十三間堂）が建った", avg: 4500, share: 0.5, each: 1800 },
+  { id: "hana", capital: "平安京", name: "花の都", doing: "都を花の都に育てている", done: "平安京が花の都になった", avg: 5000, share: 0.5, each: 2000 },
 ];
 
 /** サーバーが人数を返す問題数の線（段階の each を重複なく小さい順に） */
