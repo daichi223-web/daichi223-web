@@ -27,8 +27,11 @@ import {
 import { GATE } from "@/lib/jikoku";
 import { KYOTO_STAGES } from "@/lib/kyoto";
 import { dairiAt } from "./dairi";
+import { OJI, OJI_NS, halfRoad, sizeOf, type Plot } from "./ie";
+import { plotRect } from "./ieArt";
 import {
   BLDG_SCALE,
+  MY_HOME,
   SITES,
   inSite,
   kamoAt,
@@ -56,6 +59,11 @@ const MAX_DPR = 2;
 const MAX_SCALE = 6;
 /** 内裏の全体が画面の幅に入る大きさ */
 const DAIRI_SCALE = 2;
+/** 自分の家へ寄る大きさ・土地を選ぶときの大きさ */
+const HOME_SCALE = 3.4;
+const PICK_SCALE = 1.5;
+/** これより寄ったら、大路の名を道の上に書く。これより引いたら、都の西の端に書く */
+const OJI_SCALE = 0.7;
 const MINI_W = 112;
 const MINI_H = 66;
 
@@ -102,6 +110,8 @@ export class MiyakoScene {
   private tap: { p: Pt; t: number } | null = null;
   /** いま出ている、1棟ずつの名札 */
   private tags = new Set<Label>();
+  /** 土地を選んでいるとき：選べる土地と、いま選んでいる1つ */
+  private pick: { can: readonly Plot[]; at: Plot } | null = null;
   private miniBg: HTMLCanvasElement | null = null;
   private miniK = 1;
   private ro: ResizeObserver;
@@ -115,6 +125,8 @@ export class MiyakoScene {
     private clock: Clock,
     /** 名所を押した（名札・敷地・まだの雲）。何も無い所なら null */
     private onTap: (name: string | null) => void = () => {},
+    /** 土地を選んでいるときに、選べる土地を押した */
+    private onPlot: (p: Plot) => void = () => {},
   ) {
     const ctx = cv.getContext("2d");
     if (!ctx) throw new Error("canvas を使えません");
@@ -155,7 +167,13 @@ export class MiyakoScene {
     const old = this.W.st;
     this.W = makeWorld(st);
     if (!keepView) this.lookHome();
-    if (old.built !== st.built || old.capital !== st.capital) this.drawMini();
+    if (
+      old.built !== st.built ||
+      old.capital !== st.capital ||
+      old.home?.x !== st.home?.x ||
+      old.home?.y !== st.home?.y
+    )
+      this.drawMini();
     this.dirty = this.stale = true;
   }
 
@@ -167,6 +185,15 @@ export class MiyakoScene {
   }
   lookSite(s: Site): void {
     this.look([(s.r[0] + s.r[2]) / 2, (s.r[1] + s.r[3]) / 2], s.bldg ? DAIRI_SCALE : 1.25);
+  }
+  lookPlot(p: Plot, picking = false): void {
+    const n = sizeOf(p);
+    this.look([p.x + n / 2, p.y + n / 2], (picking ? PICK_SCALE : HOME_SCALE) / (n > 1 ? 1.7 : 1));
+  }
+  /** 土地を選ぶ画面にする（null で終わる） */
+  setPick(pick: { can: readonly Plot[]; at: Plot } | null): void {
+    this.pick = pick;
+    this.dirty = true;
   }
   lookAll(): void {
     const b = this.bounds();
@@ -252,9 +279,33 @@ export class MiyakoScene {
     this.pinch = 0;
     const t = this.tap;
     this.tap = null;
-    if (t && e.type === "pointerup" && e.timeStamp - t.t < TAP_MS)
-      this.onTap(this.nameAt(t.p));
+    if (!t || e.type !== "pointerup" || e.timeStamp - t.t >= TAP_MS) return;
+    if (!this.pick) return this.onTap(this.nameAt(t.p));
+    const p = this.plotAt(t.p, this.pick.can);
+    if (p) this.onPlot(p);
   };
+  /** 画面の点の、地図の座標 */
+  private ground([px, py]: Pt): Pt {
+    return inv(
+      (px - this.vw / 2) / this.cam.s + this.cam.x,
+      (py - this.cy()) / this.cam.s + this.cam.y,
+    );
+  }
+  /** 押した所にいちばん近い、選べる土地（離れすぎていれば無し） */
+  private plotAt(at: Pt, can: readonly Plot[]): Plot | null {
+    const [x, y] = this.ground(at);
+    let best: Plot | null = null,
+      d = Math.max(0.75 * sizeOf(can[0] ?? { x: 0, y: 0 }), NEAR_PX / (this.cam.s * A));
+    for (const p of can) {
+      const h = sizeOf(p) / 2,
+        q = Math.hypot(p.x + h - x, p.y + h - y);
+      if (q < d) {
+        d = q;
+        best = p;
+      }
+    }
+    return best;
+  }
   /** 画面のその点にある名所の名（名札 → 敷地の小さい順 → 雲 → 朱雀大路 → 近くの名所） */
   nameAt([px, py]: Pt): string | null {
     const { W, cam } = this,
@@ -275,6 +326,12 @@ export class MiyakoScene {
         return clean(a.t);
     }
     if (!W.founded) return cap;
+    const home = W.st.home;
+    if (home) {
+      const [x, y] = this.ground([px, py]),
+        n = sizeOf(home);
+      if (x > home.x && x < home.x + n && y > home.y && y < home.y + n) return MY_HOME;
+    }
     const dairi = SITES.find((s) => s.bldg && s.cap === cap);
     if (dairi && cam.s >= BLDG_SCALE)
       // 1棟ずつ。屋根の分だけ上に描かれるので、少し下の地面も見る
@@ -517,7 +574,9 @@ export class MiyakoScene {
     if (W.founded) for (const c of W.clouds) if (!c.t) this.drawCloud(c, view);
     for (const c of W.clouds) if (c.t || !W.founded) this.drawCloud(c, view);
     this.drawNight(view);
+    this.drawPick(view);
     g.setTransform(D, 0, 0, D, 0, 0);
+    if (W.founded) this.drawOji();
     this.tags.clear();
     const boxes: Rect[] = [];
     for (const a of W.labels) {
@@ -539,6 +598,86 @@ export class MiyakoScene {
         this.tags.add(a);
       }
       this.drawTag(x, y, a);
+    }
+  }
+
+  /** 選べる土地を明るく、選んでいる土地を朱で囲む */
+  private drawPick([l, t, r, b]: Rect): void {
+    if (!this.pick) return;
+    const { can, at } = this.pick;
+    withTarget(this.ctx, () => {
+      for (const p of can) {
+        const h = sizeOf(p) / 2,
+          [x, y] = P(p.x + h, p.y + h),
+          m = A * 2 * h;
+        if (x < l - m || x > r + m || y < t - m || y > b + m) continue;
+        if (p.x === at.x && p.y === at.y) continue;
+        quad(...plotRect(p), "rgba(255,246,205,.5)", "rgba(185,143,60,.9)");
+      }
+      const [x0, y0, x1, y1] = plotRect(at);
+      quad(x0, y0, x1, y1, "rgba(185,74,51,.38)", null);
+      const c = [P(x0, y0), P(x1, y0), P(x1, y1), P(x0, y1)];
+      c.forEach((p, i) => line(p, c[(i + 1) % 4], "#b94a33", 3 / Math.min(1.6, this.cam.s)));
+    });
+  }
+
+  /** 大路の名。寄ったら道の上に道の向きで、引いたら東西の大路だけを都の西の端に */
+  private drawOji(): void {
+    const { ctx: g, cam, W } = this,
+      near = cam.s >= OJI_SCALE,
+      areas = W.cap.areas,
+      palace = SITES.filter((s) => s.cap === W.st.capital).flatMap((s) => s.palace ?? []);
+    g.font = `800 ${near ? 12 : 10}px ${SERIF}`;
+    g.textAlign = near ? "center" : "right";
+    g.lineJoin = "round";
+    g.lineWidth = 3.5;
+    g.strokeStyle = "rgba(251,245,230,.95)";
+    g.fillStyle = "#6b4c16";
+    const put = (x: number, y: number, t: string, turn: number) => {
+      const p = P(x, y),
+        X = (p[0] - cam.x) * cam.s + this.vw / 2,
+        Y = (p[1] - cam.y) * cam.s + this.cy();
+      if (X < -60 || X > this.vw + 60 || Y < -20 || Y > this.vh + 20) return;
+      g.save();
+      g.translate(X, Y);
+      g.rotate(turn);
+      g.strokeText(t, 0, 4);
+      g.fillText(t, 0, 4);
+      g.restore();
+    };
+    const oji = OJI[W.st.capital];
+    if (!near) {
+      for (const [y, name] of oji) {
+        // 引いたときは条の名だけ（間の狭い所は重なるので省く）
+        if (W.st.capital === "平安京" && (y === 0 || y === 4)) continue;
+        // 西の端が画面の外なら、道に沿って画面の中へずらす
+        let x = Math.max(areas[0][0] - 0.6, y + (cam.x + (34 - this.vw / 2) / cam.s) / A);
+        // 名所の札に隠れるときは、札の右へ（道に沿って都の中へ）ずらす
+        const hidden = () =>
+          W.labels.some((l) => {
+            if (!this.shows(l)) return false;
+            const p = P(x, y),
+              dx = (p[0] - l.p[0]) * cam.s,
+              dy = (p[1] - l.p[1]) * cam.s;
+            return dx > -14 && dx < 50 && dy < 8 && dy > -16 * l.t.length - 24;
+          });
+        for (let i = 0; i < 40 && hidden(); i++) x += 0.5;
+        put(x, y, name.replace("大路", ""), 0);
+      }
+      return;
+    }
+    const turn = Math.atan2(1, 2),
+      step = cam.s < 1.1 ? 8 : 4;
+    const inPalace = (x: number, y: number) =>
+      palace.some((r) => x > r[0] && x < r[2] && y > r[1] && y < r[3]);
+    for (const [x0, y0, x1, y1] of areas) {
+      for (const [y, name] of oji)
+        if (y >= y0 && y <= y1)
+          for (let x = x0 + 2.5; x < x1; x += step) if (!inPalace(x, y)) put(x, y, name, turn);
+      for (const [x, name] of OJI_NS[W.st.capital])
+        if (x >= x0 && x <= x1 && (x0 === 0 || x > x0))
+          for (let y = Math.max(y0, 0) + 1.5; y < y1; y += step)
+            if (!inPalace(x, y)) put(x, y, name, -turn);
     }
   }
 
@@ -634,7 +773,8 @@ export class MiyakoScene {
     };
     if (W.founded) {
       for (const r of cap.areas) {
-        quad(...r, C.michi, "#c9b384");
+        const w = halfRoad(0, "ns");
+        quad(r[0] - w, r[1] - w, r[2] + w, r[3] + w, C.michi, "#c9b384");
         for (
           let x = Math.max(r[0], Math.floor(v[0]));
           x < Math.min(r[2], v[2]);
@@ -654,15 +794,32 @@ export class MiyakoScene {
                 p[1] > view[3] + A)
             )
               continue;
-            // 大路（4町ごと）は小路より広い
-            const m = (n: number) => (((n % 4) + 4) % 4 === 0 ? 0.13 : 0.07);
             const col =
               (x * 7 + y * 13) % 5 === 0
                 ? "#dfd3a0"
                 : (x * 3 + y * 5) % 4 === 0
                   ? "#e6d3a6"
                   : C.tsuchi;
-            quad(x + m(x), y + m(y), x + 1 - m(x + 1), y + 1 - m(y + 1), col);
+            quad(
+              x + halfRoad(x, "ns"),
+              y + halfRoad(y, "ew"),
+              x + 1 - halfRoad(x + 1, "ns"),
+              y + 1 - halfRoad(y + 1, "ew"),
+              col,
+            );
+          }
+        // 大路の両わきの溝（大路に囲まれた区画ごとに）
+        for (let x = r[0]; x < r[2]; x += 4)
+          for (let y = r[1]; y < r[3]; ) {
+            const y1 = y < 0 ? 0 : y + 4;
+            const c = [
+              P(x + halfRoad(x, "ns"), y + halfRoad(y, "ew")),
+              P(x + 4 - halfRoad(x + 4, "ns"), y + halfRoad(y, "ew")),
+              P(x + 4 - halfRoad(x + 4, "ns"), y1 - halfRoad(y1, "ew")),
+              P(x + halfRoad(x, "ns"), y1 - halfRoad(y1, "ew")),
+            ];
+            c.forEach((p, i) => line(p, c[(i + 1) % 4], C.mizuL, 1.4));
+            y = y1;
           }
       }
       if (W.roadOn || W.roadNow) {
@@ -688,6 +845,12 @@ export class MiyakoScene {
       c.p[1] - c.sp - c.w * 0.4 > b
     )
       return;
+    // 自分の家に掛かる雲は薄くする
+    const home = this.W.st.home;
+    const [hx, hy] = home ? P(home.x + sizeOf(home) / 2, home.y + sizeOf(home) / 2) : [1e9, 1e9];
+    const over =
+      Math.abs(hx - c.p[0]) < c.w / 2 + A && Math.abs(hy - c.p[1]) < c.sp + c.w * 0.3 + A;
+    this.ctx.globalAlpha = over ? 0.3 : 1;
     for (let k = 0; k < c.n; k++) {
       const u = c.n === 1 ? 0 : k / (c.n - 1) - 0.5;
       const drift = this.still
@@ -699,6 +862,7 @@ export class MiyakoScene {
         c.p[1] + u * c.sp * 1.3,
       );
     }
+    this.ctx.globalAlpha = 1;
     if (c.t && this.cam.s > 0.5) {
       const g = this.ctx;
       g.font = `800 12px ${SERIF}`;
@@ -788,7 +952,7 @@ export class MiyakoScene {
     const s = this.cam.s;
     if (a.min) return s >= a.min;
     if (a.max && s >= a.max) return false;
-    return s >= PEOPLE_SCALE || a.now;
+    return s >= PEOPLE_SCALE || a.now || !!a.mine;
   }
 
   /** 名札：縦書きの短冊（工事中は朱） */
@@ -800,14 +964,14 @@ export class MiyakoScene {
       h = ch.length * (fs + 1) + 9,
       X = x - w / 2,
       Y = y - h - 4;
-    g.fillStyle = a.now ? "#b94a33" : "#fbf5e6";
-    g.strokeStyle = a.now ? "#7c2e1f" : "#a98d55";
+    g.fillStyle = a.now ? "#b94a33" : a.mine ? "#2f5d50" : "#fbf5e6";
+    g.strokeStyle = a.now ? "#7c2e1f" : a.mine ? "#1f4238" : "#a98d55";
     g.lineWidth = 1;
     g.beginPath();
     g.rect(X, Y, w, h);
     g.fill();
     g.stroke();
-    g.fillStyle = a.now ? "#fff8e8" : "#3d2f26";
+    g.fillStyle = a.now || a.mine ? "#fff8e8" : "#3d2f26";
     g.font = `800 ${fs}px ${SERIF}`;
     g.textAlign = "center";
     ch.forEach((c, i) =>
@@ -841,9 +1005,9 @@ export class MiyakoScene {
       for (const i of this.W.items)
         if (i.s && i.p && i.rise === undefined) put(i.s, i.p[0], i.p[1]);
     });
-    const now = this.W.labels.filter((l) => l.now && !l.min);
-    g.fillStyle = "#b94a33";
-    for (const l of now) {
+    for (const l of this.W.labels) {
+      if (!l.mine && (!l.now || l.min)) continue;
+      g.fillStyle = l.mine ? "#2f5d50" : "#b94a33";
       g.beginPath();
       g.arc(l.p[0], l.p[1] + 60, 90, 0, 7);
       g.fill();

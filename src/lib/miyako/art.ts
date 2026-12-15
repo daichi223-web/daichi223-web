@@ -525,7 +525,12 @@ export function house(v: number) {
     }
   }
 }
-export function wallSeg(len: number, dir: Dir, roofC = C.kawara) {
+export function wallSeg(
+  len: number,
+  dir: Dir,
+  roofC = C.kawara,
+  roofD = C.kawaraD,
+) {
   const t = 0.05;
   if (dir === "x") {
     box(0, -t, len, t, 0, 9, C.go, C.goD);
@@ -540,7 +545,7 @@ export function wallSeg(len: number, dir: Dir, roofC = C.kawara) {
       "x",
       0,
       roofC,
-      C.kawaraD,
+      roofD,
       { n: len * 9, rw: 1.3 },
     );
   } else {
@@ -556,7 +561,7 @@ export function wallSeg(len: number, dir: Dir, roofC = C.kawara) {
       "y",
       0,
       roofC,
-      C.kawaraD,
+      roofD,
       { n: len * 9, rw: 1.3 },
     );
   }

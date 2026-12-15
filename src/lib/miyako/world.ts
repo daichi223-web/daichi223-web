@@ -13,7 +13,6 @@ import {
   P,
   box,
   gate,
-  hall,
   hatake,
   hitoSprite,
   house,
@@ -26,7 +25,6 @@ import {
   poly,
   roof,
   sakura,
-  shrink,
   spr,
   tana,
   wallSeg,
@@ -50,9 +48,10 @@ import {
   dairiProgress,
   rectOf,
 } from "./dairi";
+import { isOji, sizeOf, zoneFrom, type Home, type Plot } from "./ie";
+import { homeParts, plotRect } from "./ieArt";
+import { H, small, type Art } from "./parts";
 
-/** 絵の控えの鍵・範囲・描き方・細かさ */
-type Art = readonly [string, Rect, () => void, number?];
 export type Site = {
   cap: KyotoCapital;
   id: string;
@@ -83,6 +82,8 @@ export type WorldState = {
   men: number;
   /** 現場に残っている材木の割合 0〜1（日の出に積まれ、日の入りまでに使い切る） */
   stock: number;
+  /** 自分の家 */
+  home?: Home | null;
 };
 type Walk = {
   a: Pt;
@@ -127,7 +128,9 @@ export type Cloud = {
   t: string;
 };
 /** min＝この大きさ以上に寄ったときだけ出す小さい名札、max＝そこまで寄ったら消す */
-export type Label = { p: Pt; t: string; now: boolean; min?: number; max?: number };
+export type Label = { p: Pt; t: string; now: boolean; min?: number; max?: number; mine?: boolean };
+/** 自分の家の名札 */
+export const MY_HOME = "わが家";
 /** 内裏の1棟ずつの名札と説明が出る大きさ */
 export const BLDG_SCALE = 1.7;
 type Ground = { r: Rect; c: string } | { r: Rect; pond: number };
@@ -161,16 +164,6 @@ export type World = {
 const NO = (id: string): number =>
   KYOTO_STAGES.findIndex((s) => s.id === id) + 1;
 const HB: Rect = [-95, -110, 95, 60];
-const H = (w: number, d: number, o?: HallOpts): Art => [
-  "hall" + [w, d, JSON.stringify(o || {})],
-  [
-    (-(w + d) * A) / 1.6 - 16,
-    (-(w + d) * A) / 4 - 72,
-    ((w + d) * A) / 1.6 + 16,
-    ((w + d) * A) / 4 + 22,
-  ],
-  () => hall(-w / 2, -d / 2, w / 2, d / 2, o),
-];
 const G = (w: number): Art => ["gate" + w, HB, () => gate(w)],
   PG = (t: number, s: number): Art => [
     "pag" + t + s,
@@ -493,13 +486,6 @@ export const kamoAt = (cap: Cap, y: number): number => {
   return a[0] + (b[0] - a[0]) * t;
 };
 
-/** 縮めて描く絵（k 倍で描いて 1/k に） */
-const small = (k: number, [key, b, fn]: Art): Art => [
-  `s${k}${key}`,
-  [b[0] / k, b[1] / k, b[2] / k, b[3] / k],
-  () => shrink(k, fn),
-  3 * k,
-];
 /** 内裏の絵の縮め方 */
 const DK = 4;
 const DH = (r: Rect, o: HallOpts): Art =>
@@ -551,8 +537,9 @@ function townPlan(capital: KyotoCapital): { cells: Cell[]; folk: Folk[] } {
   for (const [a, b, c, d] of cap.areas)
     for (let x = a; x < c; x += 0.5)
       for (let y = b; y < d; y += 0.5) {
-        const X = x + (x % 1 ? 0.2 : 0.3),
-          Y = y + (y % 1 ? 0.2 : 0.3);
+        // 大路の手前（北と西）の家は、道に出ないように少し引く
+        const X = x + (x % 1 ? (isOji(x + 0.5) ? 0.13 : 0.2) : 0.3),
+          Y = y + (y % 1 ? (isOji(y + 0.5) ? 0.13 : 0.2) : 0.3);
         if (
           sites.some(
             (s) =>
@@ -623,6 +610,48 @@ function townPlan(capital: KyotoCapital): { cells: Cell[]; folk: Folk[] } {
   const plan = { cells, folk };
   PLANS.set(capital, plan);
   return plan;
+}
+
+const PLOTS = new Map<KyotoCapital, Plot[]>();
+/** 家を建てられる1町の土地（名所・宮・朱雀大路・堀川に掛からない所）。朱雀大路と宮に近い順（名所のすぐ隣は後ろ） */
+export function plotsOf(capital: KyotoCapital): Plot[] {
+  const hit = PLOTS.get(capital);
+  if (hit) return hit;
+  const count = new Map<string, number>();
+  for (const c of townPlan(capital).cells) {
+    const k = `${Math.floor(c.x)},${Math.floor(c.y)}`;
+    count.set(k, (count.get(k) ?? 0) + 1);
+  }
+  const sites = SITES.filter((s) => s.cap === capital);
+  const far = (p: Plot) =>
+    Math.abs(p.x + 0.5 - 16) +
+    Math.max(0, p.y - 8) +
+    (sites.some((s) => inR(s.r, p.x + 0.5, p.y + 0.5, 2.5)) ? 8 : 0);
+  const out = [...count]
+    .filter(([, n]) => n === 4)
+    .map(([k]) => {
+      const [x, y] = k.split(",").map(Number);
+      return { x, y };
+    })
+    .sort((a, b) => far(a) - far(b) || b.x - a.x);
+  PLOTS.set(capital, out);
+  return out;
+}
+/** その位階の段（1〜21）で選べる土地。big なら、大路をまたがない 2×2 町 */
+export function plotsFor(capital: KyotoCapital, n: number, big = false): Plot[] {
+  const all = plotsOf(capital).filter((p) => p.y >= zoneFrom(n));
+  if (!big) return all;
+  const has = new Set(all.map((p) => `${p.x},${p.y}`));
+  return all
+    .filter(
+      ({ x, y }) =>
+        x % 2 === 0 &&
+        y % 2 === 0 &&
+        has.has(`${x + 1},${y}`) &&
+        has.has(`${x},${y + 1}`) &&
+        has.has(`${x + 1},${y + 1}`),
+    )
+    .map((p) => ({ ...p, big: true }));
 }
 
 export function makeWorld(st: WorldState): World {
@@ -968,12 +997,29 @@ export function makeWorld(st: WorldState): World {
         ? 1
         : (st.built - cap.first + f) / (cap.last - cap.first + 1);
     const n = Math.round(cells.length * (0.1 + 0.9 * grown));
+    const home = st.home;
     cells.forEach(({ x, y, q }, i) => {
+      // 自分の土地は町家より優先
+      // 手前（南と東）の半町は空けて、門と塀が見えるようにする
+      if (
+        home &&
+        inR([home.x, home.y, home.x + sizeOf(home) + 0.5, home.y + sizeOf(home) + 0.5], x, y)
+      )
+        return;
       const X = x + (q - 0.5) * 0.05,
         v = Math.trunc(q * 997);
       if (i >= n) {
         if (v % 9 === 0) add(X, y, TREE.k);
         else if (v % 23 === 0) add(X, y, TREE.m);
+        return;
+      }
+      // 大路のすぐ南と東は、屋根や木で道が隠れないように低い物だけにする
+      if (
+        (x % 1 < 0.5 && isOji(Math.floor(x))) ||
+        (((y % 1) + 1) % 1 < 0.5 && isOji(Math.floor(y)))
+      ) {
+        if (v % 3 === 0)
+          add(X, y, [`hata${v % 2}`, [-24, -14, 24, 14], () => hatake(v % 2)], x + y - 0.2);
         return;
       }
       if (q < 0.2) lamps.push(P(X, y, 5));
@@ -998,6 +1044,28 @@ export function makeWorld(st: WorldState): World {
             : [TREE.s, TREE.w, TREE.m, TREE.k, TREE.k][v % 5],
         );
     });
+
+    if (home) {
+      const r = plotRect(home);
+      const art = homeParts(st.capital, home.tier, r[2] - r[0]);
+      const at = (u: number, v: number): Pt => [
+        r[0] + (r[2] - r[0]) * u,
+        r[1] + (r[3] - r[1]) * v,
+      ];
+      for (const q of art.ground) {
+        const [a, b] = at(q.r[0], q.r[1]),
+          [c, d] = at(q.r[2], q.r[3]);
+        ground.push("pond" in q ? { r: [a, b, c, d], pond: 1 } : { r: [a, b, c, d], c: q.c });
+      }
+      for (const [u, v, a, dd] of art.parts) {
+        const [x, y] = at(u, v);
+        add(x, y, a, x + y + (dd ?? 0));
+      }
+      const [lx, ly] = at(0.5, 0.5);
+      lamps.push(P(lx, ly, 5));
+      const [tx, ty] = at(0.3, 0.1);
+      labels.push({ p: P(tx, ty, home.tier >= 4 ? 16 * sizeOf(home) : 6), t: MY_HOME, now: false, mine: true });
+    }
 
     // 町の人は、受け持つ家の所まで町が広がると現れる
     for (const w of folk) if (w.at < n) items.push(w.item);

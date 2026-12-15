@@ -9,6 +9,8 @@
  * - 「朱雀門とか、唐招提寺とか、タップすると説明出るようにしたい」：名札・建物・まだの雲・朱雀大路を押すと、下の札が説明に替わる（lib/miyako/guide.ts）
  * - 「できたところまでの過程は確認できるようにして」：「あゆみ」で、都づくりの前から今の段階までを1段ずつ見返せる（再生・つまみ・前後）。
  *   平安京へ移ったあとの平城京も、ここで見る
+ * - 「位階に応じて、平安京、平城京に家を建てられるようにしたい」「自分の家だけ」：土地を選ぶと自分の家が建ち、位が上がると同じ所で大きくなる。
+ *   選べる場所も一条へ近づく。太政大臣で読解の庭の院をよみがえらせた人は4町の家（決まりは lib/miyako/ie.ts）。平城京の家は、平安京へ移ったあとも「あゆみ」に残る
  * 描画は lib/miyako/（art＝絵の部品、world＝置き場所、scene＝canvas と指の動き）。
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -43,11 +45,37 @@ import { hourJst, jikoku, sunHours, sunrises } from "@/lib/jikoku";
 import { MiyakoScene, drawSite, type Clock } from "@/lib/miyako/scene";
 import { guideOf } from "@/lib/miyako/guide";
 import { DAIRI, dairiProgress } from "@/lib/miyako/dairi";
-import { CAPS, SITES, siteOfStage, type WorldState } from "@/lib/miyako/world";
+import {
+  CAPS,
+  MY_HOME,
+  SITES,
+  plotsFor,
+  siteOfStage,
+  type WorldState,
+} from "@/lib/miyako/world";
+import {
+  BIG_FIRST,
+  DAIJO,
+  IE_TEXT,
+  LAND,
+  addressOf,
+  innAt,
+  nextText,
+  readHomes,
+  tierOf,
+  writeHome,
+  zoneText,
+  type Plot,
+  type Tier,
+} from "@/lib/miyako/ie";
+import { ESTATE_PARTS, restoredCount } from "@/lib/garden";
+import { readMyStage } from "@/lib/myStage";
 
 const SERIF = { fontFamily: '"Noto Serif JP", "Yu Mincho", serif' };
 const KIN = "#cfa548";
 const SHU = "#b94a33";
+/** 自分の家の色（松葉） */
+const MATSU = "#2f5d50";
 const n = (x: number) => x.toLocaleString("ja-JP");
 /** 7.05 → 7:03 */
 const hhmm = (h: number) => {
@@ -179,19 +207,27 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const [sheet, setSheet] = useState(false);
   const [news, setNews] = useState<KyotoStage | null>(null);
   const [spot, setSpot] = useState<string | null>(null); // 説明を出している名所
+  const [me] = useState(() => readMyStage());
+  const [parts] = useState(restoredCount);
+  const bigOk = me.n >= DAIJO && parts >= ESTATE_PARTS.length;
+  const [homes, setHomes] = useState(readHomes);
+  const [pick, setPick] = useState<Plot | null>(null); // 土地を選んでいるとき、いま選んでいる所
   const cv = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
   const scene = useRef<MiyakoScene | null>(null);
 
   const capital: KyotoCapital = old ? kyotoBefore(back) : nowCapital;
   const stock = today > 0 ? left / today : 0;
-  const world = useMemo<WorldState>(
-    () =>
-      back !== null
-        ? { capital: kyotoBefore(back), built: back, wood: 0, men: 0, stock: 0 }
-        : { capital: nowCapital, built: view.built, wood, men, stock },
-    [back, nowCapital, view.built, wood, men, stock],
-  );
+  const founded = (back ?? view.built) >= CAPS[capital].first;
+  const plot = homes[capital];
+  const tier: Tier = plot?.big ? 6 : tierOf(me.n);
+  const picking = pick !== null;
+  const world = useMemo<WorldState>(() => {
+    const home = plot && !picking ? { ...plot, tier } : null;
+    return back !== null
+      ? { capital: kyotoBefore(back), built: back, wood: 0, men: 0, stock: 0, home }
+      : { capital: nowCapital, built: view.built, wood, men, stock, home };
+  }, [back, nowCapital, view.built, wood, men, stock, plot, picking, tier]);
 
   // 地図は1回だけ作り、進みが変わったら中身を替える
   const drawn = useRef(world);
@@ -204,6 +240,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       drawn.current,
       first.current,
       setSpot,
+      setPick,
     );
     scene.current = s;
     return () => {
@@ -218,6 +255,31 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     scene.current?.setState(world, same);
   }, [world]);
   useEffect(() => scene.current?.setClock(clock), [clock]);
+
+  // 自分の家：土地を選ぶ → 建てる
+  const can = useMemo(
+    () => (picking ? plotsFor(capital, me.n, !!pick?.big) : []),
+    [picking, capital, me.n, pick?.big],
+  );
+  useEffect(() => scene.current?.setPick(pick && { can, at: pick }), [pick, can]);
+  const startPick = (big: boolean) => {
+    const at =
+      plot && !!plot.big === big ? plot : big ? BIG_FIRST[capital] : plotsFor(capital, me.n)[0];
+    setSpot(null);
+    setPick(at);
+    scene.current?.lookPlot(at, true);
+  };
+  const build = (p: Plot) => {
+    setHomes(writeHome(capital, p));
+    setPick(null);
+    setSpot(MY_HOME);
+    scene.current?.lookPlot(p);
+  };
+  const goHome = () => {
+    if (!plot) return;
+    setSpot(MY_HOME);
+    scene.current?.lookPlot(plot);
+  };
 
   // あゆみ：見ている段階で建ったものへ寄る（都が移った・大路が通ったなど、場所が1つでない段階は全体）
   useEffect(() => {
@@ -326,13 +388,23 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
           className="rounded-md border-2 border-rw-paper shadow pointer-events-none"
           style={{ width: 112, height: 66 }}
         />
-        {view.built > 0 && (
+        {view.built > 0 && !picking && (
           <button
             type="button"
             onClick={() => (old ? toNow() : walk(0, true))}
             className="min-h-[44px] rounded-md border border-rw-rule bg-rw-paper px-3 text-[13px] font-black"
           >
             {old ? "今の都へ" : "あゆみを見る"}
+          </button>
+        )}
+        {founded && !old && !picking && (
+          <button
+            type="button"
+            onClick={() => (plot ? goHome() : startPick(false))}
+            className="min-h-[44px] rounded-md px-3 text-[13px] font-black text-white"
+            style={{ background: MATSU }}
+          >
+            {plot ? "わが家へ" : "家を建てる"}
           </button>
         )}
       </div>
@@ -358,9 +430,9 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
         </span>
       </p>
 
-      <div className="absolute inset-x-2.5 bottom-3 max-w-xl mx-auto">
-        <div className="flex justify-end mb-2">
-          <div className="grid gap-1.5">
+      <div className="absolute inset-x-2.5 bottom-3 max-w-xl mx-auto pointer-events-none [&>*]:pointer-events-auto">
+        <div className="flex justify-end mb-2 !pointer-events-none">
+          <div className="grid gap-1.5 pointer-events-auto">
             <MapButton
               label="大きくする"
               onClick={() => scene.current?.zoom(1.35)}
@@ -381,7 +453,33 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             </MapButton>
           </div>
         </div>
-        {spot && guideOf(capital, spot) ? (
+        {pick ? (
+          <PickCard
+            at={pick}
+            inn={innAt(capital, pick)}
+            lead={
+              pick.big
+                ? "太政大臣の家。明るい土地を押して選ぶ"
+                : `${me.rank}の人が選べるのは、${zoneText(me.n)}。明るい土地を押して選ぶ`
+            }
+            moving={!!plot}
+            onBuild={() => build(pick)}
+            onCancel={() => setPick(null)}
+          />
+        ) : spot === MY_HOME && plot ? (
+          <HomeCard
+            address={addressOf(plot)}
+            rank={me.rank}
+            land={LAND[tier]}
+            inn={innAt(capital, plot)}
+            text={IE_TEXT[capital][tier]}
+            next={plot.big ? null : nextText(me.n)}
+            garden={me.n >= DAIJO && !bigOk ? parts : null}
+            onMove={old ? undefined : () => startPick(!!plot.big)}
+            onBig={old || plot.big || !bigOk ? undefined : () => startPick(true)}
+            onClose={() => setSpot(null)}
+          />
+        ) : spot && guideOf(capital, spot) ? (
           <SpotCard
             key={spot}
             capital={capital}
@@ -635,6 +733,138 @@ function SpotCard({
             </dl>
           )}
         </>
+      )}
+    </section>
+  );
+}
+
+/** 家を建てる土地を選ぶ */
+function PickCard({
+  at,
+  inn,
+  lead,
+  moving,
+  onBuild,
+  onCancel,
+}: {
+  at: Plot;
+  /** 名高い邸宅のあった所なら、その名 */
+  inn: string | null;
+  lead: string;
+  moving: boolean;
+  onBuild: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <section
+      className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      style={{ borderTop: `3px solid ${MATSU}` }}
+      data-testid="kyoto-pick"
+    >
+      <p className="text-[12px] font-bold text-rw-ink-soft">{lead}</p>
+      <p className="mt-0.5 text-lg font-black leading-tight" style={SERIF} aria-live="polite">
+        {addressOf(at)}
+      </p>
+      {inn && <p className="mt-0.5 text-[13px] font-bold">{inn}があった所</p>}
+      <div className="mt-2 flex gap-2">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="h-11 rounded-lg border border-rw-rule px-4 text-sm font-black"
+        >
+          やめる
+        </button>
+        <button
+          type="button"
+          onClick={onBuild}
+          className="flex-1 h-11 rounded-lg text-sm font-black text-white"
+          style={{ background: MATSU }}
+        >
+          {moving ? "ここへ移る" : "ここに建てる"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** 自分の家：住所・広さと、その位の人の住まい */
+function HomeCard({
+  address,
+  rank,
+  land,
+  inn,
+  text,
+  next,
+  garden,
+  onMove,
+  onBig,
+  onClose,
+}: {
+  address: string;
+  rank: string;
+  land: string;
+  inn: string | null;
+  text: string;
+  next: string | null;
+  /** 太政大臣で院がまだのとき、よみがえった所の数 */
+  garden: number | null;
+  /** 「あゆみ」で見ているときは移れない */
+  onMove?: () => void;
+  onBig?: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <section
+      className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      style={{ borderTop: `3px solid ${MATSU}` }}
+      data-testid="kyoto-home"
+      aria-live="polite"
+    >
+      <div className="flex items-start gap-2">
+        <h2 className="flex-1 leading-tight">
+          <span className="block text-[11px] font-bold text-rw-ink-soft">
+            {rank}　敷地 {land}
+          </span>
+          <span className="text-lg font-black" style={SERIF}>
+            {MY_HOME}
+          </span>
+          <span className="ml-2 text-[13px] font-bold">{address}</span>
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="説明を閉じる"
+          className="-mr-2 -mt-1.5 shrink-0 w-11 h-11 text-lg font-black text-rw-ink-soft"
+        >
+          ×
+        </button>
+      </div>
+      {inn && <p className="mt-0.5 text-[13px] font-bold">{inn}があった所</p>}
+      <p className="mt-1 text-[14px] leading-relaxed">{text}</p>
+      {next && <p className="mt-1.5 text-[13px] font-bold leading-relaxed">{next}</p>}
+      {garden !== null && (
+        <Link to="/garden" className="mt-1.5 block text-[13px] font-bold leading-relaxed text-rw-ink underline underline-offset-4">
+          読解の庭の院をすべてよみがえらせると、四町の家を建てられる（いま {garden}/{ESTATE_PARTS.length}）›
+        </Link>
+      )}
+      {onBig && (
+        <button
+          type="button"
+          onClick={onBig}
+          className="mt-2 w-full h-11 rounded-lg text-sm font-black text-white"
+          style={{ background: MATSU }}
+        >
+          四町の家を建てる
+        </button>
+      )}
+      {onMove && (
+        <button
+          type="button"
+          onClick={onMove}
+          className="mt-1 min-h-[44px] text-[13px] font-black underline underline-offset-4"
+        >
+          ほかの土地へ移る
+        </button>
       )}
     </section>
   );

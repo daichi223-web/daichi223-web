@@ -10,7 +10,7 @@
 //   5 満開  花のあと、日を改めて「全部まとめて」をもう一度8割以上
 // 院：花が1本咲くたびに1か所よみがえる（全11か所）。咲いた教材に結びつく所がまだ荒れていれば、そこが先。
 
-import { ALL_GROUPS, remainingGroups } from './readingClear';
+import { ALL_GROUPS, READTEST_CLEARED_KEY, readClearedGroups, remainingGroups } from './readingClear';
 
 export const GARDEN_RUNS_KEY = 'kobun.garden.runs';
 
@@ -200,6 +200,20 @@ export function restoredParts(blooms: readonly Bloom[]): Restored[] {
     out.push({ key: part.key, by: b.textId });
   }
   return out;
+}
+
+/** この端末の記録で、院が何か所よみがえっているか（花の咲いた教材の数。上限は全部の所の数）。都の地図（/kyoto）が使う */
+export function restoredCount(): number {
+  const runs = readGardenRuns();
+  let cleared: string[] = [];
+  try {
+    cleared = Object.keys(JSON.parse(localStorage.getItem(READTEST_CLEARED_KEY) ?? '{}') ?? {});
+  } catch {
+    /* 壊れた記録は無いものとする */
+  }
+  const ids = new Set([...Object.keys(runs), ...cleared]);
+  const blooms = [...ids].filter((id) => plantStage(true, readClearedGroups(id), runs[id]) >= BLOOM_STAGE).length;
+  return Math.min(ESTATE_PARTS.length, blooms);
 }
 
 /** 次に（結びつきの無い教材が咲いたときに）よみがえる所 */
