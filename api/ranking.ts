@@ -6,6 +6,7 @@
 //        | { status: "joined", weekStart, me, people: [{ pid, nickname, stageN, score, post, week, total, promotions: [[stageN, atISO, post]] }] }
 //   GET  /api/ranking?action=summary（ホームの1行。2026-12-15 ユーザー指示「みんなの頑張りをホームに」・競争をあおらない形）
 //        → { status: "ineligible" } | { status: "joined", weekStart, entryYear, week, kyoto: { members, total, atLeast }, shukke }
+//          | { status: "viewer", weekStart, cohorts: [{ entryYear, grade, kyoto }] }（先生。自分の学校の1〜3年の代）
 //          week＝自分の今週の正解数。kyoto＝同じ学校・同じ入学年度の代（出家・先生が隠した人も含む）の登録者数・累計の正解数の
 //          合計・「累計 k 問以上の人数」（京都の段階＝src/lib/kyoto.ts）。順位・ほかの人の数・名前は返さない
 //   POST /api/ranking { action: "update", nickname?（null か空で匿名に戻す）, visible? }
@@ -39,7 +40,7 @@ import {
   defaultPostOf,
 } from "./_rankingInput.js";
 import { effectiveStage } from "../src/lib/nobleData.js";
-import { KYOTO_EACH_THRESHOLDS, entryYearOf } from "../src/lib/kyoto.js";
+import { KYOTO_EACH_THRESHOLDS, entryYearOf, gradeOfEntryYear, type KyotoTally } from "../src/lib/kyoto.js";
 
 async function userFromRequest(req: VercelRequest): Promise<User | null> {
   const body = (req.method === "POST" ? req.body || {} : {}) as { _accessToken?: string };
@@ -558,9 +559,66 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
  * 「累計 k 問以上の人数」（k は src/lib/kyoto.ts の KYOTO_EACH_THRESHOLDS）。順位・一人一人の数・名前は返さない。
  * 板（readBoard）と違って、記録・昇進・位の推定は読まない（ホームを開くたびに呼ばれるので軽くする）。
  */
+/** 代（学校×入学年度）の京都の集計。ids は代の登録者 */
+function kyotoTallyOf(ids: string[], counts: Map<string, Counts>): KyotoTally {
+  let total = 0;
+  const atLeast: Record<number, number> = {};
+  for (const k of KYOTO_EACH_THRESHOLDS) atLeast[k] = 0;
+  for (const u of ids) {
+    const t = counts.get(u)?.total ?? 0;
+    total += t;
+    for (const k of KYOTO_EACH_THRESHOLDS) if (t >= k) atLeast[k]++;
+  }
+  return { members: ids.length, total, atLeast };
+}
+
+/**
+ * 先生のホーム（2026-12-15 ユーザー「先生には見えない？」「みたい。」）：自分の学校の代ごとの京都（1〜3年。今の学年の代だけ）。
+ * 一人一人の数・名前は返さない
+ */
+async function teacherSummary(school: string, res: VercelResponse) {
+  await backfillMembers();
+  const byYear = new Map<number, string[]>();
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabaseAdmin
+      .from("ranking_members")
+      .select("user_id, grade, entry_year")
+      .eq("school", school)
+      .order("user_id", { ascending: true })
+      .range(from, from + 999);
+    if (error) throw new Error(`ranking_members: ${error.message}`);
+    for (const r of (data ?? []) as { user_id: string; grade: number; entry_year: number | null }[]) {
+      const y = r.entry_year ?? entryYearOf(r.grade);
+      const list = byYear.get(y) ?? [];
+      list.push(r.user_id);
+      byYear.set(y, list);
+    }
+    if (!data || data.length < 1000) break;
+  }
+  const nowMs = Date.now();
+  const weekStart = new Date(weekStartJst(nowMs)).toISOString();
+  const monthStart = new Date(monthStartJst(nowMs)).toISOString();
+  const years = [...byYear.keys()].filter((y) => {
+    const g = gradeOfEntryYear(y, nowMs);
+    return g >= 1 && g <= 3;
+  }).sort((a, b) => b - a);
+  const cohorts = await Promise.all(
+    years.map(async (y) => {
+      const ids = byYear.get(y)!;
+      const counts = await correctCounts(`${school}|y${y}|${weekStart}|${monthStart}`, ids, weekStart, monthStart);
+      return { entryYear: y, grade: gradeOfEntryYear(y, nowMs), kyoto: kyotoTallyOf(ids, counts) };
+    }),
+  );
+  return res.status(200).json({ status: "viewer", weekStart, cohorts });
+}
+
 async function summary(user: User, res: VercelResponse) {
   const me = await ensureMember(user);
-  if (!me) return res.status(200).json({ status: "ineligible" });
+  if (!me) {
+    const v = await viewerOf(user);
+    if (v?.kind === "teacher") return await teacherSummary(v.school, res);
+    return res.status(200).json({ status: "ineligible" });
+  }
   await backfillMembers();
   const entryYear = me.entry_year ?? entryYearOf(me.grade);
   const ids: string[] = [];
@@ -581,20 +639,12 @@ async function summary(user: User, res: VercelResponse) {
   const weekStart = new Date(weekStartJst(nowMs)).toISOString();
   const monthStart = new Date(monthStartJst(nowMs)).toISOString();
   const counts = await correctCounts(`${me.school}|y${entryYear}|${weekStart}|${monthStart}`, ids, weekStart, monthStart);
-  let total = 0;
-  const atLeast: Record<number, number> = {};
-  for (const k of KYOTO_EACH_THRESHOLDS) atLeast[k] = 0;
-  for (const u of ids) {
-    const t = counts.get(u)?.total ?? 0;
-    total += t;
-    for (const k of KYOTO_EACH_THRESHOLDS) if (t >= k) atLeast[k]++;
-  }
   return res.status(200).json({
     status: "joined",
     weekStart,
     entryYear,
     week: counts.get(me.user_id)?.week ?? 0,
-    kyoto: { members: ids.length, total, atLeast },
+    kyoto: kyotoTallyOf(ids, counts),
     shukke: !me.visible,
   });
 }

@@ -134,3 +134,8 @@ export function entryYearOf(grade: number, nowMs: number = Date.now()): number {
   const schoolYear = jst.getUTCMonth() + 1 >= 4 ? y : y - 1;
   return schoolYear - grade + 1;
 }
+
+/** 入学年度の代の、今の学年（entryYearOf の逆） */
+export function gradeOfEntryYear(entryYear: number, nowMs: number = Date.now()): number {
+  return entryYearOf(1, nowMs) - entryYear + 1;
+}

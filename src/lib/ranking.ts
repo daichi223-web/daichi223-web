@@ -171,17 +171,28 @@ export function readBoardCache(grade?: number): Board | null {
 }
 
 // ---- ホームの1行：みんなの頑張りで育つ京都（2026-12-15 ユーザー指示。段階の決まり = lib/kyoto.ts） ----
-export type HomeSummary = { weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean };
+// 生徒＝自分の代の京都と自分の今週の数。先生＝自分の学校の1〜3年の代の京都（2026-12-15 ユーザー「先生には見えない？」「みたい。」）
+export type HomeCohort = { entryYear: number; grade: number; kyoto: KyotoTally };
+export type HomeSummary =
+  | { kind: 'student'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean }
+  | { kind: 'teacher'; weekStart: string; cohorts: HomeCohort[] };
 /** ホームを開くたびに読み直さない間（この間は控えをそのまま出す） */
 export const HOME_SUMMARY_REFRESH_MS = 2 * 60e3;
+/** 出せない端末（未登録・学年の無い登録）と分かったあと、読み直さない間 */
+export const HOME_SUMMARY_NONE_MS = 3600e3;
 
-/** 控え（今週のものだけ。週が変わった控えは自分の今週の数が違うので出さない） */
-export function readHomeSummary(nowMs = Date.now()): { at: number; summary: HomeSummary } | null {
+/**
+ * 控え。summary が null＝出せない端末と分かった印（HOME_SUMMARY_NONE_MS の間）。
+ * 今週のものだけ使う（週が変わった控えは自分の今週の数が違うので出さない）
+ */
+export function readHomeSummary(nowMs = Date.now()): { at: number; summary: HomeSummary | null } | null {
   try {
     const raw = lsGet(STORAGE_KEYS.rankingHomeSummary);
     if (!raw) return null;
-    const c = JSON.parse(raw) as { at: number; summary: HomeSummary };
-    if (!c?.summary?.kyoto || typeof c.at !== 'number') return null;
+    const c = JSON.parse(raw) as { at: number; summary: HomeSummary | null };
+    if (!c || typeof c.at !== 'number') return null;
+    if (c.summary === null) return nowMs - c.at < HOME_SUMMARY_NONE_MS ? c : null;
+    if (c.summary.kind !== 'student' && c.summary.kind !== 'teacher') return null;
     if (c.summary.weekStart !== new Date(weekStartJst(nowMs)).toISOString()) return null;
     return c;
   } catch {
@@ -189,7 +200,11 @@ export function readHomeSummary(nowMs = Date.now()): { at: number; summary: Home
   }
 }
 
-/** ホームの1行の中身を読む。参加者でない端末（未登録・お試し・先生）は null（進みも送らない印を付ける） */
+function writeHomeSummary(summary: HomeSummary | null): void {
+  lsSet(STORAGE_KEYS.rankingHomeSummary, JSON.stringify({ at: Date.now(), summary }));
+}
+
+/** ホームの1行の中身を読む。出せない端末（未登録・お試し・学年の無い登録）は null */
 export async function fetchHomeSummary(): Promise<HomeSummary | null> {
   let resp: Response;
   try {
@@ -199,18 +214,22 @@ export async function fetchHomeSummary(): Promise<HomeSummary | null> {
     throw e;
   }
   if (resp.status === 401 || resp.status === 403) {
-    markIneligible(true);
+    writeHomeSummary(null);
     return null;
   }
   if (!resp.ok) throw await errorOf(resp);
-  const json = (await resp.json()) as ({ status: 'joined' } & HomeSummary) | { status: 'ineligible' };
-  if (json.status !== 'joined') {
-    markIneligible(true);
-    lsSet(STORAGE_KEYS.rankingHomeSummary, null);
-    return null;
+  type Res =
+    | { status: 'joined'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean }
+    | { status: 'viewer'; weekStart: string; cohorts: HomeCohort[] }
+    | { status: 'ineligible' };
+  const json = (await resp.json()) as Res;
+  let summary: HomeSummary | null = null;
+  if (json.status === 'joined') {
+    summary = { kind: 'student', weekStart: json.weekStart, entryYear: json.entryYear, week: json.week, kyoto: json.kyoto, shukke: json.shukke };
+  } else if (json.status === 'viewer') {
+    summary = { kind: 'teacher', weekStart: json.weekStart, cohorts: json.cohorts };
   }
-  const summary: HomeSummary = { weekStart: json.weekStart, entryYear: json.entryYear, week: json.week, kyoto: json.kyoto, shukke: json.shukke };
-  lsSet(STORAGE_KEYS.rankingHomeSummary, JSON.stringify({ at: Date.now(), summary }));
+  writeHomeSummary(summary);
   return summary;
 }
 

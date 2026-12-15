@@ -4,6 +4,7 @@ import {
   KYOTO_EACH_THRESHOLDS,
   kyotoCapital,
   entryYearOf,
+  gradeOfEntryYear,
   kyotoLine,
   kyotoView,
   peopleNeeded,
@@ -99,5 +100,15 @@ describe("入学年度", () => {
     expect(entryYearOf(1, jst("2027-03-31"))).toBe(2026);
     expect(entryYearOf(3, jst("2029-03-31"))).toBe(2026);
     expect(entryYearOf(1, jst("2027-04-01"))).toBe(2027);
+  });
+});
+
+describe("代の今の学年", () => {
+  const jst = (s: string) => Date.parse(`${s}T00:00:00+09:00`);
+  it("入学年度から今の学年（entryYearOf の逆）", () => {
+    expect(gradeOfEntryYear(2026, jst("2026-12-15"))).toBe(1);
+    expect(gradeOfEntryYear(2025, jst("2026-12-15"))).toBe(2);
+    expect(gradeOfEntryYear(2026, jst("2027-04-01"))).toBe(2);
+    for (const g of [1, 2, 3]) expect(gradeOfEntryYear(entryYearOf(g, jst("2027-01-10")), jst("2027-01-10"))).toBe(g);
   });
 });
