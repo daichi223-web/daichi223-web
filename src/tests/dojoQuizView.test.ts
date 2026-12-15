@@ -91,7 +91,9 @@ describe("上の帯の「いま」と期日の数の札", () => {
   });
   it("いまの単元と記録のある数/候補の数", () => {
     const p = plan({ rangeTotal: 40, rangeLeft: 30, current: { topicId: "doushi-yodan", title: "四段活用", seen: 3, total: 9 } });
-    expect(quizHeaderStatus(YOGEN, p)).toEqual({ done: false, text: "いま：四段活用 3/9" });
+    expect(quizHeaderStatus(YOGEN, p)).toEqual({ done: false, text: "いま　四段活用（9問中 3問済み）" });
+    // 範囲が単元1つなら単元名を重ねない
+    expect(quizHeaderStatus({ kind: "units", from: "doushi-yodan", to: "doushi-yodan" }, p)).toEqual({ done: false, text: "9問中 3問済み" });
   });
   it("範囲を終えたら「✓ ひととおり済み」", () => {
     const p = plan({ rangeTotal: 40, rangeLeft: 0, current: null });
@@ -99,13 +101,13 @@ describe("上の帯の「いま」と期日の数の札", () => {
     expect(quizHeaderStatus(YOGEN, p)).toEqual({ done: true, text: "✓ ひととおり済み" });
   });
   it("教材の範囲は助動詞の意味の解いた数/鍵の数", () => {
-    expect(quizHeaderStatus({ kind: "text", textId: "abc" }, plan({ rangeTotal: 5, rangeLeft: 3 }))).toEqual({ done: false, text: "いま：助動詞の意味 2/5" });
+    expect(quizHeaderStatus({ kind: "text", textId: "abc" }, plan({ rangeTotal: 5, rangeLeft: 3 }))).toEqual({ done: false, text: "いま　助動詞の意味（5問中 2問済み）" });
   });
   it("札は期日の数が1以上のときだけ（範囲を問わない dueToday）", () => {
     expect(reviewBadgeCount(null)).toBeNull();
     expect(reviewBadgeCount(plan({ dueToday: 0 }))).toBeNull();
     expect(reviewBadgeCount(plan({ dueToday: 12 }))).toBe(12);
-    expect(T.reviewBadge(12)).toBe("🔁 12");
+    expect(T.reviewBadge(12)).toBe("復習 12");
   });
 });
 

@@ -82,9 +82,12 @@ export const TODAY_GRAMMAR_TEXT = {
   rangeHead: "範囲",
   rangeText: (title: string) => `教材：${title}`,
   rangeTextLoading: "教材",
-  now: (title: string, seen: number, total: number) => `いま：${title} ${seen}/${total}`,
+  // 2026-12-15 先生の指示「範囲をもう少しわかりやすく」：数が何かを言葉で書く
+  now: (title: string, seen: number, total: number) => `いま　${title}（${total}問中 ${seen}問済み）`,
+  /** 範囲が単元1つのとき（範囲のボタンと同じ名前を重ねない） */
+  nowCount: (seen: number, total: number) => `${total}問中 ${seen}問済み`,
   rangeDone: "✓ ひととおり済み",
-  reviewBadge: (n: number) => `🔁 ${n}`,
+  reviewBadge: (n: number) => `復習 ${n}`,
   reviewBadgeLabel: (n: number) => `復習 ${n}問`,
   /** 保存した教材の範囲が出せなくなったとき（全部に戻す） */
   rangeReset: (name: string) => `${name}は今は出せないので、範囲を全部に戻しました`,

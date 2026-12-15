@@ -5,8 +5,9 @@
  *
  * - 開くとすぐ、端末に覚えた範囲（readDojoRange。初めては全部）で1回分（8問）を組み、1問目を出す。
  *   ドリルの段（DrillSession）→ 助動詞の意味のカードの段（AuxCardSession）→ 結果、と進む。
- * - 上の帯は2行だけ：1行目「← ホーム」「⚔️ 文法道場」「≡ 一覧」、2行目「範囲 〇〇 ▾」「いま：〈単元〉 n/m」（範囲を終えたら
- *   「✓ ひととおり済み」）と、期日の来た復習の数の札「🔁 N」（範囲の外も合わせた数。0 なら出さない）。
+ * - 上の帯は3行：1行目「← ホーム」「⚔️ 文法道場」「≡ 一覧」、2行目は帯の幅いっぱいの大きな「範囲 〇〇 ▾」（切らずに2行まで）、
+ *   3行目「いま　〈単元〉（m問中 n問済み）」（範囲を終えたら「✓ ひととおり済み」）と、期日の来た復習の数の札「復習 N」
+ *   （範囲の外も合わせた数。0 なら出さない）。2026-12-15 先生の指示「範囲をもう少しわかりやすく」「単語と同じように、大きくしたい」。
  *   形式・問題数の欄は置かない（単語の設定欄が問題を押し下げている点を繰り返さない）。
  * - 「範囲 〇〇 ▾」で範囲のシート（DojoRangeSheet）を開く。選ぶと端末に覚え（writeDojoRange）、確かめの箱を出さずに
  *   すぐその範囲の1回分に組み直す（答えた分の記録は1問ごとに送ってあるので残る）。
@@ -112,13 +113,15 @@ export function rangeFinished(plan: Pick<TodayGrammarRangePlan, "rangeLeft" | "r
 
 /**
  * 上の帯2の「いま」の字。届く前・候補の無い範囲は null。範囲を終えたら done（「✓ ひととおり済み」）。
- * 単元の範囲・全部は「いま：〈いまの単元〉 記録のある数/候補の数」、教材は「いま：助動詞の意味 解いた鍵/鍵の数」。
+ * 単元の範囲・全部は「いま　〈いまの単元〉（候補の数問中 記録のある数問済み）」、教材は「いま　助動詞の意味（鍵の数問中 解いた鍵問済み）」。
+ * 範囲が単元1つのときは単元名を重ねず「候補の数問中 記録のある数問済み」だけ（2026-12-15 先生の指示「範囲をもう少しわかりやすく」）。
  */
 export function quizHeaderStatus(range: DojoRange, plan: TodayGrammarRangePlan | null): { done: boolean; text: string } | null {
   if (!plan || plan.rangeTotal <= 0) return null;
   if (rangeFinished(plan)) return { done: true, text: T.rangeDone };
   if (range.kind === "text") return { done: false, text: T.now(T.stageAux, plan.rangeTotal - plan.rangeLeft, plan.rangeTotal) };
   if (!plan.current) return null;
+  if (range.kind === "units" && range.from === range.to) return { done: false, text: T.nowCount(plan.current.seen, plan.current.total) };
   return { done: false, text: T.now(plan.current.title, plan.current.seen, plan.current.total) };
 }
 
@@ -444,19 +447,20 @@ function GrammarToday() {
           {T.toList}
         </Link>
       </div>
-      <div className="flex items-center gap-2 h-9">
-        <button
-          type="button"
-          onClick={() => openSheet()}
-          className="shrink-0 max-w-[55%] min-w-0 flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-rw-rule bg-rw-bg text-rw-ink text-[13px] font-bold whitespace-nowrap hover:border-rw-primary"
-          aria-haspopup="dialog"
-        >
-          {/* 「範囲」と「▾」は縮めず折らない。長い範囲名のほうを末尾「…」で切る（F2 の V-1） */}
-          <span className="shrink-0 whitespace-nowrap text-[10px] font-bold text-rw-ink-soft">{T.rangeHead}</span>
-          <span className="truncate min-w-0">{label}</span>
-          <span className="shrink-0 text-rw-ink-soft text-[10px]">▾</span>
-        </button>
-        <span className={`flex-1 min-w-0 truncate text-[11px] font-black ${status?.done ? "text-rw-accent" : "text-rw-ink-soft"}`}>{status?.text ?? ""}</span>
+      {/* 範囲のボタン（2026-12-15 先生の指示「範囲をもう少しわかりやすく」「単語と同じように、大きくしたい」）：
+          帯の1行を全部使い、範囲名は切らずに2行まで折り返す。「範囲」と「▾」は縮めない */}
+      <button
+        type="button"
+        onClick={() => openSheet()}
+        className="w-full min-h-[44px] flex items-center gap-2 px-3 py-1.5 mt-0.5 rounded-xl border-2 border-rw-rule bg-rw-bg text-rw-ink text-left hover:border-rw-primary"
+        aria-haspopup="dialog"
+      >
+        <span className="shrink-0 whitespace-nowrap text-[12px] font-bold text-rw-ink-soft">{T.rangeHead}</span>
+        <span className="flex-1 min-w-0 text-[16px] font-black leading-snug line-clamp-2 break-words">{label}</span>
+        <span className="shrink-0 text-rw-ink-soft text-[12px]">▾</span>
+      </button>
+      <div className="flex items-center gap-2 min-h-[28px] py-0.5">
+        <span className={`flex-1 min-w-0 truncate text-[12px] font-black ${status?.done ? "text-rw-accent" : "text-rw-ink-soft"}`}>{status?.text ?? ""}</span>
         {badge !== null ? (
           <Link
             to={REVIEW_PATH}
