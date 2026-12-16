@@ -99,7 +99,7 @@ export default function HyougenQuiz() {
         onOpenIndex={() => navigate("/vocab")}
       />
       <ReiwaThemePicker open={themeOpen} onClose={() => setThemeOpen(false)} />
-      <div className="relative z-[1] max-w-2xl mx-auto p-3 md:p-6 pt-16 md:pt-6">
+      <div className="quiz-big relative z-[1] max-w-2xl mx-auto p-3 md:p-6 pt-16 md:pt-6">
         <QuizModeTabs current="word" onSelect={(mode) => navigate(`/?mode=${mode}`)} />
         <div className="bg-rw-paper p-3 rounded-b-2xl shadow-sm border-x border-b border-rw-rule mb-2">
           <div className="grid grid-cols-2 gap-2">

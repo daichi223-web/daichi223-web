@@ -201,7 +201,7 @@ export default function GrammarDojoReview() {
     return (
       <div className="min-h-dvh" style={{ background: bgColor }}>
         <QuizBackground pattern={quizBackground} color={quizBackgroundColor} />
-        <div className="relative z-[1] w-full max-w-2xl mx-auto px-3 pt-3 pb-3">
+        <div className="quiz-big relative z-[1] w-full max-w-2xl mx-auto px-3 pt-3 pb-3">
           <div
             className="relative rounded-2xl border border-rw-rule p-3 shadow-sm"
             style={{ background: `color-mix(in srgb, color-mix(in srgb, ${bgColor} 65%, var(--rw-paper)) 92%, transparent)` }}
@@ -246,7 +246,7 @@ export default function GrammarDojoReview() {
 
   return (
     <div className="min-h-dvh bg-rw-bg">
-      <div className="max-w-2xl mx-auto p-5">
+      <div className="quiz-big max-w-2xl mx-auto p-5">
         <div className="flex items-center gap-4 mb-5">
           <Link
             to={DOJO_LIST_PATH}

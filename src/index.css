@@ -206,6 +206,28 @@ body {
   }
 }
 
+/* 問題の画面（単語クイズ・多義語・表現・文法道場）の文字を一段大きくする（2026-12-16 ユーザー指示「全部をもう少し大きく」「慣用表現も大きく」）。
+   画面のいちばん外側に quiz-big を付けると、中の文字の大きさの指定がまとめて一段上がる。3つの画面の見せ方をそろえておくため、
+   部品ごとに大きさを変えず、ここだけで決める。札のない文字（選択肢など）は 18px */
+.quiz-big { font-size: 18px; }
+.quiz-big .text-\[10px\] { font-size: 12px; }
+.quiz-big .text-\[11px\] { font-size: 13px; }
+.quiz-big .text-\[12px\] { font-size: 14px; }
+.quiz-big .text-xs { font-size: 14px; }
+.quiz-big .text-\[13px\] { font-size: 15px; }
+.quiz-big .text-\[14px\] { font-size: 16px; }
+.quiz-big .text-sm { font-size: 16px; }
+.quiz-big .text-\[15px\] { font-size: 17px; }
+.quiz-big .text-base { font-size: 18px; }
+.quiz-big .text-lg { font-size: 20px; }
+.quiz-big .text-xl { font-size: 23px; }
+.quiz-big .text-2xl { font-size: 27px; }
+.quiz-big .text-3xl { font-size: 35px; }
+/* 行の高さを指定していない文字は、大きくした分だけ行も広げる（折り返したときに詰まらないように） */
+.quiz-big :is(.text-xs, .text-sm, .text-base, .text-lg):not([class*="leading-"]) { line-height: 1.45; }
+/* 選択肢の A〜D の丸札 */
+.quiz-big .w-7.h-7 { width: 2rem; height: 2rem; }
+
 /* 標準スピンボタンの完全無効化 */
 input::-webkit-outer-spin-button,
 input::-webkit-inner-spin-button {

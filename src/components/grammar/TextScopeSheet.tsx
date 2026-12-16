@@ -146,7 +146,7 @@ export function TextScopeSheet({ open, onClose, onPick }: { open: boolean; onClo
       }
     : undefined;
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center" onClick={onClose} role="dialog" aria-modal="true" aria-label={T.sheetTitle}>
+    <div className="quiz-big fixed inset-0 z-[70] flex items-end justify-center sm:items-center" onClick={onClose} role="dialog" aria-modal="true" aria-label={T.sheetTitle}>
       <div className="absolute inset-0 bg-black/40" />
       <div
         className="relative w-full max-w-md bg-rw-paper rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[85vh] flex flex-col animate-slide-up"

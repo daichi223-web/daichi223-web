@@ -690,7 +690,7 @@ function GrammarToday() {
   return (
     <div className="min-h-dvh" style={{ background: bgColor }}>
       <QuizBackground pattern={quizBackground} color={quizBackgroundColor} />
-      <div className="relative z-[1] w-full max-w-2xl mx-auto px-3 pt-2 pb-3">
+      <div className="quiz-big relative z-[1] w-full max-w-2xl mx-auto px-3 pt-2 pb-3">
         {header}
         {notice && (
           <p role="status" className="text-xs font-bold text-rw-ink bg-rw-paper border border-rw-rule rounded-xl px-3 py-1.5 mb-2">

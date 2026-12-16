@@ -123,7 +123,7 @@ export function QuizResultScreen({
         </div>
       )}
 
-      <div className="max-w-2xl mx-auto px-4 py-6 md:px-8 md:py-8 relative z-10 pt-16">
+      <div className="quiz-big max-w-2xl mx-auto px-4 py-6 md:px-8 md:py-8 relative z-10 pt-16">
         {/* スコアカード (rw-paper + ink 太枠 + pop 装飾円) */}
         <div className="bg-rw-paper border-2 border-rw-ink rounded-3xl p-6 md:p-8 text-center relative overflow-hidden">
           <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-rw-pop opacity-40" />

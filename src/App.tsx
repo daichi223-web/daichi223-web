@@ -1602,7 +1602,7 @@ function App() {
         <QuizBackground pattern={quizBackground} color={quizBackgroundColor} />
         {vocabLemma && <VocabModal lemma={vocabLemma} onClose={() => setVocabLemma(null)} />}
         {indexButton}
-        <div className="relative z-[1] max-w-2xl mx-auto p-3 md:p-6 pt-16 md:pt-6">
+        <div className="quiz-big relative z-[1] max-w-2xl mx-auto p-3 md:p-6 pt-16 md:pt-6">
           <div className="relative rounded-2xl border border-rw-rule p-3 shadow-sm" style={quizCardStyle}>
             {reviewPanel}
           </div>
@@ -1664,7 +1664,7 @@ function App() {
         <VocabModal lemma={vocabLemma} onClose={() => setVocabLemma(null)} />
       )}
       {indexButton}
-      <div className="relative z-[1] max-w-2xl mx-auto p-3 md:p-6 pt-16 md:pt-6">
+      <div className="quiz-big relative z-[1] max-w-2xl mx-auto p-3 md:p-6 pt-16 md:pt-6">
         {/* Feature shortcuts (shown only when no quiz in progress) */}
         {!isQuizActive && !showResults && (
           <div className="grid grid-cols-2 gap-2 mb-3">

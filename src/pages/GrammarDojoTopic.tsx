@@ -315,7 +315,7 @@ export default function GrammarDojoTopic() {
   if (phase === "lesson" && topic) {
     return (
       <div className="min-h-dvh bg-rw-bg">
-        <div className="max-w-2xl mx-auto px-4 pt-4 pb-8">
+        <div className="quiz-big max-w-2xl mx-auto px-4 pt-4 pb-8">
           <div className="flex items-center gap-3 mb-3">
             <button
               onClick={() => {
@@ -357,7 +357,7 @@ export default function GrammarDojoTopic() {
     return (
       <div className="min-h-dvh" style={{ background: bgColor }}>
         <QuizBackground pattern={quizBackground} color={quizBackgroundColor} />
-        <div className="relative z-[1] w-full max-w-2xl mx-auto px-3 pt-3 pb-3">
+        <div className="quiz-big relative z-[1] w-full max-w-2xl mx-auto px-3 pt-3 pb-3">
           {/* 問題は単語クイズ・読解テストと同じ下敷きに載せる */}
           <div
             className="relative rounded-2xl border border-rw-rule p-3 shadow-sm"
@@ -401,7 +401,7 @@ export default function GrammarDojoTopic() {
 
   return (
     <div className="min-h-dvh bg-rw-bg">
-      <div className="max-w-2xl mx-auto p-5">
+      <div className="quiz-big max-w-2xl mx-auto p-5">
         <div className="flex items-center gap-4 mb-5">
           <Link
             to={back.path}

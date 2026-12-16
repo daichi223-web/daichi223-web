@@ -74,13 +74,13 @@ export function RangeBlockPicker({ value, onChange, min = 1, max = 330, classNam
           aria-label={`表現のクイズの範囲を選ぶ${hyougen ? `（いま ${label}）` : ''}`}
         >
           <span className="shrink-0 text-[10px] font-bold text-rw-ink-soft">表現</span>
-          <span className="min-w-0 line-clamp-2 leading-tight">{hyougen ? label : '慣用表現など'}</span>
+          <span className="min-w-0 line-clamp-2 leading-tight">{hyougen ? label : <span className="break-keep">慣用表現<wbr />など</span>}</span>
           <span className="text-rw-ink-soft text-[10px]">▾</span>
         </button>
       )}
 
       {open && createPortal(
-        <div className="fixed inset-0 z-[70] flex items-end justify-center sm:items-center" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label="範囲を選ぶ">
+        <div className="quiz-big fixed inset-0 z-[70] flex items-end justify-center sm:items-center" onClick={() => setOpen(false)} role="dialog" aria-modal="true" aria-label="範囲を選ぶ">
           <div className="absolute inset-0 bg-black/40" />
           <div className="relative w-full max-w-md bg-rw-paper rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[85vh] overflow-y-auto animate-slide-up" onClick={(e) => e.stopPropagation()}>
             <div className="sticky top-0 z-10 bg-rw-paper flex items-center justify-between px-4 pt-3 pb-2 border-b border-rw-rule">
