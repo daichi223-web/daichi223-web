@@ -104,6 +104,42 @@ export function pickHyougen(
   return shuffle(ranked.slice(0, size).map((x) => x.d), rng);
 }
 
+/**
+ * 問いの見せ方（単語クイズの4択と同じ形にする。2026-12-16）。問題文（prompt）から決めるだけで、データは変えない。
+ * - 「〇〇」の意味は？ → 指示文＋大きな見出し（heads。前の言葉は lead、後ろの（ ）は note）
+ * - 【　】の訳は？（例文つき）→ 「印のついた…」の指示文
+ * - それ以外 → 問題文をそのまま出す（question）
+ */
+export type HyougenFace = { instruction?: string; lead?: string; heads: string[]; note?: string; question?: string };
+
+const ASK: Record<string, string> = { 意味: "意味", 訳: "訳", 意味として正しいの: "意味", 接続: "接続", 結びの活用形: "結びの活用形" };
+const MARK_ASK: Record<string, string> = {
+  "の訳は？": "印のついた表現の、この文での訳を選ぼう",
+  "の語の訳は？": "印のついた語の、この文での訳を選ぼう",
+  "の部分の訳は？": "印のついた部分の訳を選ぼう",
+  "を含む文の訳は？": "印のついた語を含む文の訳を選ぼう",
+  "を含む部分の訳は？": "印のついた語を含む部分の訳を選ぼう",
+  "の説明として正しいのは？": "印のついた語の説明として正しいものを選ぼう",
+};
+
+export function hyougenFace({ prompt, context }: Pick<GrammarDrill, "prompt" | "context">): HyougenFace {
+  const tail = /^(.*？)（([^（）]+)）$/.exec(prompt);
+  const body = tail ? tail[1] : prompt;
+  const note = tail?.[2];
+  if (context) {
+    const instruction = body.startsWith("【　】") ? MARK_ASK[body.slice(3)] : undefined;
+    return instruction ? { instruction, heads: [], note } : { heads: [], question: prompt.replace("【　】", "印のついた部分") };
+  }
+  const reverse = /^「([^」]+)」の意味になる表現は？$/.exec(body);
+  if (reverse) return { instruction: "この意味になる表現を選ぼう", heads: [reverse[1]], note };
+  const m = /^([^「」]*)((?:「[^」]+」)+)(に共通する|の)(意味として正しいの|意味|訳|接続|結びの活用形)は？$/.exec(body);
+  if (!m) return { heads: [], question: prompt };
+  const heads = [...m[2].matchAll(/「([^」]+)」/g)].map((x) => x[1]);
+  const what = ASK[m[4]];
+  const subject = heads.length > 1 ? (m[3] === "の" ? "これらの表現の" : "これらの表現に共通する") : "この表現の";
+  return { instruction: `${subject}${what}を選ぼう`, lead: m[1].replace(/の$/, "") || undefined, heads, note };
+}
+
 type Row = {
   id: string; topic_id: string; kind: GrammarDrill["kind"]; prompt: string; context: string | null;
   choices: string[]; answer: string; explanation: string; ref_heading: string; sort: number;

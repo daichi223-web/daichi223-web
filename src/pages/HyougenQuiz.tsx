@@ -1,6 +1,6 @@
 /**
  * 表現のクイズ（/hyougen?r=<範囲>。2026-12-15）。単語の範囲のシートの「表現」から来る。
- * 出題と答え合わせは文法ドリルの部品（DrillSession）。範囲・出し方・データは lib/quiz/hyougen.ts。
+ * 出題と答え合わせは文法ドリルの部品（DrillSession）で、見せ方は単語クイズと同じ（wordLook。2026-12-16）。範囲・出し方・データは lib/quiz/hyougen.ts。
  * 上の範囲のボタンは単語クイズと同じ部品で、番号を選ぶと単語クイズへ戻る。
  */
 import { useEffect, useRef, useState } from "react";
@@ -82,7 +82,7 @@ export default function HyougenQuiz() {
           <RangeBlockPicker value={{}} onChange={toWords} hyougen={range} onPickHyougen={(r) => navigate(hyougenPath(r), { replace: true })} />
         </div>
 
-        <div className="rounded-2xl border border-rw-rule p-3 shadow-sm" style={{ background: PAPER, minHeight: "22rem" }}>
+        <div className="rounded-2xl border border-rw-rule p-3 shadow-sm" style={{ background: `color-mix(in srgb, color-mix(in srgb, ${QUIZ_BACKGROUND_COLORS[color]?.bg ?? "var(--rw-bg)"} 65%, var(--rw-paper)) 92%, transparent)` }}>
           {failed ? (
             <div className="py-16 text-center">
               <p className="text-sm font-bold text-rw-ink">読み込めませんでした</p>
@@ -91,7 +91,7 @@ export default function HyougenQuiz() {
           ) : !quiz || quiz.key !== key ? (
             <p className="py-16 text-center text-sm text-rw-ink-soft" role="status">読み込み中…</p>
           ) : !result ? (
-            <DrillSession key={quiz.key} drills={quiz.drills} supportBank={quiz.bank} route="hyougen" onComplete={(r) => { setResult(r); window.scrollTo({ top: 0 }); }} />
+            <DrillSession key={quiz.key} drills={quiz.drills} supportBank={quiz.bank} route="hyougen" wordLook onComplete={(r) => { setResult(r); window.scrollTo({ top: 0 }); }} />
           ) : (
             <div className="py-6 text-center" data-testid="hyougen-result">
               <p className="text-sm font-bold text-rw-ink-soft">{hyougenLabel(range)}</p>

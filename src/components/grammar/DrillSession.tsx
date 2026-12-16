@@ -20,6 +20,7 @@ import { useToneReady } from "@/lib/teacherToneStore";
 import { usePortraitTone } from "@/lib/portraitTone";
 import { readMyStage } from "@/lib/myStage";
 import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
+import { HyougenQuestion } from "@/components/quiz/HyougenQuestion";
 import { renderDrillContext } from "./drillContext";
 import { MarkdownContent } from "./MarkdownContent";
 
@@ -75,6 +76,7 @@ export function DrillSession({
   onSaveFailed,
   route,
   onAnswered,
+  wordLook = false,
 }: {
   drills: GrammarDrill[];
   supportBank?: GrammarDrill[];
@@ -88,6 +90,8 @@ export function DrillSession({
   route?: string;
   /** 1問に答えた時点で1回だけ呼ぶ（手前の問題・もう一度も1問として。2026-12-14 F2 追加）。省いたときは今までと同じ */
   onAnswered?: (a: DrillAnswered) => void;
+  /** 問いと選択肢を単語クイズと同じ見せ方にする（表現のクイズ。2026-12-16）。省いたときは今までと同じ */
+  wordLook?: boolean;
 }) {
   const [idx, setIdx] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -252,26 +256,36 @@ export function DrillSession({
     : null;
 
   const choices = displayChoices;
+  const mainNo = queue.slice(0, idx + 1).filter(s => s.role === 'main').length;
+  const percent = Math.round((mainNo / Math.max(1, drills.length)) * 100);
   const hasCue = !!drill.context && drill.context.includes("《");
 
   return (
     // px-1：吹き出しの行は枠の外へ 3px 広げてある（ChatFeedback）。縦に送れる枠の中で横にはみ出さないための余白
     <div className="flex-1 min-h-0 overflow-y-auto px-1">
       <div ref={topRef} className="scroll-mt-14" />
-      {/* 進捗 */}
-      <div className="flex items-center justify-between mb-2">
+      {wordLook && step.role !== 'main' && (
+        <div className="mb-2 text-center">
+          <span className="inline-block text-[11px] font-black px-3 py-1 rounded-full bg-rw-paper border border-rw-ink text-rw-ink">
+            {step.role === 'support' ? '一段手前を確認' : step.plain ? '🔁 もう一度（さっき間違えた問題）' : '🔁 元の問題に再挑戦'}
+          </span>
+        </div>
+      )}
+      {/* 進捗（単語クイズの見せ方では下に出す） */}
+      {!wordLook && <div className="flex items-center justify-between mb-2">
         <span className="text-[11px] font-black text-rw-ink-soft tracking-wider">
-          {step.role === 'main' ? `本問 ${queue.slice(0, idx + 1).filter(s => s.role === 'main').length} / ${drills.length}`
+          {step.role === 'main' ? `本問 ${mainNo} / ${drills.length}`
             : step.role === 'support' ? '一段手前を確認' : step.plain ? '間違えた問題をもう一度' : '元の問題に再挑戦'}
         </span>
         <span className="text-[11px] font-black text-rw-ink-soft">本問の正解 {correctCount}</span>
-      </div>
+      </div>}
 
       {step.role !== 'main' && <p className="text-xs text-rw-primary mb-3 leading-relaxed" role="status">
         {step.role === 'support' ? `${skillLabel[drill.kind]}から確かめましょう。ここでの正誤は、原因を考える手がかりです。`
           : step.plain ? 'さっき間違えた問題です。解説を思い出して、もう一度。時間を空けた復習でも確かめます。'
           : '手前の確認を踏まえて、もう一度。時間を空けた復習でも確かめます。'}
       </p>}
+      {wordLook ? <HyougenQuestion drill={drill} choices={choices} selected={selected} onSelect={handleSelect} /> : <>
       {/* 設問（例文が長いときだけ内部スクロール） */}
       <div className="bg-rw-paper p-3.5 rounded-2xl border-2 border-rw-ink mb-2.5">
         {drill.context && (
@@ -314,6 +328,7 @@ export function DrillSession({
           );
         })}
       </div>
+      </>}
 
       {/* 答え合わせ（会話式）。右＝選んだ答え、左＝先生の判定と解説。タップか「つぎへ」で次へ */}
       {answered && (
@@ -409,11 +424,25 @@ export function DrillSession({
           <div className="mt-4 text-center">
             <button
               onClick={handleNext}
-              className="bg-rw-primary text-rw-paper font-black rounded-full px-8 py-2.5 tracking-widest transition-transform hover:-translate-y-0.5"
-              style={{ boxShadow: "0 4px 0 var(--rw-ink)" }}
+              className={`${wordLook ? 'bg-rw-ink py-3' : 'bg-rw-primary py-2.5'} text-rw-paper font-black rounded-full px-8 tracking-widest transition-transform hover:-translate-y-0.5`}
+              style={{ boxShadow: `0 4px 0 var(${wordLook ? '--rw-primary' : '--rw-ink'})` }}
             >
               {nextStepLabel(step, nextQueue[idx + 1])}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* 進み具合（単語クイズと同じ形） */}
+      {wordLook && (
+        <div className="mt-3 pt-2 border-t border-rw-rule">
+          <div className="flex justify-between items-center mb-2 text-sm">
+            <span className="font-bold text-rw-ink">{mainNo}/{drills.length}</span>
+            <span className="font-medium text-rw-ink-soft">{percent}%</span>
+            <span className="text-xs text-rw-ink-soft">スコア: {correctCount}</span>
+          </div>
+          <div className="w-full rounded-full h-2.5" style={{ background: 'var(--rw-rule)' }}>
+            <div className="h-2.5 rounded-full transition-all duration-300 ease-in-out" style={{ width: `${percent}%`, background: 'var(--rw-primary)' }} />
           </div>
         </div>
       )}
