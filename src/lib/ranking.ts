@@ -11,7 +11,7 @@ import { STORAGE_KEYS } from './storageKeys';
 import { STAGES, effectiveStage, rankFullName, robeColorOf } from './nobleData';
 import { readPromotionHistory } from './promotionHistory';
 import { weekStartJst } from './rankingRules';
-import type { KyotoTally } from './kyoto';
+import { KYOTO_STAGES, builtFromSeen, type KyotoTally } from './kyoto';
 import { isGuest } from './guest';
 import { readChatTeacher } from './chatTeacher';
 import { applyPastBonds, applyPastBondsFromDevice, pastBondsPending } from './teacherBond';
@@ -259,11 +259,11 @@ export async function fetchHomeSummary(): Promise<HomeSummary | null> {
   return summary;
 }
 
-/** 都の地図で、完成の知らせを見終えた段階の数（代＝入学年度ごと。端末が覚える） */
+/** 都の地図で、完成の知らせを見終えた段階の数（代＝入学年度ごと。端末は最後の段階の id で覚える＝段階を足してもずれない） */
 export function readKyotoSeen(entryYear: number): number | null {
   try {
     const v = (JSON.parse(lsGet(STORAGE_KEYS.kyotoSeen) ?? '{}') as Record<string, unknown> | null)?.[String(entryYear)];
-    return typeof v === 'number' ? v : null;
+    return v === undefined ? null : builtFromSeen(v);
   } catch {
     return null;
   }
@@ -276,7 +276,7 @@ export function writeKyotoSeen(entryYear: number, built: number): void {
   } catch {
     /* 壊れた控えは作り直す */
   }
-  lsSet(STORAGE_KEYS.kyotoSeen, JSON.stringify({ ...all, [entryYear]: built }));
+  lsSet(STORAGE_KEYS.kyotoSeen, JSON.stringify({ ...all, [entryYear]: KYOTO_STAGES[built - 1]?.id ?? '' }));
 }
 
 /** 設定の変更。nickname を null か空にすると匿名に戻る */

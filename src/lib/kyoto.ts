@@ -14,6 +14,10 @@
  *   人数の線は、今の1年の散らばり（真ん中の人は平均の約半分）から、平均の条件とほぼ同じころに届く 平均の約4割にした。
  * - 2026-12-15 ユーザー指示「みんなの平城京から遷都することにしよう。平城京できたら平安京へ」で、平城京の8段階を前に足し、
  *   全22段階に組み直した（平城京が全部できたら平安遷都の段階に入る）。今の1年（本番・同日）は7つ建って8つめ（唐招提寺）を造っている
+ * - 2026-12-16 ユーザー「平城京の内裏に大極殿しかない」「まだ遷都しないでもいいと思う。段階増やしていい」で、平城宮の中の5段階
+ *   （内裏・朝堂院・第二次大極殿・宮の役所・東院）を足し、平城京13＋平安京14＝全27段階にした。今までの段階の量は変えず、
+ *   平安遷都だけ 1人平均 400問 → 500問。each は今までの値だけを使う（古い控えの集計でも、人数の線が欠けない）。
+ *   年代順：内裏・朝堂院は遷都のころから、第二次大極殿は745年に都が戻ったあと、東院の玉殿は767年（奈文研 平城第503次調査の資料）
  * - サーバーは一人一人の数を返さない。each の値ごとに「その問題数以上の人数」だけを返す（eachThresholds）
  *
  * 段階の名前・説明は AI 作成・教員未確認。平城京：710 藤原京から遷都・朱雀門は平城宮の正門・興福寺は遷都で左京三条七坊（外京）へ
@@ -50,12 +54,17 @@ export const KYOTO_STAGES: readonly KyotoStage[] = [
   { id: "heijo-suzakumon", capital: "平城京", name: "朱雀門", done: "平城宮の正門、朱雀門が建った", avg: 10, share: 0.4, each: 10 },
   { id: "heijo-suzaku", capital: "平城京", name: "朱雀大路", done: "朱雀門へまっすぐ朱雀大路が通った", avg: 25, share: 0.5, each: 20 },
   { id: "heijo-daigokuden", capital: "平城京", name: "大極殿", done: "平城宮に大極殿が建った", avg: 50, share: 0.5, each: 30 },
+  { id: "heijo-dairi", capital: "平城京", name: "内裏", done: "天皇の住まい、内裏がととのった", avg: 65, share: 0.5, each: 30 },
   { id: "heijo-ichi", capital: "平城京", name: "東市・西市", done: "東市と西市がにぎわいはじめた", avg: 80, share: 0.5, each: 50 },
+  { id: "heijo-chodoin", capital: "平城京", name: "朝堂院", done: "大極殿の南に朝堂が並んだ", avg: 100, share: 0.5, each: 50 },
   { id: "kofukuji", capital: "平城京", name: "興福寺", done: "外京に興福寺が移ってきた", avg: 120, share: 0.5, each: 80 },
+  { id: "heijo-daigokuden2", capital: "平城京", name: "第二次大極殿", done: "内裏の南に新しい大極殿が建った", avg: 150, share: 0.5, each: 80 },
   { id: "daibutsu", capital: "平城京", name: "東大寺の大仏", done: "東大寺の大仏が開眼した", avg: 180, share: 0.5, each: 100 },
   { id: "toshodaiji", capital: "平城京", name: "唐招提寺", done: "鑑真が唐招提寺を開いた", avg: 260, share: 0.5, each: 150 },
+  { id: "heijo-yakusho", capital: "平城京", name: "宮の役所", done: "平城宮に役所が並んだ", avg: 330, share: 0.5, each: 150 },
+  { id: "heijo-toin", capital: "平城京", name: "東院", done: "池の庭のある東院ができた", avg: 420, share: 0.5, each: 200 },
   // 平安京（794）
-  { id: "heian-sento", capital: "平安京", name: "平安遷都", doing: "平安京への遷都を進めている", done: "都が平安京へ移った", avg: 400, share: 0.5, each: 200 },
+  { id: "heian-sento", capital: "平安京", name: "平安遷都", doing: "平安京への遷都を進めている", done: "都が平安京へ移った", avg: 500, share: 0.5, each: 200 },
   { id: "rajomon", capital: "平安京", name: "羅城門", done: "都の正門、羅城門が建った", avg: 600, share: 0.5, each: 250 },
   { id: "suzaku", capital: "平安京", name: "朱雀大路", done: "都の真ん中を朱雀大路が通った", avg: 800, share: 0.5, each: 350 },
   { id: "daidairi", capital: "平安京", name: "大内裏", done: "役所の集まる大内裏ができた", avg: 1050, share: 0.5, each: 450 },
@@ -70,6 +79,19 @@ export const KYOTO_STAGES: readonly KyotoStage[] = [
   { id: "sanjusangendo", capital: "平安京", name: "蓮華王院", done: "蓮華王院（三十三間堂）が建った", avg: 4500, share: 0.5, each: 1800 },
   { id: "hana", capital: "平安京", name: "花の都", doing: "都を花の都に育てている", done: "平安京が花の都になった", avg: 5000, share: 0.5, each: 2000 },
 ];
+
+/** 2026-12-16 に5段階を足す前の、段階の並び（端末の控えの「見終えた段階の数」を読み替えるため。変えない） */
+const IDS_BEFORE_20261216 = [
+  "heijo-sento", "heijo-suzakumon", "heijo-suzaku", "heijo-daigokuden", "heijo-ichi", "kofukuji", "daibutsu", "toshodaiji",
+  "heian-sento", "rajomon", "suzaku", "daidairi", "toji", "ichi", "shinsenen", "dairi", "shinden", "aoi", "byodoin", "hosshoji", "sanjusangendo", "hana",
+];
+/** 端末の控えの値（前の形＝段階の数、今の形＝最後に完成した段階の id。まだ無ければ ""）→ 今の並びでの、完成した段階の数 */
+export function builtFromSeen(v: unknown): number | null {
+  const id = typeof v === "number" ? (v > 0 ? IDS_BEFORE_20261216[Math.min(v, IDS_BEFORE_20261216.length) - 1] : "") : v;
+  if (id === "") return 0;
+  const i = KYOTO_STAGES.findIndex((s) => s.id === id);
+  return i < 0 ? null : i + 1;
+}
 
 /** サーバーが人数を返す問題数の線（段階の each を重複なく小さい順に） */
 export const KYOTO_EACH_THRESHOLDS: readonly number[] = [...new Set(KYOTO_STAGES.map((s) => s.each))].sort((a, b) => a - b);

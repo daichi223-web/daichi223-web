@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { pickHomeCohort, readKyotoSeen, writeKyotoSeen } from "@/lib/ranking";
 import { CAPS, DRAWN_STAGE_IDS, SITES, kamoAt } from "@/lib/miyako/world";
+import { HEIJOKYU, kyuRect } from "@/lib/miyako/heijokyu";
 import { GUIDES } from "@/lib/miyako/guide";
 import { DAIRI, DAIRI_R, INNER, WATARI, dairiAt, dairiProgress, rectOf } from "@/lib/miyako/dairi";
 import { hourJst, jikoku, sunHours, sunrises, workDone } from "@/lib/jikoku";
@@ -46,11 +47,11 @@ describe("京都の段階の表", () => {
 });
 
 describe("京都の今", () => {
-  it("2026-12-15 の本番の1年：平城京の7つが建って唐招提寺を造っている", () => {
+  it("2026-12-15 の本番の1年：東大寺の大仏まで（10）が建って唐招提寺を造っている。足した内裏・朝堂院・第二次大極殿はもう建っている", () => {
     // 登録331人・累計79,821問・100問以上178人・150問以上140人（本番の集計）。20・80問以上は読んでいないので間の仮の値
     const t = tally(331, 79821, { 5: 278, 10: 268, 20: 255, 30: 243, 50: 215, 80: 190, 100: 178, 150: 140, 200: 119, 250: 96 });
     const v = kyotoView(t);
-    expect(v.built).toBe(7);
+    expect(v.built).toBe(10);
     expect(v.current?.id).toBe("toshodaiji");
     expect(kyotoCapital(v)).toBe("平城京");
     expect(v.lackTotal).toBe(331 * 260 - 79821);
@@ -60,10 +61,10 @@ describe("京都の今", () => {
   it("平城京が全部できたら平安遷都に入る（都が平安京に変わる）", () => {
     const all: Record<number, number> = {};
     for (const k of KYOTO_EACH_THRESHOLDS) all[k] = 0;
-    for (const k of [5, 10, 20, 30, 50, 80, 100, 150]) all[k] = 100;
-    const v = kyotoView(tally(100, 100 * 300, all));
-    expect(v.built).toBe(8);
-    expect(v.last?.id).toBe("toshodaiji");
+    for (const k of [5, 10, 20, 30, 50, 80, 100, 150, 200]) all[k] = 100;
+    const v = kyotoView(tally(100, 100 * 450, all));
+    expect(v.built).toBe(13);
+    expect(v.last?.id).toBe("heijo-toin");
     expect(v.current?.id).toBe("heian-sento");
     expect(kyotoCapital(v)).toBe("平安京");
     expect(kyotoLine(v).head).toBe("平安京への遷都を進めている");
@@ -101,9 +102,9 @@ describe("京都の今", () => {
 });
 
 describe("平安京の量（2026-12-15 ユーザー「平安京ができあがる基準が低いと思う」）", () => {
-  it("花の都は1人平均5,000問・登録者の半分が2,000問。平城京の8段階は変えない", () => {
-    expect(KYOTO_STAGES[21]).toMatchObject({ id: "hana", avg: 5000, share: 0.5, each: 2000 });
-    expect(KYOTO_STAGES[7]).toMatchObject({ id: "toshodaiji", avg: 260, share: 0.5, each: 150 });
+  it("花の都は1人平均5,000問・登録者の半分が2,000問。唐招提寺までの量は変えない", () => {
+    expect(KYOTO_STAGES[26]).toMatchObject({ id: "hana", avg: 5000, share: 0.5, each: 2000 });
+    expect(KYOTO_STAGES[10]).toMatchObject({ id: "toshodaiji", avg: 260, share: 0.5, each: 150 });
   });
 });
 
@@ -165,9 +166,42 @@ describe("内裏の建物（京都市の発掘調査速報 No.45 の平面図を
   });
 });
 
+describe("平城宮の中（奈文研 平城第503次調査の資料 図1を測った位置）", () => {
+  const site = (name: string) => SITES.filter((s) => s.cap === "平城京" && s.name === name).map((s) => s.r);
+  const cx = (r: readonly number[]) => (r[0] + r[2]) / 2;
+  it("並び：朱雀門の北に中央の朝堂院と大極殿、東に南から 朝堂院・第二次大極殿・内裏", () => {
+    const [higashi, chuo] = site("朝堂院");
+    const [d1, d2, dairi, toin] = ["大極殿", "第二次大極殿", "内裏", "東院"].map((n) => site(n)[0]);
+    expect(cx(chuo)).toBeCloseTo(16, 1);
+    expect(chuo[1]).toBeGreaterThan(d1[3]);
+    for (const r of [higashi, d2, dairi]) expect(Math.abs(cx(r) - 18.06)).toBeLessThan(0.05);
+    expect(dairi[3]).toBeLessThan(d2[1]);
+    expect(d2[3]).toBeLessThan(higashi[1]);
+    expect(Math.abs((dairi[2] - dairi[0]) * 133 - 180)).toBeLessThan(10); // 約180m
+    expect(toin[0]).toBeGreaterThan(20);
+    expect(toin[2]).toBeLessThanOrEqual(22);
+    expect(site("兵部省")[0][2]).toBeLessThan(site("式部省")[0][0]);
+  });
+  it("建物は敷地の中にあり、重ならない。朝堂は中央4・東12（と朝集殿2）", () => {
+    for (const k of HEIJOKYU) {
+      k.halls.forEach((q, i) => {
+        expect(q[0] >= k.px[0] && q[1] >= k.px[1] && q[2] <= k.px[2] && q[3] <= k.px[3], `${k.name} ${i}`).toBe(true);
+        for (const o of k.halls.slice(i + 1)) expect(q[0] < o[2] && o[0] < q[2] && q[1] < o[3] && o[1] < q[3], `${k.name} ${i}`).toBe(false);
+      });
+      const s = kyuRect(k.px);
+      expect(s[0] >= 12 && s[2] <= 22 && s[1] >= 0 && s[3] <= 8, k.name).toBe(true);
+    }
+    expect(HEIJOKYU.filter((k) => k.name === "朝堂院").map((k) => k.halls.length)).toEqual([14, 4]);
+  });
+  it("都の最初と最後の段階の番号は、段階の表と同じ", () => {
+    const n = KYOTO_STAGES.filter((s) => s.capital === "平城京").length;
+    expect([CAPS["平城京"].first, CAPS["平城京"].last, CAPS["平安京"].first, CAPS["平安京"].last]).toEqual([1, n, n + 1, KYOTO_STAGES.length]);
+  });
+});
+
 describe("都のあゆみ", () => {
-  it("完成した段階の数ごとの都。始まる前は平城京、8段階まで平城京、9段階から平安京", () => {
-    expect([0, 1, 8, 9, 22].map(kyotoBefore)).toEqual(["平城京", "平城京", "平城京", "平安京", "平安京"]);
+  it("完成した段階の数ごとの都。始まる前は平城京、13段階まで平城京、14段階から平安京", () => {
+    expect([0, 1, 13, 14, 27].map(kyotoBefore)).toEqual(["平城京", "平城京", "平城京", "平安京", "平安京"]);
   });
 });
 
@@ -205,7 +239,7 @@ describe("先生がホームで見る代", () => {
 
 describe("都の地図の進み", () => {
   it("材木は前の段階の分を引いて数え、大工は each 問に届いた人の割合", () => {
-    // 平城遷都〜東大寺の大仏（7つ）が完成し、唐招提寺を造っている
+    // 平城遷都〜東大寺の大仏が完成し、唐招提寺を造っている
     const t = tally(100, 18000 + 4000, { 5: 100, 10: 100, 20: 100, 30: 100, 50: 100, 80: 100, 100: 60, 150: 25 });
     const v = kyotoView(t);
     expect(v.current?.id).toBe("toshodaiji");
@@ -319,6 +353,9 @@ describe("完成の知らせを見終えた段階", () => {
     writeKyotoSeen(2026, 7);
     writeKyotoSeen(2025, 0);
     expect([readKyotoSeen(2026), readKyotoSeen(2025)]).toEqual([7, 0]);
+    // 段階を足す前の控え（段階の数）は、同じ段階まで見終えたものとして読む：7＝東大寺の大仏 → 今の10
+    localStorage.setItem("kobun.kyoto.seen", '{"2026":7,"2025":0,"2024":22}');
+    expect([2026, 2025, 2024].map(readKyotoSeen)).toEqual([10, 0, 27]);
     localStorage.setItem("kobun.kyoto.seen", "{broken");
     expect(readKyotoSeen(2026)).toBeNull();
     vi.unstubAllGlobals();

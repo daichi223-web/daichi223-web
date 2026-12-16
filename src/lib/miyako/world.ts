@@ -48,6 +48,7 @@ import {
   dairiProgress,
   rectOf,
 } from "./dairi";
+import { HEIJOKYU, kyuProgress, kyuRect, type Kyu } from "./heijokyu";
 import { isOji, sizeOf, zoneFrom, type Home, type Plot } from "./ie";
 import { homeParts, plotRect } from "./ieArt";
 import { H, small, type Art } from "./parts";
@@ -67,6 +68,8 @@ export type Site = {
   parts?: readonly (readonly [number, number, Art])[];
   /** 1棟ずつ建てて、1棟ずつ説明が出る所（内裏） */
   bldg?: boolean;
+  /** 平城宮の中の区画（heijokyu.ts の図の位置で描く） */
+  kyu?: Kyu;
   trees?: number;
   palace?: readonly Rect[];
   /** 都から遠い所。手前に雲を置き、方角だけ合わせて近くに描く */
@@ -202,6 +205,7 @@ export const SITES: readonly Site[] = [
       [16.75, 3.1, H(0.25, 0.7, { wz: 9, rh: 9, pz: 2 })],
     ],
   },
+  ...HEIJOKYU.map((k): Site => ({ cap: "平城京", id: k.id, name: k.name, r: kyuRect(k.px), yard: "#f3e9cc", kyu: k })),
   {
     cap: "平城京",
     id: "heijo-ichi",
@@ -428,7 +432,7 @@ const FOLK = 170;
 export const CAPS: Record<KyotoCapital, Cap> = {
   平城京: {
     first: 1,
-    last: 8,
+    last: 13,
     areas: [
       [0, 0, 32, 36],
       [32, 4, 44, 20],
@@ -442,8 +446,8 @@ export const CAPS: Record<KyotoCapital, Cap> = {
     bounds: [-4, -4, 52, 40],
   },
   平安京: {
-    first: 9,
-    last: 22,
+    first: 14,
+    last: 27,
     areas: [[0, -2, 32, 36]],
     canal: [
       [22, -2, 36],
@@ -490,6 +494,9 @@ export const kamoAt = (cap: Cap, y: number): number => {
 const DK = 4;
 const DH = (r: Rect, o: HallOpts): Art =>
   small(DK, H(+((r[2] - r[0]) * DK).toFixed(2), +((r[3] - r[1]) * DK).toFixed(2), { ov: 0.08, ...o }));
+
+/** 平城宮の建物の絵の縮め方 */
+const KYU = 2.6;
 
 const inR = (r: Rect, x: number, y: number, m = 0): boolean =>
   x > r[0] - m && x < r[2] + m && y > r[1] - m && y < r[3] + m;
@@ -622,7 +629,7 @@ export function plotsOf(capital: KyotoCapital): Plot[] {
     const k = `${Math.floor(c.x)},${Math.floor(c.y)}`;
     count.set(k, (count.get(k) ?? 0) + 1);
   }
-  const sites = SITES.filter((s) => s.cap === capital);
+  const sites = SITES.filter((s) => s.cap === capital && !s.kyu);
   const far = (p: Plot) =>
     Math.abs(p.x + 0.5 - 16) +
     Math.max(0, p.y - 8) +
@@ -710,47 +717,110 @@ export function makeWorld(st: WorldState): World {
     if (gap === undefined) add((a + c) / 2, d, MON, (a + c) / 2 + d + 0.05);
   };
 
+  /** 辺に沿って、長さ step の絵を並べる（gaps＝門の所は空ける） */
+  const along = (
+    r: Rect,
+    sides: string,
+    step: number,
+    art: (len: number, dir: "x" | "y") => Art,
+    center: boolean,
+    gaps: readonly Rect[],
+  ) => {
+    const [a, b, c, d] = r;
+    for (const [k, x, y, len, dir] of [
+      ["n", a, b, c - a, "x"],
+      ["w", a, b, d - b, "y"],
+      ["e", c, b, d - b, "y"],
+      ["s", a, d, c - a, "x"],
+    ] as const) {
+      if (!sides.includes(k)) continue;
+      const m = Math.round(len / step),
+        l = len / m;
+      for (let i = 0; i < m; i++) {
+        const X = dir === "x" ? x + l * (i + 0.5) : x,
+          Y = dir === "x" ? y : y + l * (i + 0.5);
+        if (gaps.some((g) => inR(g, X, Y, 0.01))) continue;
+        if (center) add(X, Y, art(l, dir));
+        else add(dir === "x" ? X - l / 2 : X, dir === "x" ? Y : Y - l / 2, art(l, dir), X + Y);
+      }
+    }
+  };
+  const tsuiji = (len: number, dir: "x" | "y"): Art =>
+    small(3, [
+      `wall${dir}${(len * 3).toFixed(2)}`,
+      [-34, -24, 34, 24],
+      () => wallSeg(len * 3, dir),
+    ]);
+
+  /** 平城宮の区画：f まで建てた所（1 なら全部）。囲いは初めからある */
+  const drawKyu = (k: Kyu, f: number) => {
+    const { done, now } = kyuProgress(k, f);
+    const gates = (k.gates ?? []).map(kyuRect);
+    if (k.pond) ground.push({ r: kyuRect(k.pond), pond: 1 });
+    /** 図の四角を、四方へ m だけ太らせた建物 */
+    const hall = (q: Rect, n: number, m: number, o: HallOpts) => {
+      const w = q[2] - q[0] + m * 2,
+        d = q[3] - q[1] + m * 2;
+      return {
+        x: (q[0] + q[2]) / 2,
+        y: (q[1] + q[3]) / 2,
+        w,
+        d,
+        a: small(n, H(+(w * n).toFixed(2), +(d * n).toFixed(2), { ov: 0.08, ...o })),
+      };
+    };
+    const kairo = (len: number, dir: "x" | "y"): Art =>
+      hall(dir === "x" ? [0, 0, len, 0.07] : [0, 0, 0.07, len], KYU, 0, { ov: 0.02, ins: 0, wz: 9, rh: 8, pz: 2, up: 0 }).a;
+    for (const w of k.fences)
+      along(kyuRect(w.px), w.sides ?? "nwes", w.kairo ? 0.2 : 0.14, w.kairo ? kairo : tsuiji, !!w.kairo, gates);
+    // 馬寮の出入り口は門の形が分からないので、空けるだけ
+    if (k.name !== "馬寮")
+      for (const g of gates) {
+        const q = hall(g, KYU, 0.02, { wz: 14, rh: 11, pz: 3, post: C.shu });
+        add(q.x, q.y, q.a, q.x + q.y + 0.02);
+      }
+    k.halls.forEach((px, i) => {
+      if (i > done || (i === done && now <= 0)) return;
+      const main = !!k.main && i === 0,
+        dai = main && k.id === "heijo-daigokuden2",
+        n = dai ? 1.7 : KYU;
+      const { x, y, w, d, a } = hall(
+        kyuRect(px),
+        n,
+        k.pad,
+        dai
+          ? { two: true, pz: 8, wz: 13, rh: 17, shibi: true }
+          : {
+              wz: main ? 14 : 11,
+              rh: main ? 18 : 13,
+              pz: main ? 6 : 3,
+              post: k.roof === "hiwada" ? C.ki : C.shu,
+              ...(k.roof === "hiwada" ? HIWA : {}),
+            },
+      );
+      if (i < done) return add(x, y, a);
+      items.push({ d: x + y, p: P(x, y), s: spr(...a), rise: now, hw: w, hd: d, rk: n });
+      // 建てている棟の前で大工が働き、材木が積んである
+      const m = Math.max(1, Math.round(4 * st.men));
+      for (let j = 0; j < m; j++)
+        items.push({
+          d: x + y + d / 2 + 0.06,
+          p: P(x - w / 2 + (w * (j + 0.5)) / m, y + d / 2 + 0.05),
+          hito: [4, j],
+          ham: j,
+          hs: 0.5,
+        });
+      if (st.stock > 0) add(x - w / 2 - 0.05, y + d / 2 + 0.06, small(2.5, MAKI(pile(st.stock))));
+    });
+  };
+
   /** 内裏：f まで建てた所（1 なら全部）。外郭の築地は初めからある */
   const drawDairi = (f: number) => {
     const { done, now } = dairiProgress(f);
     const tags: Label[] = [];
     for (const r of NORTH_YARDS) ground.push({ r, c: "#efe2bd" });
     if (done > 0) ground.push({ r: NANTEI, c: "#fffaf0" });
-    /** 辺に沿って、長さ step の絵を並べる（gaps＝門の所は空ける） */
-    const along = (
-      r: Rect,
-      sides: string,
-      step: number,
-      art: (len: number, dir: "x" | "y") => Art,
-      center: boolean,
-      gaps: readonly Rect[],
-    ) => {
-      const [a, b, c, d] = r;
-      for (const [k, x, y, len, dir] of [
-        ["n", a, b, c - a, "x"],
-        ["w", a, b, d - b, "y"],
-        ["e", c, b, d - b, "y"],
-        ["s", a, d, c - a, "x"],
-      ] as const) {
-        if (!sides.includes(k)) continue;
-        const m = Math.round(len / step),
-          l = len / m;
-        for (let i = 0; i < m; i++) {
-          const X = dir === "x" ? x + l * (i + 0.5) : x,
-            Y = dir === "x" ? y : y + l * (i + 0.5);
-          if (gaps.some((g) => inR(g, X, Y, 0.01))) continue;
-          if (center) add(X, Y, art(l, dir));
-          else add(dir === "x" ? X - l / 2 : X, dir === "x" ? Y : Y - l / 2, art(l, dir), X + Y);
-        }
-      }
-    };
     const gateRects = DAIRI.filter((g) => g.kind).map((g) => rectOf(g.px));
-    const tsuiji = (len: number, dir: "x" | "y"): Art =>
-      small(3, [
-        `wall${dir}${(len * 3).toFixed(2)}`,
-        [-34, -24, 34, 24],
-        () => wallSeg(len * 3, dir),
-      ]);
     along(DAIRI_R, "nwes", 0.12, tsuiji, false, gateRects);
     for (const r of NORTH_YARDS) along(r, r[2] > 18.7 ? "ws" : "wes", 0.12, tsuiji, false, []);
     if (done > KAIRO_AT)
@@ -829,6 +899,7 @@ export function makeWorld(st: WorldState): World {
 
   const drawDone = (s: Site) => {
     if (s.bldg) return drawDairi(1);
+    if (s.kyu) return drawKyu(s.kyu, 1);
     // 名所ごとの種（建っても、町のほかの並びが変わらない）
     const R = mul(Math.round(s.r[0] * 131 + s.r[1] * 17));
     const [a, b, c, d] = s.r;
@@ -884,6 +955,7 @@ export function makeWorld(st: WorldState): World {
     focus = focus ?? [(a + c) / 2, (b + d) / 2];
     ground.push({ r: s.r, c: "#e9d3a2" });
     if (s.bldg) return drawDairi(f);
+    if (s.kyu) return drawKyu(s.kyu, f);
     if (s.pond && s.id !== "hosshoji")
       ground.push({ r: s.pond, pond: Math.max(0.02, f) });
     if (s.ichi)
@@ -925,7 +997,7 @@ export function makeWorld(st: WorldState): World {
         now = cur(s.id);
       const at: Pt = [
         mid[0],
-        Math.min(P(a, b)[1] + 6, mid[1] - (s.ichi ? 30 : 72)),
+        s.kyu ? Math.min(P(a, b)[1] + 4, mid[1] - 44) : Math.min(P(a, b)[1] + 6, mid[1] - (s.ichi ? 30 : 72)),
       ];
       if ((done || now) && !s.fest && !s.open && (s.wall || s.ichi || s.yard))
         ground.push({ r: s.r, c: s.yard ?? "#efdfb9" });
