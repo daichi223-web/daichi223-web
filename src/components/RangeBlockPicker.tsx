@@ -19,7 +19,7 @@ type Props = {
   min?: number;
   max?: number;
   className?: string;
-  /** いま出している表現の範囲（表現のクイズの画面だけ） */
+  /** いま出している表現の範囲（表現のクイズの画面だけ。「表現」のボタンに出す） */
   hyougen?: string;
   /** 表現の範囲を選んだ。渡さなければ「表現」のタブは出ない（多義語モード） */
   onPickHyougen?: (range: string) => void;
@@ -41,7 +41,8 @@ export function RangeBlockPicker({ value, onChange, min = 1, max = 330, classNam
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  const label = hyougen ? hyougenLabel(hyougen) : value.from && value.to ? `${value.from}〜${value.to}` : value.from ? `${value.from}〜` : value.to ? `〜${value.to}` : `${min}〜${max}`;
+  const wordLabel = value.from && value.to ? `${value.from}〜${value.to}` : value.from ? `${value.from}〜` : value.to ? `〜${value.to}` : `${min}〜${max}`;
+  const label = hyougen ? hyougenLabel(hyougen) : wordLabel;
   const pick = (r: Range) => {
     onChange(r);
     setOpen(false);
@@ -56,24 +57,24 @@ export function RangeBlockPicker({ value, onChange, min = 1, max = 330, classNam
     <div className={className}>
       <button
         type="button"
-        onClick={() => openWith(hyougen ? 'hyougen' : 'word')}
+        onClick={() => openWith('word')}
         className="w-full flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg border-2 border-rw-rule bg-rw-bg text-rw-ink text-[13px] font-bold hover:border-rw-primary"
         aria-haspopup="dialog"
       >
         <span className="text-[10px] font-bold text-rw-ink-soft">範囲</span>
-        <span className={hyougen ? 'min-w-0 truncate' : 'font-mono'}>{label}</span>
+        <span className="font-mono">{wordLabel}</span>
         <span className="text-rw-ink-soft text-[10px]">▾</span>
       </button>
-      {onPickHyougen && !hyougen && (
+      {onPickHyougen && (
         <button
           type="button"
           onClick={() => openWith('hyougen')}
           className="mt-2 w-full flex items-center justify-between gap-1 px-2.5 py-1.5 rounded-lg border-2 border-rw-rule bg-rw-bg text-rw-ink text-[13px] font-bold hover:border-rw-primary"
           aria-haspopup="dialog"
-          aria-label="表現のクイズの範囲を選ぶ"
+          aria-label={`表現のクイズの範囲を選ぶ${hyougen ? `（いま ${label}）` : ''}`}
         >
-          <span className="text-[10px] font-bold text-rw-ink-soft">表現</span>
-          <span className="min-w-0 truncate">慣用表現など</span>
+          <span className="shrink-0 text-[10px] font-bold text-rw-ink-soft">表現</span>
+          <span className="min-w-0 line-clamp-2 leading-tight">{hyougen ? label : '慣用表現など'}</span>
           <span className="text-rw-ink-soft text-[10px]">▾</span>
         </button>
       )}

@@ -196,25 +196,8 @@ export default function GrammarDojoReview() {
     [phase, answers, batch.srs, cardFailedKeys],
   );
 
-  // ドリル中は iPhone 1 画面に収める専用レイアウト
-  if (phase === "drill") {
-    return (
-      <div className="h-dvh flex flex-col bg-rw-bg">
-        <div className="w-full max-w-2xl mx-auto flex flex-col flex-1 min-h-0 px-4 pt-3 pb-3">
-          <div className="flex items-center gap-3 mb-2 shrink-0">
-            <Link to={DOJO_LIST_PATH} className="text-xs font-bold text-rw-ink-soft hover:text-rw-ink transition-colors">
-              ← やめる
-            </Link>
-            <span className="text-xs font-black text-rw-ink">🔁 復習</span>
-          </div>
-          <DrillSession key={round} drills={batch.drills} supportBank={batch.supportBank} onComplete={handleDrillComplete} />
-        </div>
-      </div>
-    );
-  }
-
-  // カードの段：今日の文法のカードの段と同じ作り（和柄の背景・縦に流す）
-  if (phase === "card") {
+  // 問題の段（ドリル・カード）：今日の文法と同じ作り（和柄の背景・下敷き・縦に流す）
+  if (phase === "drill" || phase === "card") {
     return (
       <div className="min-h-dvh" style={{ background: bgColor }}>
         <QuizBackground pattern={quizBackground} color={quizBackgroundColor} />
@@ -228,8 +211,11 @@ export default function GrammarDojoReview() {
                 ← やめる
               </Link>
               <span className="text-xs font-black text-rw-ink">🔁 復習</span>
-              <span className="ml-auto shrink-0 text-[10px] font-black text-rw-paper bg-rw-primary px-2 py-0.5 rounded-full">{T.stageAux}</span>
+              <span className="ml-auto shrink-0 text-[10px] font-black text-rw-paper bg-rw-primary px-2 py-0.5 rounded-full">{phase === "drill" ? T.stageDrill : T.stageAux}</span>
             </div>
+            {phase === "drill" ? (
+              <DrillSession key={round} drills={batch.drills} supportBank={batch.supportBank} onComplete={handleDrillComplete} />
+            ) : (
             <AuxCardSession
               key={round}
               questions={batch.cards}
@@ -243,6 +229,7 @@ export default function GrammarDojoReview() {
                 setCardFailedKeys(new Set(keys));
               }}
             />
+            )}
           </div>
         </div>
       </div>

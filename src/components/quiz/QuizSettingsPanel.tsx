@@ -56,6 +56,46 @@ type PanelProps<T extends string> = {
   onPickHyougen?: (range: string) => void;
 };
 
+/** 問題数の入力欄（表現のクイズの設定欄も使う） */
+export function NumQuestionsField({ value, onChange, defaultValue }: { value: number; onChange: (n: number) => void; defaultValue: number }) {
+  const fullSelect = useFullSelectInput();
+  return (
+    <div className="flex items-center space-x-1">
+      <label className="text-xs text-rw-ink-soft whitespace-nowrap">問題数</label>
+      <input
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+        autoCorrect="off"
+        enterKeyHint="done"
+        value={value}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v === '') return;
+          const n = parseInt(v, 10);
+          if (!Number.isNaN(n)) onChange(Math.max(1, Math.min(330, n)));
+        }}
+        onBlur={(e) => {
+          if (e.target.value === '' || Number.isNaN(parseInt(e.target.value, 10))) {
+            onChange(defaultValue);
+          }
+        }}
+        {...fullSelect}
+        onWheel={(e) => e.preventDefault()}
+        min="1"
+        max="330"
+        placeholder="数"
+        className="w-14 p-1 bg-rw-bg border border-rw-rule text-rw-ink rounded text-center text-base"
+        style={{
+          MozAppearance: 'textfield',
+          WebkitAppearance: 'none',
+        }}
+      />
+    </div>
+  );
+}
+
 export function QuizSettingsPanel<T extends string>({
   typeOptions,
   quizType,
@@ -70,7 +110,6 @@ export function QuizSettingsPanel<T extends string>({
   onRangeChange,
   onPickHyougen,
 }: PanelProps<T>) {
-  const fullSelect = useFullSelectInput();
   return (
     <div className="grid grid-cols-2 gap-2">
       {/* 左列: モードと問題数 */}
@@ -102,39 +141,7 @@ export function QuizSettingsPanel<T extends string>({
             <div className="text-[10px] text-rw-ink-soft mt-0.5">{lastPickLine}</div>
           )}
         </div>
-        <div className="flex items-center space-x-1">
-          <label className="text-xs text-rw-ink-soft whitespace-nowrap">問題数</label>
-          <input
-            type="text"
-            inputMode="numeric"
-            pattern="[0-9]*"
-            autoComplete="off"
-            autoCorrect="off"
-            enterKeyHint="done"
-            value={numQuestions}
-            onChange={(e) => {
-              const v = e.target.value;
-              if (v === '') return;
-              const n = parseInt(v, 10);
-              if (!Number.isNaN(n)) onNumQuestionsChange(Math.max(1, Math.min(330, n)));
-            }}
-            onBlur={(e) => {
-              if (e.target.value === '' || Number.isNaN(parseInt(e.target.value, 10))) {
-                onNumQuestionsChange(defaultNumQuestions);
-              }
-            }}
-            {...fullSelect}
-            onWheel={(e) => e.preventDefault()}
-            min="1"
-            max="330"
-            placeholder="数"
-            className="w-14 p-1 bg-rw-bg border border-rw-rule text-rw-ink rounded text-center text-base"
-            style={{
-              MozAppearance: 'textfield',
-              WebkitAppearance: 'none',
-            }}
-          />
-        </div>
+        <NumQuestionsField value={numQuestions} onChange={onNumQuestionsChange} defaultValue={defaultNumQuestions} />
       </div>
       {/* 右列: 範囲選択（ボタン1つ→シートで幅と区切りをタップ。2026-11-13 ユーザー指示。components/RangeBlockPicker.tsx） */}
       <div>

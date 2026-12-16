@@ -96,6 +96,7 @@ vi.mock("@/lib/fetchJson", () => ({ fetchJsonAsset: () => new Promise(() => {}) 
 
 import { DrillSession, type DrillAnswered } from "@/components/grammar/DrillSession";
 import { AuxCardSession, type AuxCardAnswered } from "@/components/grammar/AuxCardSession";
+import { ChoiceList } from "@/components/quiz/ChoiceQuestion";
 import { trackAnswered } from "@/pages/GrammarToday";
 
 // ---- 描く・押す ----
@@ -124,6 +125,8 @@ function mount<P>(C: (p: P) => unknown, props: P) {
       const el = n as El;
       if (!el.props) return;
       out.push(el);
+      // 選択肢の部品（状態を持たない）は中のボタンまで見る
+      if (el.type === ChoiceList) return walk(ChoiceList(el.props as Parameters<typeof ChoiceList>[0]));
       walk(el.props.children);
     };
     walk(tree);
@@ -171,7 +174,9 @@ const drill = (id: string): GrammarDrill => ({
   explanation: "",
   sort: 10,
 });
-const pick = (m: ReturnType<typeof mount>, label: string) => m.choices().find((e) => e.props.children === label);
+/** 選択肢の文（A〜D の札の次の span） */
+const labelOf = (e: El) => ((e.props.children as El[])[1]?.props.children);
+const pick = (m: ReturnType<typeof mount>, label: string) => m.choices().find((e) => labelOf(e) === label);
 
 describe("DrillSession の onAnswered", () => {
   it("答えた時点で1回だけ呼ぶ（もう一度押しても・描き直しても増えない）。次の問題に答えると、その問題で1回", async () => {

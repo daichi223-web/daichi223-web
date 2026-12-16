@@ -3,7 +3,7 @@
  * 1問ずつ：本文（教材の1文と前後の文／ドリルの例文）→ 問い → 選択肢 → 答え合わせ（ChatFeedback・意味の吹き出し・接続と活用）→ つぎへ。
  * 意味の吹き出し（AuxMeaningGroups。2026-12-15 K1）は意味の全体を並べ、「この文」「あなたの答え」だけ開く。押すと開くトグルがあるので、
  * 答え合わせを押して次へ進む仕組み（ChatFeedback の canAdvance）は使わない。進むのは下の「つぎへ」だけ。
- * 見た目は今の道場のドリルと単語クイズの形にそろえ、正誤の色は --rw-ok・--rw-ng を使う。
+ * 問いと選択肢は単語クイズの4択と同じ見せ方（components/quiz/ChoiceQuestion.tsx。2026-12-16）。正誤の色は --rw-ok・--rw-ng。
  *
  * 記録（auxAnswerRecord）：
  * - 鍵ごとに srs_state・word_stats へ書く（recordDrillAnswer(鍵, 正誤)）。その回でその鍵の最初の答えだけ（8節 J3）
@@ -14,7 +14,7 @@
  * 失敗した答えの鍵も onSaveFailed の2つ目で知らせる。結果画面はその鍵を「進んだ意味」に数えない（savedGrowthOfAux。F1 R1-3）。
  * 1問に答えた時点で onAnswered を1回呼ぶ（書いた鍵と保存の成否。2026-12-14 F2 追加。問題の画面が次の回の組み方に使う）。
  */
-import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import type { Word } from "@/types";
 import { auxCardThread, type AuxCardQuestion } from "@/lib/kobun/auxCard";
 import { auxExplainParts } from "@/lib/kobun/auxExplainGroups";
@@ -34,7 +34,7 @@ import { reviewTransition } from "@/lib/srsEngine";
 import { logEvent, markQuestionShown } from "@/lib/learningEvents";
 import { setFeedbackContext, clearFeedbackContext } from "@/lib/feedback";
 import { ChatFeedback } from "@/components/quiz/ChatFeedback";
-import { answerTone, scrollBehavior } from "@/components/quiz/writingVerdict";
+import { scrollBehavior } from "@/components/quiz/writingVerdict";
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from "@/lib/teachers";
 import { useChatTeacher } from "@/lib/chatTeacher";
 import { bondStage } from "@/lib/teacherBond";
@@ -42,7 +42,8 @@ import { useToneReady } from "@/lib/teacherToneStore";
 import { usePortraitTone } from "@/lib/portraitTone";
 import { readMyStage } from "@/lib/myStage";
 import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
-import { renderDrillContext } from "./drillContext";
+import { ChoiceList, DrillContext, ExampleBlock, QuestionHead, QuizProgress } from "@/components/quiz/ChoiceQuestion";
+import { drillFace } from "@/lib/quiz/drillFace";
 import { InfoRow, SentenceCard } from "./AuxCardParts";
 import { AuxMeaningGroups } from "./AuxMeaningGroups";
 
@@ -73,7 +74,6 @@ export function withdrawPromoted(prev: TodayDone | null, n: number, now: Date = 
 /** カードが登録するまちがい・要望の文脈の鍵（抜けるときにまとめて消す） */
 const CARD_CONTEXT_KEYS = ["screen", "qid", "textId", "drillId", "topicId"] as const;
 
-const OPTION_LABELS = ["A", "B", "C", "D", "E", "F"];
 /** 答えた直後の押し間違いで次へ進まないための待ち時間（DrillSession と同じ） */
 const NEXT_GUARD_MS = 350;
 
@@ -240,76 +240,22 @@ export function AuxCardSession({ questions, route, boxes, srs, onComplete, onSav
     : [];
   // 意味の吹き出し（auxCardThread と同じ語の並び。組み合わせの問題は語ごと）
   const explain = answered ? auxExplainParts(q, chosen) : [];
-  const hasCue =!!q.drill?.context && q.drill.context.includes("《");
 
   return (
     // px-1：吹き出しの行は枠の外へ 3px 広げてある（ChatFeedback）。横にはみ出さないための余白（DrillSession と同じ）
-    <div className="flex-1 min-h-0 overflow-y-auto px-1">
+    <div className="flex-1 min-h-0 overflow-y-auto -mx-1 px-1">
       <div ref={topRef} className="scroll-mt-14" />
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[11px] font-black text-rw-ink-soft tracking-wider">{T.counter(idx + 1, questions.length)}</span>
-        <span className="text-[11px] font-black text-rw-ink-soft">{T.correctCount(correctCount)}</span>
-      </div>
-
-      {/* 本文：教材の1文と前後の文、またはドリルの例文 */}
-      {q.sentence ? (
-        <div className="mb-2.5">
-          <SentenceCard sentence={q.sentence} />
-        </div>
-      ) : null}
-      <div className="bg-rw-paper p-3.5 rounded-2xl border-2 border-rw-ink mb-2.5">
-        {!q.sentence && q.drill?.context && (
-          <>
-            <div className="max-h-[26vh] overflow-y-auto">
-              <p className="text-rw-ink font-serif text-[15px] leading-relaxed">{renderDrillContext(q.drill.context, answered)}</p>
-            </div>
-            {hasCue && answered && (
-              <p className="text-[10px] text-rw-ink-soft mt-1 leading-snug">
-                <span className="font-black text-rw-primary">赤太字</span>＝問われる語{"　"}
-                <span className="font-bold text-rw-accent underline decoration-2 underline-offset-2">下線</span>＝意味を決める手がかり
-              </p>
-            )}
-            <div className="border-b border-rw-rule my-2" />
-          </>
-        )}
-        <p className="text-[15px] font-black text-rw-ink leading-snug">{q.prompt}</p>
-      </div>
-
-      {/* 選択肢（正誤の色は --rw-ok・--rw-ng。単語クイズと同じ answerTone） */}
-      <div className="space-y-1.5">
-        {q.choices.map((c, i) => {
-          const isCorrect = i === q.answerIndex;
-          const isWrongPick = answered && i === chosen && !isCorrect;
-          let cls = "w-full text-left py-2.5 px-3 rounded-xl border-2 transition font-bold text-sm leading-snug flex items-center";
-          let labelBg = "bg-rw-bg text-rw-ink-soft";
-          let toneStyle: CSSProperties | undefined;
-          let label = OPTION_LABELS[i] ?? String(i + 1);
-          if (answered) {
-            cls += " pointer-events-none";
-            if (isCorrect) {
-              cls += " text-rw-ink font-black";
-              labelBg = "bg-rw-paper text-rw-ink";
-              toneStyle = answerTone("var(--rw-ok)");
-              label = "○";
-            } else if (isWrongPick) {
-              cls += " text-rw-ink font-black";
-              labelBg = "bg-rw-paper text-rw-ink";
-              toneStyle = answerTone("var(--rw-ng)");
-              label = "×";
-            } else {
-              cls += " bg-rw-paper border-rw-rule text-rw-ink-soft opacity-60";
-            }
-          } else {
-            cls += " bg-rw-paper border-rw-rule text-rw-ink hover:border-rw-ink-soft";
-          }
-          return (
-            <button key={`${q.id}-${i}`} type="button" onClick={() => handleSelect(i)} disabled={answered} className={cls} style={{ minHeight: 44, ...toneStyle }}>
-              <span className={`inline-flex items-center justify-center w-7 h-7 mr-3 rounded-full font-black text-sm flex-shrink-0 ${labelBg}`}>{label}</span>
-              <span className="flex-1">{c}</span>
-            </button>
-          );
-        })}
-      </div>
+      <QuestionHead face={drillFace({ prompt: q.prompt, context: q.sentence ? q.sentence.text : q.drill?.context, topicId: q.topicId })}>
+        {/* 本文：教材の1文と前後の文、またはドリルの例文 */}
+        {q.sentence ? (
+          <SentenceCard sentence={q.sentence} word={cardWord(q.parts[0]?.key ?? q.id, q.parts[0]?.form ?? "")} />
+        ) : q.drill?.context ? (
+          <ExampleBlock>
+            <DrillContext text={q.drill.context} word={cardWord(q.drill.id, "")} answered={answered} />
+          </ExampleBlock>
+        ) : null}
+      </QuestionHead>
+      <ChoiceList choices={q.choices} isAnswer={(i) => i === q.answerIndex} chosen={chosen} onSelect={handleSelect} />
 
       {/* 答え合わせ。判定と解説（ChatFeedback）→ 語ごとの意味の吹き出し（AuxMeaningGroups）→ 接続・活用。
           意味の吹き出しに押すと開くトグルがあるので、タップで次へ進む仕組み（canAdvance）は使わず、下の「つぎへ」で進む */}
@@ -361,14 +307,15 @@ export function AuxCardSession({ questions, route, boxes, srs, onComplete, onSav
             <button
               type="button"
               onClick={handleNext}
-              className="bg-rw-primary text-rw-paper font-black rounded-full px-8 py-2.5 tracking-widest transition-transform hover:-translate-y-0.5"
-              style={{ boxShadow: "0 4px 0 var(--rw-ink)" }}
+              className="bg-rw-ink text-rw-paper font-black rounded-full px-8 py-3 tracking-widest transition-transform hover:-translate-y-0.5"
+              style={{ boxShadow: "0 4px 0 var(--rw-primary)" }}
             >
               {idx + 1 < questions.length ? T.next : T.finish}
             </button>
           </div>
         </div>
       )}
+      <QuizProgress no={idx + 1} total={questions.length} score={correctCount} />
     </div>
   );
 }

@@ -503,11 +503,12 @@ function GrammarToday() {
     >
       {(phase === "drill" || phase === "card") && session ? (
         <>
-          <div className="flex items-center mb-1">
-            <span className="shrink-0 text-[10px] font-black text-rw-paper bg-rw-primary px-2 py-0.5 rounded-full">
+          {/* 単語クイズの「No.86」と同じ形の札 */}
+          <p className="text-center mb-1">
+            <span className="inline-block text-[11px] font-black px-2.5 py-0.5 rounded-full border border-rw-rule text-rw-ink-soft bg-rw-paper">
               {phase === "drill" ? T.stageDrill : T.stageAux}
             </span>
-          </div>
+          </p>
           {phase === "drill" ? (
             <DrillSession
               key={`d${mySeq}`}

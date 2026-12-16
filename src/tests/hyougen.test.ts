@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { GrammarDrill } from "@/lib/kobun/types";
-import { HYOUGEN_GROUPS, HYOUGEN_SIZE, hyougenFace, hyougenLabel, hyougenUnits, nextHyougenRange, pickHyougen } from "@/lib/quiz/hyougen";
+import { drillFace } from "@/lib/quiz/drillFace";
+import { HYOUGEN_GROUPS, HYOUGEN_SIZE, hyougenLabel, hyougenUnits, nextHyougenRange, pickHyougen } from "@/lib/quiz/hyougen";
 
 type Row = { id: string; topic_id: string; kind: string; prompt: string; context: string | null; choices: string[]; answer: string; explanation: string; ref_heading: string; sort: number };
 const rows: Row[] = JSON.parse(fs.readFileSync("public/hyougen/drills.json", "utf8"));
@@ -36,7 +37,7 @@ describe("表現の問題のデータ（public/hyougen/drills.json）", () => {
 });
 
 describe("問いの見せ方（単語クイズと同じ形）", () => {
-  const face = (prompt: string, context?: string) => hyougenFace({ prompt, context });
+  const face = (prompt: string, context?: string) => drillFace({ prompt, context, topicId: "kanyou-x" });
   it("見出しと指示文に分ける", () => {
     expect(face("「たとひ〜とも」の意味は？")).toEqual({ instruction: "この表現の意味を選ぼう", heads: ["たとひ〜とも"] });
     expect(face("補助動詞「〜さす」の意味は？（「弾きさす」など）")).toEqual({ instruction: "この表現の意味を選ぼう", lead: "補助動詞", heads: ["〜さす"], note: "「弾きさす」など" });
@@ -44,12 +45,12 @@ describe("問いの見せ方（単語クイズと同じ形）", () => {
     expect(face("「出家する」の意味になる表現は？")).toEqual({ instruction: "この意味になる表現を選ぼう", heads: ["出家する"] });
   });
   it("例文つきは印の指示文。形に合わない問題文はそのまま", () => {
-    expect(face("【　】の語の訳は？（文末をよく見て）", "【いかで】")).toEqual({ instruction: "印のついた語の、この文での訳を選ぼう", heads: [], note: "文末をよく見て" });
+    expect(face("【　】の語の訳は？（文末をよく見て）", "【いかで】")).toEqual({ instruction: "印のついた語の、この文での訳を選ぼう", heads: ["いかで"], note: "文末をよく見て" });
     expect(face("反語の文は？")).toEqual({ heads: [], question: "反語の文は？" });
   });
   it("全部の問題に問いが出て、【　】は残らない。問題文の（ ）も落とさない", () => {
     for (const r of rows) {
-      const f = face(r.prompt, r.context ?? undefined);
+      const f = drillFace({ prompt: r.prompt, context: r.context, topicId: r.topic_id });
       const shown = [f.instruction, f.lead, ...f.heads, f.note, f.question].filter(Boolean).join("");
       expect(Boolean(f.instruction) !== Boolean(f.question), r.id).toBe(true);
       expect(shown, r.id).not.toContain("【");

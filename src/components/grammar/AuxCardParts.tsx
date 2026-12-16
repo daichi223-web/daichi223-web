@@ -6,38 +6,23 @@
  * 「くわしく」（Kuwashiku）は 2026-12-15 K1 でやめ、意味の吹き出し（AuxMeaningGroups.tsx）にまとめた。
  */
 import type { AuxCardQuestion } from "@/lib/kobun/auxCard";
+import type { Word } from "@/types";
+import { ExampleBlock } from "@/components/quiz/ChoiceQuestion";
+import { MarkedSentence } from "@/components/quiz/MarkedSentence";
 import { ChatRow, CHAT_AVATAR_PX } from "@/components/quiz/ChatRow";
 import { FaceAvatar } from "@/components/noble/FaceAvatar";
 import type { TeacherMeta } from "@/lib/teachers";
 
-/** 教材の1文（傍線部を目立たせる）と、前後の1文（薄く）。上に教材の題名を小さく */
-export function SentenceCard({ sentence }: { sentence: NonNullable<AuxCardQuestion["sentence"]> }) {
-  const [a, b] = sentence.span;
-  const s = sentence.text;
+/** 教材の1文（問われている語に単語クイズと同じ印）と、前後の1文（薄く）。上に教材の題名を小さく */
+export function SentenceCard({ sentence, word }: { sentence: NonNullable<AuxCardQuestion["sentence"]>; word: Word }) {
+  const [a, b] = sentence.span; // 始まりと終わり（MarkedSentence には始まりと長さで渡す）
   return (
-    <div className="bg-rw-paper border-2 border-rw-ink rounded-2xl p-4">
-      <p className="text-[11px] font-bold text-rw-ink-soft mb-1 truncate">{sentence.title}</p>
-      <div className="font-serif text-lg text-rw-ink leading-loose font-medium">
-        {sentence.prev && <span className="text-rw-ink-soft font-normal text-base">{sentence.prev}</span>}
-        <span>
-          {s.slice(0, a)}
-          <span
-            className="font-black"
-            style={{
-              textDecoration: "underline",
-              textDecorationThickness: 2,
-              textUnderlineOffset: 5,
-              background: "color-mix(in srgb, var(--rw-accent) 28%, transparent)",
-              borderRadius: 2,
-            }}
-          >
-            {s.slice(a, b)}
-          </span>
-          {s.slice(b)}
-        </span>
-        {sentence.next && <span className="text-rw-ink-soft font-normal text-base">{sentence.next}</span>}
-      </div>
-    </div>
+    <ExampleBlock>
+      <span className="block font-sans text-[11px] font-bold text-rw-ink-soft truncate">{sentence.title}</span>
+      {sentence.prev && <span className="text-rw-ink-soft">{sentence.prev}</span>}
+      <MarkedSentence text={sentence.text} word={word} spans={[[a, b - a]]} />
+      {sentence.next && <span className="text-rw-ink-soft">{sentence.next}</span>}
+    </ExampleBlock>
   );
 }
 
