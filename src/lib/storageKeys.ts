@@ -29,6 +29,7 @@ export const STORAGE_KEYS = {
   rankingHomeCohort: 'kobun.ranking.homeCohort', // みんなの頑張り: 先生がホームで選んだ代（入学年度。lib/ranking.ts の pickHomeCohort）
   kyotoSeen: 'kobun.kyoto.seen',                // みんなの都（/kyoto）: 代（入学年度）ごとに、完成の知らせを見終えた段階の数（{"2026": 7}。lib/ranking.ts）
   kyotoHome: 'kobun.kyoto.home',                // みんなの都: 自分の家を建てた所（{"平城京":{x,y}}。1町の北西の角。lib/miyako/ie.ts）
+  kyotoTera: 'kobun.kyoto.tera',                // みんなの都: 出家した人が住む寺（{"平城京":"東大寺"}。lib/miyako/tera.ts）
   rankingRivals: 'kobun.ranking.rivals',        // ランキング: 自分で選んだ好敵手（pid の配列・最大2人。lib/ranking.ts）
 
   // === 表示設定 (任意で export/import) ===

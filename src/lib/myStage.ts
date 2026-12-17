@@ -19,3 +19,12 @@ export function readMyStage(): MyStage {
     return { ...FIRST };
   }
 }
+
+/** 位階と同じ点数（★の合計）。出家した人の修行の段に使う */
+export function readMyScore(): number {
+  try {
+    return typeof window === 'undefined' ? 0 : rankScoreOf(Object.values(readPeakTiers()));
+  } catch {
+    return 0;
+  }
+}

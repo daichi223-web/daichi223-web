@@ -69,13 +69,28 @@ import {
   type Tier,
 } from "@/lib/miyako/ie";
 import { ESTATE_PARTS, restoredCount } from "@/lib/garden";
-import { readMyStage } from "@/lib/myStage";
+import { readMyScore, readMyStage } from "@/lib/myStage";
+import { shugyoStepOf, useShukke } from "@/lib/shugyo";
+import {
+  MY_TERA,
+  TIER_NAME,
+  headTitle,
+  nextTeraText,
+  placeText,
+  readTeras,
+  teraTierOf,
+  terasFor,
+  writeTera,
+  type Tera,
+} from "@/lib/miyako/tera";
 
 const SERIF = { fontFamily: '"Noto Serif JP", "Yu Mincho", serif' };
 const KIN = "#cfa548";
 const SHU = "#b94a33";
 /** 自分の家の色（松葉） */
 const MATSU = "#2f5d50";
+/** 出家した人の寺の色（墨染め） */
+const SUMI = "#5b4a6b";
 const n = (x: number) => x.toLocaleString("ja-JP");
 /** 7.05 → 7:03 */
 const hhmm = (h: number) => {
@@ -212,6 +227,14 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const bigOk = me.n >= DAIJO && parts >= ESTATE_PARTS.length;
   const [homes, setHomes] = useState(readHomes);
   const [pick, setPick] = useState<Plot | null>(null); // 土地を選んでいるとき、いま選んでいる所
+  // 出家した人は家の代わりに寺に住む（tera.ts）。先生は「宮仕え／出家」を切り替えて生徒の画面を見られる
+  const shukke = useShukke();
+  const [preview, setPreview] = useState(false);
+  const teraMode = teacher ? preview : shukke;
+  const [score] = useState(readMyScore);
+  const step = shugyoStepOf(score);
+  const [teras, setTeras] = useState(readTeras);
+  const [teraPick, setTeraPick] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
   const scene = useRef<MiyakoScene | null>(null);
@@ -222,12 +245,16 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const plot = homes[capital];
   const tier: Tier = plot?.big ? 6 : tierOf(me.n);
   const picking = pick !== null;
+  const canTera = terasFor(capital, back ?? view.built);
+  const myTera = canTera.find((t) => t.name === teras[capital]);
+  const teraTier = teraTierOf(step.n);
   const world = useMemo<WorldState>(() => {
-    const home = plot && !picking ? { ...plot, tier } : null;
+    const home = plot && !picking && !teraMode ? { ...plot, tier } : null;
+    const tera = teraMode && myTera ? { name: myTera.name, tier: teraTier } : null;
     return back !== null
-      ? { capital: kyotoBefore(back), built: back, wood: 0, men: 0, stock: 0, home }
-      : { capital: nowCapital, built: view.built, wood, men, stock, home };
-  }, [back, nowCapital, view.built, wood, men, stock, plot, picking, tier]);
+      ? { capital: kyotoBefore(back), built: back, wood: 0, men: 0, stock: 0, home, tera }
+      : { capital: nowCapital, built: view.built, wood, men, stock, home, tera };
+  }, [back, nowCapital, view.built, wood, men, stock, plot, picking, tier, teraMode, myTera, teraTier]);
 
   // 地図は1回だけ作り、進みが変わったら中身を替える
   const drawn = useRef(world);
@@ -279,6 +306,17 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     if (!plot) return;
     setSpot(MY_HOME);
     scene.current?.lookPlot(plot);
+  };
+  const siteOfTera = (t: Tera) => SITES.find((s) => s.cap === t.capital && s.name === t.name);
+  const goTera = (t: Tera) => {
+    setTeraPick(false);
+    setSpot(MY_TERA);
+    const s = siteOfTera(t);
+    if (s) scene.current?.lookSite(s);
+  };
+  const liveIn = (t: Tera) => {
+    setTeras(writeTera(capital, t.name));
+    goTera(t);
   };
 
   // あゆみ：見ている段階で建ったものへ寄る（都が移った・大路が通ったなど、場所が1つでない段階は全体）
@@ -397,7 +435,27 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             {old ? "今の都へ" : "あゆみを見る"}
           </button>
         )}
-        {founded && !old && !picking && (
+        {teacher && founded && !old && !picking && (
+          <div className="flex rounded-md border border-rw-rule bg-rw-paper overflow-hidden" role="group" aria-label="見る画面">
+            {[false, true].map((v) => (
+              <button
+                key={String(v)}
+                type="button"
+                aria-pressed={preview === v}
+                onClick={() => {
+                  setPreview(v);
+                  setTeraPick(false);
+                  setSpot(null);
+                }}
+                className="min-h-[44px] px-2.5 text-[12px] font-black"
+                style={preview === v ? { background: v ? SUMI : MATSU, color: "#fff" } : undefined}
+              >
+                {v ? "出家" : "宮仕え"}
+              </button>
+            ))}
+          </div>
+        )}
+        {founded && !old && !picking && !teraMode && (
           <button
             type="button"
             onClick={() => (plot ? goHome() : startPick(false))}
@@ -405,6 +463,22 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             style={{ background: MATSU }}
           >
             {plot ? "わが家へ" : "家を建てる"}
+          </button>
+        )}
+        {founded && !old && !picking && teraMode && canTera.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              if (myTera) goTera(myTera);
+              else {
+                setSpot(null);
+                setTeraPick(true);
+              }
+            }}
+            className="min-h-[44px] rounded-md px-3 text-[13px] font-black text-white"
+            style={{ background: SUMI }}
+          >
+            {myTera ? "わが寺へ" : "寺に住む"}
           </button>
         )}
       </div>
@@ -466,7 +540,26 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             onBuild={() => build(pick)}
             onCancel={() => setPick(null)}
           />
-        ) : spot === MY_HOME && plot ? (
+        ) : teraPick ? (
+          <TeraPickCard
+            teras={canTera}
+            now={myTera?.name ?? null}
+            preview={!!teacher}
+            onPick={liveIn}
+            onCancel={() => setTeraPick(false)}
+          />
+        ) : spot === MY_TERA && myTera && teraMode ? (
+          <TeraCard
+            tera={myTera}
+            step={step.name}
+            tierName={teraTier === 3 ? headTitle(myTera) : TIER_NAME[teraTier]}
+            place={placeText(teraTier, myTera)}
+            next={nextTeraText(step.n)}
+            preview={!!teacher}
+            onMove={old || canTera.length < 2 ? undefined : () => setTeraPick(true)}
+            onClose={() => setSpot(null)}
+          />
+        ) : spot === MY_HOME && plot && !teraMode ? (
           <HomeCard
             address={addressOf(plot)}
             rank={me.rank}
@@ -783,6 +876,114 @@ function PickCard({
           {moving ? "ここへ移る" : "ここに建てる"}
         </button>
       </div>
+    </section>
+  );
+}
+
+/** 住む寺を選ぶ（今の都で建っている寺だけ） */
+function TeraPickCard({
+  teras,
+  now,
+  preview,
+  onPick,
+  onCancel,
+}: {
+  teras: readonly Tera[];
+  now: string | null;
+  preview: boolean;
+  onPick: (t: Tera) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <section
+      className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      style={{ borderTop: `3px solid ${SUMI}` }}
+      data-testid="kyoto-tera-pick"
+    >
+      <p className="text-[12px] font-bold text-rw-ink-soft">
+        {preview ? "出家した生徒の画面の見本。" : ""}出家した人は、家の代わりに寺に住む。住む寺を選ぶ
+      </p>
+      <div className="mt-2 grid gap-1.5">
+        {teras.map((t) => (
+          <button
+            key={t.name}
+            type="button"
+            onClick={() => onPick(t)}
+            aria-pressed={t.name === now}
+            className="min-h-[44px] rounded-lg border-2 px-3 py-1.5 text-left"
+            style={{ borderColor: t.name === now ? SUMI : "var(--rw-rule)" }}
+          >
+            <span className="text-[15px] font-black" style={SERIF}>
+              {t.name}
+            </span>
+            <span className="ml-2 text-[12px] font-bold text-rw-ink-soft">寺の長＝{t.head ?? "呼び名は不明"}</span>
+          </button>
+        ))}
+      </div>
+      <button type="button" onClick={onCancel} className="mt-2 h-11 rounded-lg border border-rw-rule px-4 text-sm font-black">
+        やめる
+      </button>
+    </section>
+  );
+}
+
+/** 住んでいる寺：寺での立場・修行の段と、その寺の説明 */
+function TeraCard({
+  tera,
+  step,
+  tierName,
+  place,
+  next,
+  preview,
+  onMove,
+  onClose,
+}: {
+  tera: Tera;
+  step: string;
+  tierName: string;
+  place: string;
+  next: string | null;
+  preview: boolean;
+  onMove?: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <section
+      className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      style={{ borderTop: `3px solid ${SUMI}` }}
+      data-testid="kyoto-tera"
+      aria-live="polite"
+    >
+      <div className="flex items-start gap-2">
+        <h2 className="flex-1 leading-tight">
+          <span className="block text-[11px] font-bold text-rw-ink-soft">
+            {preview ? "見本　" : ""}修行の段 {step}
+          </span>
+          <span className="text-lg font-black" style={SERIF}>
+            {MY_TERA}
+          </span>
+          <span className="ml-2 text-[13px] font-bold">{tera.name}</span>
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="説明を閉じる"
+          className="-mr-2 -mt-1.5 shrink-0 w-11 h-11 text-lg font-black text-rw-ink-soft"
+        >
+          ×
+        </button>
+      </div>
+      <p className="mt-0.5 text-[14px] font-black" style={{ color: SUMI }}>
+        {tierName}
+      </p>
+      <p className="mt-1 text-[14px] leading-relaxed">{place}</p>
+      <p className="mt-1 text-[13px] leading-relaxed text-rw-ink-soft">{tera.text}</p>
+      {next && <p className="mt-1.5 text-[13px] font-bold leading-relaxed">{next}</p>}
+      {onMove && (
+        <button type="button" onClick={onMove} className="mt-1 min-h-[44px] text-[13px] font-black underline underline-offset-4">
+          ほかの寺へ移る
+        </button>
+      )}
     </section>
   );
 }

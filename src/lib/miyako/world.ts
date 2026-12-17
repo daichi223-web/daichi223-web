@@ -51,6 +51,7 @@ import {
 import { HEIJOKYU, kyuProgress, kyuRect, type Kyu } from "./heijokyu";
 import { isOji, sizeOf, zoneFrom, type Home, type Plot } from "./ie";
 import { homeParts, plotRect } from "./ieArt";
+import { MY_TERA, type TeraTier } from "./tera";
 import { H, small, type Art } from "./parts";
 
 export type Site = {
@@ -87,6 +88,8 @@ export type WorldState = {
   stock: number;
   /** 自分の家 */
   home?: Home | null;
+  /** 出家した人の住む寺（tera.ts。name＝名所の名・tier＝寺での立場）。あれば家の代わりに描く */
+  tera?: { name: string; tier: TeraTier } | null;
 };
 type Walk = {
   a: Pt;
@@ -1137,6 +1140,19 @@ export function makeWorld(st: WorldState): World {
       lamps.push(P(lx, ly, 5));
       const [tx, ty] = at(0.3, 0.1);
       labels.push({ p: P(tx, ty, home.tier >= 4 ? 16 * sizeOf(home) : 6), t: MY_HOME, now: false, mine: true });
+    }
+
+    // 出家した人の寺：自分の坊（立場2から）と、寺の長の坊（立場3）を寺の北側に足し、名札「わが寺」を付ける
+    const tera = st.tera;
+    const ts = tera ? sites.find((x) => x.name === tera.name && on(x.id)) : undefined;
+    if (tera && ts) {
+      const [a, b, c] = ts.r;
+      const bx = a + (c - a) * 0.28,
+        by = b + 0.35;
+      if (tera.tier >= 2) add(bx, by, H(0.45, 0.3, { wz: 8, rh: 9, pz: 2 }));
+      if (tera.tier >= 3) add(bx + 0.6, by + 0.05, H(0.35, 0.25, { wz: 8, rh: 8, pz: 2 }));
+      lamps.push(P(bx, by, 5));
+      labels.push({ p: P(bx, by, tera.tier >= 2 ? 12 : 6), t: MY_TERA, now: false, mine: true });
     }
 
     // 町の人は、受け持つ家の所まで町が広がると現れる

@@ -261,8 +261,34 @@ function Viewer({ board, tab, setTab, onGrade }: {
   const rows = useMemo(() => rankBoard(tab === 'stage' ? stagePeople : people, tab), [people, stagePeople, tab]);
   const stageRows = useMemo(() => rankBoard(stagePeople, 'stage'), [stagePeople]);
   const grades = board.grades.includes(board.grade) ? board.grades : [...board.grades, board.grade].sort((a, b) => a - b);
+  // 先生は出家できないので、出家した生徒の画面（修行の道）を切り替えて見る（2026-12-17 ユーザー指示「教員は出家の画面と切り替えられるようにして」）
+  const [shukkeView, setShukkeView] = useState(false);
+  const modeSwitch = (
+    <div className="mb-3 flex rounded-xl border border-rw-rule bg-rw-paper overflow-hidden" role="group" aria-label="見る画面">
+      {[false, true].map((v) => (
+        <button
+          key={String(v)}
+          type="button"
+          aria-pressed={shukkeView === v}
+          onClick={() => setShukkeView(v)}
+          className="flex-1 min-h-[44px] text-[13px] font-black"
+          style={shukkeView === v ? { background: 'var(--rw-primary)', color: '#fff' } : undefined}
+        >
+          {v ? '出家した生徒の画面' : 'みんなの頑張り'}
+        </button>
+      ))}
+    </div>
+  );
+  if (shukkeView)
+    return (
+      <>
+        {modeSwitch}
+        <ShugyoView score={localScore()} />
+      </>
+    );
   return (
     <>
+      {modeSwitch}
       <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2.5">
         <p className="text-[12px] leading-relaxed text-rw-ink">
           先生は見るだけで、みんなの頑張りには並びません。生徒の画面と同じものを、学年を選んで見られます（{board.school}）。
@@ -316,14 +342,14 @@ function unsyncedNote(people: readonly { unsynced?: boolean }[]): string {
 }
 
 /** 修行の道：出家した人は順位表に並ばず、自分の段が上がっていく */
-function ShugyoView({ score, reload }: { score: number; reload: () => Promise<void> }) {
+function ShugyoView({ score, reload }: { score: number; reload?: () => Promise<void> }) {
   const cur = shugyoStepOf(score);
   const next = nextShugyo(score);
   let lastGroup = '';
   return (
     <section aria-label="修行の道" className="mb-4">
       <div className="rounded-2xl border-2 px-4 py-3 mb-3" style={{ borderColor: 'var(--rw-primary)', background: 'var(--rw-primary-soft)' }}>
-        <p className="text-[11px] font-bold text-rw-ink-soft">出家して修行中</p>
+        <p className="text-[11px] font-bold text-rw-ink-soft">{reload ? '出家して修行中' : '出家した生徒の画面の見本（先生の点数で表示）'}</p>
         <p className="text-[22px] font-black text-rw-ink leading-tight" style={SERIF}>{cur.name}</p>
         <p className="mt-0.5 text-[12px] text-rw-ink">{cur.note}</p>
         <p className="mt-1.5 text-[12px] font-bold text-rw-ink">
@@ -332,7 +358,7 @@ function ShugyoView({ score, reload }: { score: number; reload: () => Promise<vo
         <p className="mt-1.5 text-[11px] leading-relaxed text-rw-ink-soft">
           みんなの頑張りには並ばず、ほかの人の画面と記録にも出ません。ホームの位階も修行の段になります。単語を覚えるほど段が上がります（位階と同じ点数）。還俗すると、同じ点数の位階でみんなの頑張りに戻ります。
         </p>
-        <ReturnButton reload={reload} />
+        {reload && <ReturnButton reload={reload} />}
       </div>
       <ol className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
         {[...SHUGYO_STEPS].reverse().map((s) => {
@@ -359,7 +385,7 @@ function ShugyoView({ score, reload }: { score: number; reload: () => Promise<vo
         })}
       </ol>
       <p className="mt-1.5 px-1 text-[10.5px] leading-relaxed text-rw-ink-soft">
-        段は、平安時代の僧の位（伝灯の位）と、僧を取りまとめた僧綱（律師・僧都・僧正）をもとにしています。
+        段は、平安時代の僧の位（伝灯の位）、寺の役（三綱）、僧を取りまとめた僧綱（律師・僧都・僧正）、寺の長をもとにしています。本当は位と役目は別のものですが、ここでは一本の道に並べています。みんなの都の地図では、家の代わりに寺に住めます。
       </p>
     </section>
   );
