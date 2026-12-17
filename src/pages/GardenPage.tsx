@@ -79,6 +79,9 @@ function Sheet({ label, onClose, children }: { label: string; onClose: () => voi
   );
 }
 
+/** 見出しの帯のぼかし：下と左右の端を地の色へ溶かす */
+const BANNER_MASK = 'linear-gradient(180deg, #000 55%, transparent), linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent)';
+
 export default function GardenPage() {
   const [sig, setSig] = useState(0); // 戻ってきたら記録を読み直す
   useEffect(() => {
@@ -132,11 +135,22 @@ export default function GardenPage() {
   return (
     <div className="min-h-dvh bg-rw-bg text-rw-ink">
       <div className="max-w-[720px] mx-auto px-4 pt-3 pb-24">
-        <Link to="/stats" className="text-[13px] text-rw-ink-soft no-underline">← 学習履歴</Link>
-        <h1 className="text-[22px] font-black mt-2 mb-0.5 tracking-wide">読解の庭</h1>
-        <p className="text-xs text-rw-ink-soft leading-relaxed mb-3">
-          主を失い、荒れはてた「なにがしの院」。読解テストで教材の花を咲かせるたびに、院が1か所ずつよみがえります。
-        </p>
+        {/* 見出し。後ろに帯の絵（すやり霞と荒れた院）を薄く敷き、下は地の色へぼかす（絵の作り直し = assets-src/garden/make_banner.py） */}
+        <header className="relative isolate -mx-4 -mt-3 px-4 pt-3 pb-3">
+          <img
+            src="/garden/banner.webp"
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            className="absolute inset-0 -z-10 w-full h-full object-cover object-right pointer-events-none"
+            style={{ opacity: 0.32, maskImage: BANNER_MASK, WebkitMaskImage: BANNER_MASK, maskComposite: 'intersect', WebkitMaskComposite: 'source-in' }}
+          />
+          <Link to="/stats" className="text-[13px] text-rw-ink no-underline">← 学習履歴</Link>
+          <h1 className="text-[22px] font-black mt-2 mb-0.5 tracking-wide">読解の庭</h1>
+          <p className="text-xs text-rw-ink leading-relaxed m-0">
+            主を失い、荒れはてた「なにがしの院」。読解テストで教材の花を咲かせるたびに、院が1か所ずつよみがえります。
+          </p>
+        </header>
 
         {/* 院 */}
         <section className="bg-rw-paper border border-rw-rule rounded-2xl overflow-hidden" aria-label="院">

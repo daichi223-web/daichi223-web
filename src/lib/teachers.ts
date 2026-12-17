@@ -403,6 +403,8 @@ export const ANIME_TEACHER_IDS: readonly TeacherId[] = [
   // 源氏の8人（依頼13）と新しい先生5人（依頼16）。2026-11-20 組み込み
   'kiritsubo', 'murasakinoue', 'onnasannomiya', 'hikaru', 'akashi', 'aoi', 'kaoru', 'oigimi',
   'wakamurasaki', 'nakanokimi', 'kinto', 'yukinari', 'norinaga',
+  // 「木曾の最期」の3人（依頼18）。2026-12-16 組み込み
+  'yoshinaka', 'kanehira', 'tomoe',
 ];
 
 // 表情差分（2026-11-18、ユーザー指示「先生の顔のバリエーションをつけたい」。調査 = F:\A2A\_work\work-teachers\expression-research.md）。
@@ -416,7 +418,7 @@ const EXPRESSION_PENDING: readonly TeacherId[] = [
   'taketorinookina', 'mikado', 'ishitsukuri', 'kuramochi', 'abenomiushi', 'otomonomiyuki', 'isonokami',
   'kiritsubo', 'murasakinoue', 'onnasannomiya', 'hikaru', 'akashi', 'aoi', 'kaoru', 'oigimi',
   'wakamurasaki', 'nakanokimi', 'kinto', 'yukinari', 'norinaga',
-  'yoshinaka', 'kanehira', 'tomoe', // 2026-12-15。みやびの絵もまだ（ANIME_TEACHER_IDS に書くまで、しっとりの絵で出る）
+  'yoshinaka', 'kanehira', 'tomoe', // 2026-12-15
 ];
 
 /** 表情差分の絵がある画風（先生ごと）。足したらここに書く */
