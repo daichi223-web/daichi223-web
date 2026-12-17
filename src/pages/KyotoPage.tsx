@@ -247,7 +247,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const picking = pick !== null;
   const canTera = terasFor(capital, back ?? view.built);
   const myTera = canTera.find((t) => t.name === teras[capital]);
-  const teraTier = teraTierOf(step.n);
+  const teraTier = teraTierOf(step.n, !!myTera?.big);
   const world = useMemo<WorldState>(() => {
     const home = plot && !picking && !teraMode ? { ...plot, tier } : null;
     const tera = teraMode && myTera ? { name: myTera.name, tier: teraTier } : null;
@@ -554,7 +554,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             step={step.name}
             tierName={teraTier === 3 ? headTitle(myTera) : TIER_NAME[teraTier]}
             place={placeText(teraTier, myTera)}
-            next={nextTeraText(step.n)}
+            next={nextTeraText(step.n, myTera.big)}
             preview={!!teacher}
             onMove={old || canTera.length < 2 ? undefined : () => setTeraPick(true)}
             onClose={() => setSpot(null)}
@@ -917,6 +917,9 @@ function TeraPickCard({
               {t.name}
             </span>
             <span className="ml-2 text-[12px] font-bold text-rw-ink-soft">寺の長＝{t.head ?? "呼び名は不明"}</span>
+            <span className="block text-[11.5px] font-bold text-rw-ink-soft">
+              {t.big ? "大きな寺。自分の坊は権律師（法橋）から" : "自分の坊は伝灯大法師位から"}
+            </span>
           </button>
         ))}
       </div>

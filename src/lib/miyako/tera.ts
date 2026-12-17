@@ -5,8 +5,11 @@
  * - 平安京の中に建てられた寺は東寺・西寺だけ（京都市埋蔵文化財研究所『リーフレット京都』392・上村和直 2015）。ほかは地図の外側の寺
  * - 寺の長の呼び名：東大寺・興福寺・西寺＝別当、東寺＝長者、平等院＝執印（日本大百科全書。出典は1つ）。唐招提寺・法勝寺・蓮華王院は
  *   分かっていないので「寺の長」とだけ言う
- * - 寺での立場は修行の段で決まる：僧房に住む（1〜6段）→ 三綱（7段）→ 自分の坊（8〜15段）→ 寺の長（16段）。
+ * - 寺での立場は修行の段で決まる：僧房に住む（1〜6段）→ 三綱（7段）→ 自分の坊（8段〜）→ 寺の長（16段）。
  *   「位の高い僧が寺の中に自分の院・坊を持った」のは平安時代の院家・子院から（推定）。段との対応はゲームの決まり
+ * - 大きな寺（国の大寺・官寺と御願寺＝東大寺・興福寺・東寺・西寺・法勝寺）では、自分の坊を建てられるのは僧綱（権律師＝11段）から
+ *   （2026-12-17 ユーザー指示「大きな寺に建てる身分を限定して」→ 選択）。大寺の院家は貴族出身・位の高い僧のものだった
+ *   （世界大百科事典「院家」）ことに合わせたゲームの決まり。住む（僧房）のは誰でもできる
  * - 住む寺は端末に覚える（都ごとに1つ）。還俗しても消さず、また出家すれば同じ寺に戻る
  * 説明の文は AI 作成・教員未確認。
  */
@@ -24,6 +27,8 @@ export type Tera = {
   stage: string;
   /** 寺の長の呼び名（分からない寺は null） */
   head: string | null;
+  /** 大きな寺（自分の坊は僧綱から） */
+  big: boolean;
   text: string;
 };
 
@@ -31,6 +36,7 @@ export const TERAS: readonly Tera[] = [
   {
     capital: "平城京",
     name: "東大寺",
+    big: true,
     stage: "daibutsu",
     head: "別当",
     text: "聖武天皇の願いで大仏を造った寺。寺の長は別当で、良弁が初めとされる（始まりの年は752年とも、延暦年間とも言われる）。",
@@ -38,6 +44,7 @@ export const TERAS: readonly Tera[] = [
   {
     capital: "平城京",
     name: "興福寺",
+    big: true,
     stage: "kofukuji",
     head: "別当",
     text: "藤原氏の寺。僧は、講堂を三方から囲む長い僧房に住んだ。維摩会の寺で、寺の長の別当は藤原氏の長者が決めた。",
@@ -45,6 +52,7 @@ export const TERAS: readonly Tera[] = [
   {
     capital: "平城京",
     name: "唐招提寺",
+    big: false,
     stage: "toshodaiji",
     head: null,
     text: "唐から来た鑑真が開いた、戒律を学ぶ寺。奈良・平安時代の寺の長の呼び名は分かっていない。",
@@ -52,6 +60,7 @@ export const TERAS: readonly Tera[] = [
   {
     capital: "平安京",
     name: "東寺",
+    big: true,
     stage: "toji",
     head: "長者",
     text: "平安京の中に建てられた二つの寺の一つ。823年に空海が賜り、真言の僧50人が住んだ。寺の長は長者と呼び、のちに一の長者から四の長者まで置いた。",
@@ -59,6 +68,7 @@ export const TERAS: readonly Tera[] = [
   {
     capital: "平安京",
     name: "西寺",
+    big: true,
     stage: "toji",
     head: "別当",
     text: "東寺と対になる国の寺。僧を取りまとめる僧綱の役所（僧綱所）が置かれた。寺の長は別当。",
@@ -66,6 +76,7 @@ export const TERAS: readonly Tera[] = [
   {
     capital: "平安京",
     name: "宇治の平等院",
+    big: false,
     stage: "byodoin",
     head: "執印",
     text: "藤原頼通が別荘を寺に改めた。寺の長は執印と呼び、初めは園城寺の明尊が務めた。",
@@ -73,6 +84,7 @@ export const TERAS: readonly Tera[] = [
   {
     capital: "平安京",
     name: "法勝寺（白河）",
+    big: true,
     stage: "hosshoji",
     head: null,
     text: "白河天皇が願って建てた寺。池の中島に八角九重の塔があった。寺の長の呼び名は分かっていない。",
@@ -80,6 +92,7 @@ export const TERAS: readonly Tera[] = [
   {
     capital: "平安京",
     name: "蓮華王院",
+    big: false,
     stage: "sanjusangendo",
     head: null,
     text: "後白河上皇が御所の中に建てた寺。寺の長の呼び名は分かっていない。",
@@ -103,7 +116,11 @@ export function headTitle(t: Tera): string {
 
 /** 寺での立場 0＝僧房に住む・1＝三綱・2＝自分の坊・3＝寺の長（修行の段 n＝1〜16 から） */
 export type TeraTier = 0 | 1 | 2 | 3;
-export const teraTierOf = (n: number): TeraTier => (n >= 16 ? 3 : n >= 8 ? 2 : n >= 7 ? 1 : 0);
+/** 自分の坊を建てられる段（大きな寺は僧綱＝権律師から） */
+export const BO_FROM = { small: 8, big: 11 } as const;
+const boFrom = (big: boolean): number => (big ? BO_FROM.big : BO_FROM.small);
+export const teraTierOf = (n: number, big = false): TeraTier =>
+  n >= 16 ? 3 : n >= boFrom(big) ? 2 : n >= 7 ? 1 : 0;
 
 export const TIER_NAME: Record<TeraTier, string> = {
   0: "僧房に住む",
@@ -118,14 +135,18 @@ export function placeText(tier: TeraTier, t: Tera): string {
     return "僧房の一室に住む。奈良の大寺では、僧は細長い僧房を小部屋に仕切って住み、食堂にそろって食事をした。";
   if (tier === 1) return "三綱の一人として、僧の作法や日々の事務、建物の管理を受け持つ。寺の長の下で寺を回す役目。";
   if (tier === 2)
-    return "寺の中に自分の坊（院）をもつ。平安時代には、身分の高い僧が寺の中に自分の院・坊をもち、弟子や児を置いて暮らした。";
+    return t.big
+      ? "大きな寺の中に自分の坊（院）をもつ。大寺の院は、位の高い僧が弟子や児を置いて暮らす所だった。"
+      : "寺の中に自分の坊（院）をもつ。平安時代には、身分の高い僧が寺の中に自分の院・坊をもち、弟子や児を置いて暮らした。";
   return `${headTitle(t)}として寺を治める。寺の長は、僧綱の僧が兼ねることが多かった。今で言う住職。`;
 }
 
 /** 次に変わること（いちばん上なら null） */
-export function nextTeraText(n: number): string | null {
+export function nextTeraText(n: number, big = false): string | null {
   if (n < 7) return "修行の段が「三綱」になると、寺の役につく。";
-  if (n < 8) return "修行の段が「伝灯大法師位」になると、寺の中に自分の坊をもてる。";
+  if (big && n < BO_FROM.big)
+    return "大きな寺では、修行の段が「権律師（法橋）」になると、寺の中に自分の坊をもてる。";
+  if (n < BO_FROM.small) return "修行の段が「伝灯大法師位」になると、寺の中に自分の坊をもてる。";
   if (n < 16) return "修行の段が「寺の長」になると、この寺の長になる。";
   return null;
 }

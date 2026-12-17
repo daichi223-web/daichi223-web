@@ -1,9 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, nextShugyo, shugyoStepOf, writeShukke } from '@/lib/shugyo';
 import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readPeakTiers } from '@/lib/peakTiers';
 import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
+import { RokujiLine, SUMI, ShiBubble, ShugyoMountain, ShugyoProgress, useRokuji } from '@/components/ranking/ShugyoParts';
+import { readIdleDays } from '@/lib/shugyoLife';
+
+// わが寺の絵は都の地図の部品を読むので、出家した人の画面を開いたときだけ読み込む
+const TeraPicture = lazy(() => import('@/components/ranking/TeraPicture'));
 import {
   BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
   countOf, findOvertakes, readBoardCache, jimokuText, jstMonthDay, type Records, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
@@ -345,45 +350,69 @@ function unsyncedNote(people: readonly { unsynced?: boolean }[]): string {
 function ShugyoView({ score, reload }: { score: number; reload?: () => Promise<void> }) {
   const cur = shugyoStepOf(score);
   const next = nextShugyo(score);
-  let lastGroup = '';
+  const rokuji = useRokuji();
+  const [sel, setSel] = useState(cur.n);
+  // 先生の見本は、休んだ日数を選んで師の小言を見られる
+  const [idle, setIdle] = useState<number | null>(() => (reload ? readIdleDays() : 0));
+  const picked = SHUGYO_STEPS[sel - 1] ?? cur;
   return (
     <section aria-label="修行の道" className="mb-4">
-      <div className="rounded-2xl border-2 px-4 py-3 mb-3" style={{ borderColor: 'var(--rw-primary)', background: 'var(--rw-primary-soft)' }}>
-        <p className="text-[11px] font-bold text-rw-ink-soft">{reload ? '出家して修行中' : '出家した生徒の画面の見本（先生の点数で表示）'}</p>
-        <p className="text-[22px] font-black text-rw-ink leading-tight" style={SERIF}>{cur.name}</p>
+      <div className="rounded-2xl border-2 px-4 py-3 mb-3" style={{ borderColor: SUMI, background: 'var(--rw-paper)' }}>
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-[11px] font-bold text-rw-ink-soft">{reload ? '出家して修行中' : '出家した生徒の画面の見本（先生の点数で表示）'}</p>
+          <span className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-black text-white" style={{ background: SUMI }}>
+            {SHUGYO_GROUP_LABEL[cur.group].replace(/（.*）/, '')}
+          </span>
+        </div>
+        <p className="text-[24px] font-black text-rw-ink leading-tight" style={SERIF}>{cur.name}</p>
         <p className="mt-0.5 text-[12px] text-rw-ink">{cur.note}</p>
-        <p className="mt-1.5 text-[12px] font-bold text-rw-ink">
-          {next ? `次は「${next.step.name}」。あと ${next.need} 点。` : '修行の道をきわめました。'}
-        </p>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-rw-ink-soft">
-          みんなの頑張りには並ばず、ほかの人の画面と記録にも出ません。ホームの位階も修行の段になります。単語を覚えるほど段が上がります（位階と同じ点数）。還俗すると、同じ点数の位階でみんなの頑張りに戻ります。
-        </p>
-        {reload && <ReturnButton reload={reload} />}
-      </div>
-      <ol className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
-        {[...SHUGYO_STEPS].reverse().map((s) => {
-          const head = s.group !== lastGroup ? SHUGYO_GROUP_LABEL[s.group] : null;
-          lastGroup = s.group;
-          const done = s.n < cur.n;
-          const here = s.n === cur.n;
-          return (
-            <li key={s.n}>
-              {head && <p className="px-3 pt-2 pb-1 text-[10.5px] font-black text-rw-ink-soft border-t border-rw-rule first:border-t-0 bg-rw-bg">{head}</p>}
-              <div
-                className="flex items-baseline gap-2 px-3 py-1.5 border-t border-rw-rule text-[12.5px]"
-                style={here ? { background: 'var(--rw-primary-soft)' } : undefined}
+        <ShugyoProgress cur={cur} score={score} next={next} />
+        {next && <p className="mt-1 text-[12px] font-bold text-rw-ink">次は「{next.step.name}」。</p>}
+        <div className="mt-2 border-t border-rw-rule pt-1.5">
+          <RokujiLine r={rokuji} />
+        </div>
+        {!reload && (
+          <div className="mt-2 flex flex-wrap items-center gap-1" role="group" aria-label="見本：休んだ日数">
+            <span className="text-[11px] font-bold text-rw-ink-soft">見本・休んだ日数</span>
+            {[0, 1, 3, 5, 8].map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={idle === d}
+                onClick={() => setIdle(d)}
+                className="min-h-[32px] rounded-full border px-2.5 text-[11.5px] font-black"
+                style={idle === d ? { background: SUMI, color: '#fff', borderColor: SUMI } : { borderColor: 'var(--rw-rule)' }}
               >
-                <span className="w-4 text-center font-black" style={{ color: done || here ? 'var(--rw-primary)' : 'var(--rw-rule)' }}>{done ? '✓' : here ? '▶' : '・'}</span>
-                <span className={`flex-1 font-bold ${done || here ? 'text-rw-ink' : 'text-rw-ink-soft'}`} style={SERIF}>
-                  {s.name}
-                  {here && <span className="ml-1 text-[10px] font-black" style={{ color: 'var(--rw-primary)' }}>いま</span>}
-                </span>
-                <span className="text-[11px] text-rw-ink-soft">{s.minScore}点</span>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+                {d === 0 ? '今日やった' : `${d}日`}
+              </button>
+            ))}
+          </div>
+        )}
+        <ShiBubble idle={idle} />
+      </div>
+      <div className="rounded-2xl border border-rw-rule overflow-hidden">
+        <ShugyoMountain curN={cur.n} sel={sel} onSel={setSel} sky={rokuji.sky} />
+        <div className="px-3.5 py-2.5 bg-rw-paper border-t border-rw-rule" aria-live="polite" data-testid="shugyo-step">
+          <p className="text-[10.5px] font-black text-rw-ink-soft">
+            {picked.n}段目・{SHUGYO_GROUP_LABEL[picked.group]}
+          </p>
+          <p className="text-[17px] font-black leading-tight" style={SERIF}>
+            {picked.name}
+            <span className="ml-2 text-[11px] font-black" style={{ color: SUMI }}>
+              {picked.n === cur.n ? 'いま' : picked.n < cur.n ? '済み' : `あと ${picked.minScore - score} 点`}
+            </span>
+          </p>
+          <p className="mt-0.5 text-[12.5px] leading-relaxed">{picked.note}</p>
+          <p className="mt-0.5 text-[11px] text-rw-ink-soft">{picked.minScore}点から</p>
+        </div>
+      </div>
+      <Suspense fallback={null}>
+        <TeraPicture stepN={cur.n} />
+      </Suspense>
+      <p className="mt-3 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
+        みんなの頑張りには並ばず、ほかの人の画面と記録にも出ません。ホームの位階も修行の段になります。単語を覚えるほど段が上がります（位階と同じ点数）。還俗すると、同じ点数の位階でみんなの頑張りに戻ります。
+      </p>
+      {reload && <ReturnButton reload={reload} />}
       <p className="mt-1.5 px-1 text-[10.5px] leading-relaxed text-rw-ink-soft">
         段は、平安時代の僧の位（伝灯の位）、寺の役（三綱）、僧を取りまとめた僧綱（律師・僧都・僧正）、寺の長をもとにしています。本当は位と役目は別のものですが、ここでは一本の道に並べています。みんなの都の地図では、家の代わりに寺に住めます。
       </p>

@@ -1,0 +1,219 @@
+import { useEffect, useState } from 'react';
+import { FaceAvatar } from '@/components/noble/FaceAvatar';
+import { useChatTeacher } from '@/lib/chatTeacher';
+import { usePortraitTone } from '@/lib/portraitTone';
+import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from '@/lib/teachers';
+import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, type ShugyoStep } from '@/lib/shugyo';
+import { rokujiOf, scoldLevelOf, scoldLine, type Rokuji } from '@/lib/shugyoLife';
+
+// 修行の画面の部品（2026-12-17 ユーザー指示「出家のほうをもっとリッチなUIにしたい」「画像とかあるとよい」
+// 「サボってると先生に怒られるようにしよう」）。決まりは lib/shugyoLife.ts。
+
+export const SUMI = '#5b4a6b';
+const SERIF = { fontFamily: '"Noto Serif JP", "Yu Mincho", serif' };
+
+/** 今の六時（1分ごとに見直す） */
+export function useRokuji(): Rokuji {
+  const now = () => {
+    const d = new Date();
+    return rokujiOf(d.getHours() + d.getMinutes() / 60);
+  };
+  const [r, setR] = useState(now);
+  useEffect(() => {
+    const t = window.setInterval(() => setR(now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  return r;
+}
+
+/** 今の勤行の時刻 */
+export function RokujiLine({ r }: { r: Rokuji }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="text-[12px] leading-relaxed">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="min-h-[32px] text-left">
+        <span className="font-bold text-rw-ink-soft">いまは </span>
+        <span className="text-[15px] font-black" style={{ ...SERIF, color: SUMI }}>
+          {r.name}
+        </span>
+        <span className="ml-1 text-[11px] text-rw-ink-soft">（{r.yomi}）の勤行の時刻 ▾</span>
+      </button>
+      {open && (
+        <p className="mt-0.5 text-[12px] text-rw-ink">
+          {r.text}寺では一昼夜を六つ（晨朝・日中・日没・初夜・中夜・後夜）に分けて、そのたびに経を読んだ。{r.name}は{r.koku}。
+          {r.rei && (
+            <>
+              <br />
+              <span style={SERIF}>「{r.rei.t}」</span>
+              <span className="text-rw-ink-soft">（{r.rei.src}）</span>
+            </>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** 次の段までの進み */
+export function ShugyoProgress({ cur, score, next }: { cur: ShugyoStep; score: number; next: { step: ShugyoStep; need: number } | null }) {
+  const from = cur.minScore;
+  const to = next ? next.step.minScore : from;
+  const pct = next ? Math.max(0, Math.min(1, (score - from) / Math.max(1, to - from))) : 1;
+  return (
+    <div className="mt-2">
+      <div className="flex items-baseline justify-between text-[11px] font-bold text-rw-ink-soft">
+        <span>
+          {SHUGYO_STEPS.length}段のうち {cur.n}段目
+        </span>
+        <span>{next ? `次の段まで あと ${next.need} 点` : '修行の道をきわめた'}</span>
+      </div>
+      <div className="mt-1 h-2.5 rounded-full overflow-hidden" style={{ background: 'rgba(91,74,107,.15)' }} role="progressbar" aria-valuenow={Math.round(pct * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="次の段までの進み">
+        <div className="h-full rounded-full" style={{ width: `${pct * 100}%`, background: SUMI }} />
+      </div>
+    </div>
+  );
+}
+
+/** 師（選んでいる先生）の一言。休むほど叱られる */
+export function ShiBubble({ idle }: { idle: number | null }) {
+  const [teacher] = useChatTeacher();
+  const [tone] = usePortraitTone();
+  if (!TEACHER_VOICE_ENABLED || idle === null) return null;
+  const lv = scoldLevelOf(idle);
+  const t = TEACHERS[teacher];
+  const seed = new Date().getDate();
+  const angry = lv >= 2;
+  return (
+    <div className="mt-3 flex items-start gap-2" data-testid="shugyo-shi">
+      <div className="relative shrink-0 mt-4">
+        <FaceAvatar src={teacherImage(teacher, tone)} size={40} alt={t.name} />
+        {angry && (
+          <span
+            className="absolute -right-2 -top-2 rounded-full px-1 text-[11px] font-black text-white leading-[18px]"
+            style={{ background: lv >= 4 ? '#a3241b' : '#c0563d' }}
+            aria-hidden
+          >
+            {lv >= 4 ? '喝' : '怒'}
+          </span>
+        )}
+      </div>
+      <div className="min-w-0">
+        <p className="text-[10.5px] font-bold text-rw-ink-soft">師・{t.name}</p>
+        <p
+          className="mt-0.5 rounded-2xl rounded-tl-md border px-3 py-2 text-[13px] leading-relaxed"
+          style={
+            angry
+              ? { borderColor: '#c0563d', background: '#fbece7', color: '#7a2a1c', fontWeight: lv >= 4 ? 900 : 700 }
+              : { borderColor: 'var(--rw-rule)', background: 'var(--rw-paper)' }
+          }
+        >
+          {scoldLine(idle, seed)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const SKY: Record<Rokuji['sky'], [string, string]> = {
+  dawn: ['#f3c9a4', '#d6e4ee'],
+  day: ['#bcdcf1', '#e7f1f6'],
+  dusk: ['#8a6fa0', '#f0b27a'],
+  night: ['#141c33', '#33405f'],
+};
+const NODE_Y = (i: number) => 405 - i * 22;
+const NODE_X = (i: number) => 170 + 88 * Math.sin(i * 0.85);
+
+/** 山道の絵：16段を山の上の寺へ登る道に並べる。押すとその段の説明 */
+export function ShugyoMountain({ curN, sel, onSel, sky }: { curN: number; sel: number; onSel: (n: number) => void; sky: Rokuji['sky'] }) {
+  const pts = SHUGYO_STEPS.map((s, i) => ({ s, x: NODE_X(i), y: NODE_Y(i) }));
+  const line = (to: number) => pts.slice(0, to).map((p) => `${p.x},${p.y}`).join(' ');
+  const night = sky === 'night';
+  const [top, bottom] = SKY[sky];
+  let last = '';
+  return (
+    <svg viewBox="0 0 340 430" className="w-full h-auto block" role="group" aria-label="修行の山道">
+      <defs>
+        <linearGradient id="shugyo-sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor={top} />
+          <stop offset="1" stopColor={bottom} />
+        </linearGradient>
+      </defs>
+      <rect width="340" height="430" fill="url(#shugyo-sky)" />
+      {night ? (
+        <g fill="#fff">
+          <circle cx="282" cy="46" r="15" fill="#f6efc9" />
+          <circle cx="276" cy="42" r="13" fill={top} />
+          {[[40, 30], [90, 70], [210, 24], [310, 110], [24, 120], [150, 50]].map(([x, y]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="1.3" opacity=".8" />
+          ))}
+        </g>
+      ) : (
+        <circle cx="282" cy="52" r="16" fill={sky === 'dusk' ? '#f7a15f' : '#fff3c4'} opacity=".95" />
+      )}
+      <polygon points="-10,430 60,250 120,170 170,40 225,150 290,230 350,300 350,430" fill={night ? '#2f4436' : '#7f9d6c'} />
+      <polygon points="-10,430 30,330 90,290 150,300 210,260 270,300 350,280 350,430" fill={night ? '#26392d' : '#6a8a5c'} />
+      {[[40, 360], [300, 340], [64, 300], [262, 250], [118, 220]].map(([x, y]) => (
+        <g key={`p${x}`} transform={`translate(${x} ${y})`} fill={night ? '#1d2c22' : '#3f6146'}>
+          <polygon points="0,-22 -10,0 10,0" />
+          <polygon points="0,-14 -12,6 12,6" />
+          <rect x="-1.5" y="6" width="3" height="6" fill="#5a4630" />
+        </g>
+      ))}
+      {night && <rect width="340" height="430" fill="#0b1020" opacity=".18" />}
+      {/* 山の上の寺 */}
+      <g transform={`translate(${pts[15].x} ${pts[15].y - 16})`}>
+        <rect x="-22" y="-14" width="44" height="14" fill="#b9472f" />
+        <polygon points="-32,-14 0,-32 32,-14" fill="#3b3b44" />
+        <rect x="-6" y="-9" width="12" height="9" fill={night ? '#f5d77a' : '#4a2c22'} />
+      </g>
+      <polyline points={line(pts.length)} fill="none" stroke={night ? '#8d7b60' : '#d9c39a'} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+      <polyline points={line(curN)} fill="none" stroke={SUMI} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      {pts.map(({ s, x, y }) => {
+        const head = s.group !== last;
+        last = s.group;
+        const done = s.n < curN;
+        const here = s.n === curN;
+        const picked = s.n === sel;
+        const right = x < 170;
+        return (
+          <g
+            key={s.n}
+            role="button"
+            tabIndex={0}
+            aria-label={`${s.n}段目 ${s.name}${here ? '（いま）' : done ? '（済み）' : ''}`}
+            aria-pressed={picked}
+            onClick={() => onSel(s.n)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onSel(s.n);
+              }
+            }}
+            style={{ cursor: 'pointer', outline: 'none' }}
+          >
+            <circle cx={x} cy={y} r="16" fill="transparent" />
+            {head && (
+              <text x={right ? x + 16 : x - 16} y={y + 4} textAnchor={right ? 'start' : 'end'} fontSize="10.5" fontWeight="900" fill={night ? '#e9e4f2' : '#2b2433'} stroke={night ? '#141c33' : '#f7f3ea'} strokeWidth="3" paintOrder="stroke">
+                {SHUGYO_GROUP_LABEL[s.group].replace(/（.*）/, '')}
+              </text>
+            )}
+            <circle cx={x} cy={y} r={picked ? 9 : 7} fill={done || here ? SUMI : '#f7f3ea'} stroke={picked ? '#cfa548' : SUMI} strokeWidth={picked ? 3 : 2} />
+            {done && <path d={`M${x - 3.2} ${y} l2.3 2.4 l4.2 -4.6`} stroke="#fff" strokeWidth="1.8" fill="none" />}
+          </g>
+        );
+      })}
+      {/* いまいる所の僧 */}
+      {(() => {
+        const p = pts[curN - 1];
+        return (
+          <g transform={`translate(${p.x} ${p.y - 12})`} pointerEvents="none" aria-hidden>
+            <ellipse cx="0" cy="11" rx="9" ry="2.5" fill="#000" opacity=".2" />
+            <path d="M-8 10 L-5 -6 Q0 -9 5 -6 L8 10 Z" fill={SUMI} />
+            <path d="M-5 -6 L2 9 L5 -6" fill="#8c6a3c" opacity=".9" />
+            <circle cx="0" cy="-11" r="5" fill="#f1d9b5" stroke="#6b5440" strokeWidth=".8" />
+          </g>
+        );
+      })()}
+    </svg>
+  );
+}

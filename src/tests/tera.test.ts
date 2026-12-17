@@ -36,4 +36,14 @@ describe('出家した人が住む寺', () => {
     expect(SHUGYO_STEPS[teraTierOf(16) === 3 ? 15 : 0].name).toBe('寺の長');
     expect(nextTeraText(16)).toBeNull();
   });
+  it('大きな寺（国の大寺・御願寺）は、自分の坊を僧綱（権律師）から', () => {
+    expect(TERAS.filter((t) => t.big).map((t) => t.name)).toEqual(['東大寺', '興福寺', '東寺', '西寺', '法勝寺（白河）']);
+    expect(SHUGYO_STEPS[10].name).toBe('権律師（法橋）');
+    expect(teraTierOf(8, true)).toBe(1);
+    expect(teraTierOf(10, true)).toBe(1);
+    expect(teraTierOf(11, true)).toBe(2);
+    expect(teraTierOf(16, true)).toBe(3);
+    expect(nextTeraText(9, true)).toContain('権律師');
+    expect(nextTeraText(9, false)).toContain('寺の長');
+  });
 });
