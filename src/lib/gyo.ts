@@ -11,9 +11,10 @@
  *   読経＝読解テストで15問正解、写経＝記述で10問正解。
  * - 出家しているあいだだけ数える。端末に置き、進みはサーバーにも控える（ranking.ts の maybeSyncShugyo）。
  *   控えは、教員の画面と、ほかの端末で続きから始めるとき（mergeSaved）に使う。端末とサーバーで違うときは、
- *   やり遂げた数は大きい方、挑んでいる修行と進みは番号（rev）の大きい方を残す。前の段の分（mae）はサーバーが1度だけ決める。
+ *   やり遂げた数は大きい方、挑んでいる修行と進みは進んでいる方（gyoAhead.ts）を残す。前の段の分（mae）はサーバーが1度だけ決める。
  * learningEvents.ts から呼ぶので、重いデータを import しない。
  */
+import { isAhead } from './gyoAhead';
 import { STORAGE_KEYS } from './storageKeys';
 import { DAILY_MIN } from './teacherBondDays';
 
@@ -72,11 +73,11 @@ export const RYUGI_PASS = 8;
 type Count = Record<GyoKind, number>;
 export type GyoDone = { k: GyoKind | 'mae'; at: string };
 export type GyoState = {
-  /** 答えるたび・修行を選ぶたびに1つ増える番号。端末を2台使うとき、どちらが進んでいるかを見分ける */
+  /** 修行が1つ進むたび・選ぶたびに1つ増える番号。端末を2台使うとき、どちらが進んでいるかを見分ける（関係のない答えでは増えない） */
   rev: number;
-  /** これまでの数（安居＝お勤めの日・竪義＝及第の回数・読経・写経＝正解の数） */
+  /** これまでの数（挑んでいる修行の分だけ増える。安居＝お勤めの日・竪義＝及第の回数・読経・写経＝正解の数） */
   cnt: Count;
-  /** その日の問題数（お勤めの日を数える） */
+  /** 安居：最後に答えた日と、その日の問題数（10問で1日ぶん。それより多くは数えない） */
   day: string;
   dayN: number;
   /** 挑んでいる修行。from＝挑んだときの数 */
@@ -159,42 +160,47 @@ export function settleGyo(s: GyoState, now: Date): GyoState {
   return { ...s, done: [...s.done, { k: s.cur.k, at: now.toISOString() }], cur: null, exam: null };
 }
 
-/** 1つの答えを数える（純関数）。出家していないとき・記録が無いときは呼ばない */
-export function countAnswer(
-  s0: GyoState,
-  a: { correct?: boolean; format?: string; targetType: string; retry?: boolean },
-  now: Date,
-): GyoState {
-  const s: GyoState = { ...s0, rev: s0.rev + 1, cnt: { ...s0.cnt } };
-  const today = dayKey(now);
-  s.dayN = s.day === today ? s.dayN + 1 : 1;
-  s.day = today;
-  if (s.dayN === DAILY_MIN) s.cnt.ango += 1;
-  const ok = a.correct === true && !a.retry;
-  if (ok && a.targetType === 'readq') s.cnt.dokkyo += 1;
-  if (ok && typeof a.format === 'string' && a.format.endsWith('-writing')) s.cnt.shakyo += 1;
-  if (s.cur?.k === 'ryugi' && typeof a.correct === 'boolean' && !a.retry) {
-    const e = { n: (s.exam?.n ?? 0) + 1, ok: (s.exam?.ok ?? 0) + (a.correct ? 1 : 0) };
-    if (e.n >= RYUGI_N) {
-      const pass = e.ok >= RYUGI_PASS;
-      if (pass) s.cnt.ryugi += 1;
-      s.lastExam = { ok: e.ok, pass, at: now.toISOString() };
-      s.exam = null;
-    } else s.exam = e;
+/** retry＝解説を見たあとの答え直し（「もう一度」） */
+type Answer = { correct?: boolean; format?: string; targetType: string; retry?: boolean };
+
+/**
+ * 1つの答えを数える（純関数）。挑んでいる修行が進んだときだけ新しい記録を返し、関係のない答えなら同じものを返す。
+ * 番号（rev）を答えた数ではなく進んだ数で増やすのは、ほかの問題をたくさん解いた端末が、もう1台で進めた修行を消さないようにするため。
+ * 安居の10問に届く前は、番号を変えずにその日の問題数だけを増やす
+ */
+export function countAnswer(s: GyoState, a: Answer, now: Date): GyoState {
+  const k = s.cur?.k;
+  const step = (more: Partial<GyoState>, done: boolean): GyoState =>
+    settleGyo({ ...s, ...more, rev: s.rev + 1, cnt: k && done ? { ...s.cnt, [k]: s.cnt[k] + 1 } : s.cnt }, now);
+  if (k === 'ango') {
+    const day = dayKey(now);
+    const dayN = s.day === day ? s.dayN + 1 : 1;
+    if (dayN > DAILY_MIN) return s;
+    return dayN === DAILY_MIN ? step({ day, dayN }, true) : { ...s, day, dayN };
   }
-  return settleGyo(s, now);
+  if (!k || a.retry || typeof a.correct !== 'boolean') return s;
+  if (k === 'ryugi') {
+    const e = { n: (s.exam?.n ?? 0) + 1, ok: (s.exam?.ok ?? 0) + (a.correct ? 1 : 0) };
+    if (e.n < RYUGI_N) return step({ exam: e }, false);
+    const pass = e.ok >= RYUGI_PASS;
+    return step({ exam: null, lastExam: { ok: e.ok, pass, at: now.toISOString() } }, pass);
+  }
+  const mine = k === 'dokkyo' ? a.targetType === 'readq' : !!a.format?.endsWith('-writing');
+  return a.correct && mine ? step({}, true) : s;
 }
 
-/** 答えるたびに（learningEvents.ts の logEvent の answer） */
-export function noteGyoAnswer(a: { correct?: boolean; format?: string; targetType: string; retry?: boolean }, now: Date = new Date()): void {
+/** 答えるたびに（learningEvents.ts の logEvent の answer）。修行が進んだら true */
+export function noteGyoAnswer(a: Answer, now: Date = new Date()): boolean {
   try {
-    if (localStorage.getItem(STORAGE_KEYS.rankingShukke) !== '1') return;
+    if (localStorage.getItem(STORAGE_KEYS.rankingShukke) !== '1') return false;
     // 記録が無い＝サーバーの控えがまだ届いていない。届くまで数えない
     const s = readGyo();
-    if (!s) return;
-    writeGyo(countAnswer(s, a, now));
+    const next = s && countAnswer(s, a, now);
+    if (!next || next === s) return false;
+    writeGyo(next);
+    return true;
   } catch {
-    /* 数えられなくても学習は止めない */
+    return false; // 数えられなくても学習は止めない
   }
 }
 
@@ -218,7 +224,7 @@ export type GyoReport = {
   prog: number;
   goal: number;
   ok: number;
-  /** 最後に答えた日と、その日の問題数（安居の「1日10問」を、ほかの端末でも続きから数える） */
+  /** 安居：最後に答えた日と、その日の問題数（「1日10問」を、ほかの端末でも続きから数える） */
   day: string;
   dayN: number;
   done: Record<GyoKind | 'mae', number>;
@@ -237,7 +243,7 @@ export const savedKey = (r: GyoSaved): string =>
 /**
  * 端末の記録に、サーバーの控えを合わせる（純関数）。
  * - やり遂げた数は、種類ごとに大きい方＝減らさない。前の段の分（mae）だけは、控えの数にする
- * - 挑んでいる修行と進みは、控えの方が進んでいれば（rev が大きい）控えの続きから。そうでなければ端末のまま
+ * - 挑んでいる修行と進みは、控えの方が進んでいれば（gyoAhead.ts）控えの続きから。そうでなければ端末のまま
  * 変わらなければ同じものを返す
  */
 export function mergeSaved(s: GyoState | null, saved: GyoSaved): GyoState {
@@ -256,14 +262,13 @@ export function mergeSaved(s: GyoState | null, saved: GyoSaved): GyoState {
           return [...mine, ...Array.from({ length: want[k] - mine.length }, (): GyoDone => ({ k, at: '' }))];
         }),
       };
-  if (num(saved.rev) <= base.rev) return next;
+  const mark = { rev: num(saved.rev), day: typeof saved.day === 'string' ? saved.day : '', dayN: num(saved.dayN) };
+  if (!isAhead(mark, base)) return next;
   const k = isKind(saved.cur) ? saved.cur : null;
   const n = k ? Math.min(num(saved.prog), (k === 'ryugi' ? RYUGI_N : GYO[k].goal) - 1) : 0;
   return {
     ...next,
-    rev: num(saved.rev),
-    day: typeof saved.day === 'string' ? saved.day : '',
-    dayN: num(saved.dayN),
+    ...mark,
     cnt: k && k !== 'ryugi' ? { ...next.cnt, [k]: n } : next.cnt,
     cur: k ? { k, from: k === 'ryugi' ? next.cnt.ryugi : 0, at: '' } : null,
     exam: k === 'ryugi' ? { n, ok: Math.min(num(saved.ok), n) } : null,

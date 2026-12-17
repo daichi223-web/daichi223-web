@@ -94,9 +94,9 @@ export function logEvent(e: LearningEvent): void {
     if (!e.targetId) return;
     // 先生との親しさの日数（端末だけ。お試しでも数える）。読解テストは教材の先生が答えるので ReadingTest.tsx で数える
     if (e.action === 'answer' && e.targetType !== 'readq') noteBondAnswer();
-    // 出家している人の修行（安居・竪義・読経・写経。lib/gyo.ts）。読解テストも数える
-    if (e.action === 'answer')
-      noteGyoAnswer({ correct: e.correct, format: e.format, targetType: e.targetType, retry: isRepeat(e) });
+    // 出家している人の修行（安居・竪義・読経・写経。lib/gyo.ts）。読解テストも数える。進んだら、どの画面からでもその場で控える
+    if (e.action === 'answer' && noteGyoAnswer({ correct: e.correct, format: e.format, targetType: e.targetType, retry: isRepeat(e) }))
+      void import('./ranking').then((m) => m.maybeSyncShugyo()).catch(() => {});
     // お試し（ゲスト）の端末では分析用の記録を送らない（2026-11-13 ユーザー指示。lib/guest.ts）
     if (isGuest()) return;
     const now = Date.now();

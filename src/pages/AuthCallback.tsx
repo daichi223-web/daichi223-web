@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
-import { clearRankingLocal } from '@/lib/auth';
+import { clearRankingLocal, loadShukke } from '@/lib/auth';
 
 // マジックリンク／確認メールの着地点。
 // supabase-js が URL（#access_token=… または ?code=…）からセッションを復元するのを待って、
@@ -24,7 +24,10 @@ export default function AuthCallback() {
     const finish = (linked: boolean) => {
       if (done) return;
       done = true;
-      if (linked) clearRankingLocal(); // 前の人が使っていた端末でリンクを開いたとき
+      if (linked) {
+        clearRankingLocal(); // 前の人が使っていた端末でリンクを開いたとき
+        void loadShukke();
+      }
       navigate(linked ? '/account?linked=1' : '/account', { replace: true });
     };
 

@@ -96,6 +96,7 @@ export async function signInWithPassword(email: string, password: string): Promi
   if (error) return { ok: false, message: humanize(error.message) };
   clearProfileCache(); // 別人のプロフィールを引きずらない
   clearRankingLocal();
+  void loadShukke();
   return { ok: true };
 }
 
@@ -120,16 +121,30 @@ export async function changePassword(password: string): Promise<AuthResult> {
   return { ok: true };
 }
 
-/** 共用PCで次の人に前の人のランキング・出家の印・修行の記録を出さない（修行の記録はサーバーの控えから戻る） */
+/** 共用PCで次の人に前の人のランキング・参加できない印・出家の印・修行の記録を引き継がない（修行の記録はサーバーの控えから戻る） */
 export function clearRankingLocal(): void {
   try {
     localStorage.removeItem(STORAGE_KEYS.rankingBoardCache);
     localStorage.removeItem(STORAGE_KEYS.rankingHomeSummary);
+    localStorage.removeItem(STORAGE_KEYS.rankingIneligible);
     localStorage.removeItem(STORAGE_KEYS.rankingShukke);
     localStorage.removeItem(STORAGE_KEYS.rankingShugyoSent);
     localStorage.removeItem(STORAGE_KEYS.shugyoGyo);
   } catch {
     // 消せなくても続ける
+  }
+}
+
+/** ログインした人が出家しているかと、修行の控えを読んでおく（ホームを通らずに教材や文法の問題へ入っても、答えを修行に数えられるように） */
+export async function loadShukke(): Promise<void> {
+  try {
+    const [{ fetchHomeSummary }, { writeShukke }] = await Promise.all([import('./ranking'), import('./shugyo')]);
+    const s = await fetchHomeSummary();
+    if (s?.kind === 'student') writeShukke(s.shukke, s.shugyo);
+    // 組・番号の登録がまだの人。「出せない」とは覚えない（登録したあと、ホームですぐ読み直せるように）
+    if (!s) localStorage.removeItem(STORAGE_KEYS.rankingHomeSummary);
+  } catch {
+    // 読めなければ、ホームを開いたときに
   }
 }
 

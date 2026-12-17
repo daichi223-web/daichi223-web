@@ -53,6 +53,15 @@ describe('修行（自分で選んでやり遂げる）', () => {
       expect(gyoProgress(answer(s, 30, word(true)))).toBe(1); // 同じ日は1日ぶんだけ
     }
   });
+  it('安居：選び直すと、その日の途中の問題数も0から。やり遂げた日に続けて選んでも、選んでから10問で1日', () => {
+    let s = answer(startGyo(emptyGyo(), 'ango'), 6, word(true));
+    s = answer(startGyo(startGyo(s, 'shakyo'), 'ango'), 4, word(true));
+    expect(gyoProgress(s)).toBe(0);
+    for (let d = 17; d <= 21; d++) s = answer(s, 10, word(true), day(d));
+    expect(doneCounts(s).ango).toBe(1);
+    s = answer(startGyo(s, 'ango'), 10, word(true), day(21));
+    expect(gyoProgress(s)).toBe(1);
+  });
   it('竪義：挑んでから10問で8問以上なら及第、7問なら落第して次の10問で受け直し', () => {
     let s = startGyo(emptyGyo(), 'ryugi');
     s = answer(s, 7, word(true));
@@ -78,6 +87,17 @@ describe('修行（自分で選んでやり遂げる）', () => {
     s = answer(s, 3, { targetType: 'word', format: 'meaning-choice', correct: true });
     expect(gyoProgress(s)).toBe(9);
   });
+  it('挑んでいる修行に関係のない答えでは、何も変わらない（番号も増えない）', () => {
+    const writing = { targetType: 'word', format: 'meaning-writing', correct: true };
+    const reading = { targetType: 'readq', correct: true };
+    const same = (s: GyoState, ...as: Parameters<typeof countAnswer>[1][]) => as.forEach((a) => expect(countAnswer(s, a, day(17)), JSON.stringify(a)).toBe(s));
+    same(emptyGyo(), word(true), word(false), writing, reading);
+    same(startGyo(emptyGyo(), 'shakyo'), word(true), reading, { ...writing, correct: false }, { ...writing, retry: true }, { ...writing, correct: undefined });
+    same(startGyo(emptyGyo(), 'dokkyo'), word(true), writing, { ...reading, correct: false }, { ...reading, retry: true });
+    same(startGyo(emptyGyo(), 'ryugi'), { ...word(true), retry: true }, { ...word(true), correct: undefined });
+    // 安居は、その日の10問が済んだら次の日まで動かない
+    same(answer(startGyo(emptyGyo(), 'ango'), 10, word(false)), word(true), writing, reading);
+  });
   it('竪義の10問にも、もう一度の問題は数えない', () => {
     let s = answer(startGyo(emptyGyo(), 'ryugi'), 4, word(true));
     s = answer(s, 5, { ...word(true), retry: true });
@@ -101,12 +121,15 @@ describe('修行（自分で選んでやり遂げる）', () => {
     s = answer(startGyo(emptyGyo(), 'ango'), 10, word(true));
     expect(gyoView(s)).toEqual({ n: 1, goal: 5, unit: '日' });
   });
-  it('サーバーに送る中身は、番号・種類・数と最後に答えた日だけで、検査を通っても変わらない', () => {
+  it('サーバーに送る中身は、番号・種類・数と（安居だけ）答えた日だけで、検査を通っても変わらない', () => {
     let s = startGyo(emptyGyo(), 'shakyo');
     s = answer(s, 3, { targetType: 'word', format: 'meaning-writing', correct: true });
     const r = reportOf(s);
-    expect(r).toEqual({ rev: 4, cur: 'shakyo', prog: 3, goal: 10, ok: 0, day: '2026-12-17', dayN: 3, done: { ango: 0, ryugi: 0, dokkyo: 0, shakyo: 0, mae: 0 } });
+    expect(r).toEqual({ rev: 4, cur: 'shakyo', prog: 3, goal: 10, ok: 0, day: '', dayN: 0, done: { ango: 0, ryugi: 0, dokkyo: 0, shakyo: 0, mae: 0 } });
     expect(validateShugyo({ shugyo: r })).toEqual({ ok: true, value: r });
+    const a = reportOf(answer(startGyo(s, 'ango'), 13, word(true)));
+    expect(a).toEqual({ rev: 6, cur: 'ango', prog: 1, goal: 5, ok: 0, day: '2026-12-17', dayN: 10, done: r.done });
+    expect(validateShugyo({ shugyo: a })).toEqual({ ok: true, value: a });
     expect(validateShugyo({ shugyo: { ...r, cur: 'x' } }).ok).toBe(false);
     expect(validateShugyo({ shugyo: { ...r, rev: -1 } }).ok).toBe(false);
     expect(validateShugyo({ shugyo: {} }).ok).toBe(false);
@@ -166,6 +189,46 @@ describe('端末を2台使う（端末の mergeSaved・サーバーの mergeShug
     expect(db).toMatchObject({ cur: 'ango', prog: 3, done: { ango: 1, shakyo: 1 } });
     expect(gyoView(phone)).toEqual({ n: 3, goal: 5, unit: '日' });
   });
+  it('もう1台で関係のない問題をたくさん解いていても（まだ送っていなくても）、進めた修行は消えない', () => {
+    for (const known of [false, true]) {
+      // known＝iPad も写経を選んだところまでは知っている
+      const start = known ? startGyo(emptyGyo(), 'shakyo') : emptyGyo();
+      const ipad = answer(mergeSaved(null, reportOf(start)), 30, word(true));
+      const phone = answer(known ? mergeSaved(null, reportOf(start)) : startGyo(emptyGyo(), 'shakyo'), 6, writing);
+      let [db] = sync(reportOf(start), phone);
+      let mine: GyoState;
+      [db, mine] = sync(db, ipad);
+      expect(db).toMatchObject({ cur: 'shakyo', prog: 6 });
+      expect(gyoView(mine)).toEqual({ n: 6, goal: 10, unit: '問' });
+    }
+  });
+  it('安居：1日にたくさん答えた端末ではなく、お勤めの日の多い端末が残る（送る順によらない）', () => {
+    const start = reportOf(startGyo(emptyGyo(), 'ango'));
+    let many = mergeSaved(null, start);
+    for (let d = 1; d <= 3; d++) many = answer(many, 10, word(true), day(d));
+    const once = answer(mergeSaved(null, start), 60, word(true), day(4));
+    for (const [a, b] of [[many, once], [once, many]]) {
+      let [db] = sync(start, a);
+      [db] = sync(db, b);
+      expect(db).toMatchObject({ cur: 'ango', prog: 3 });
+    }
+  });
+  it('安居：その日の途中の問題数も引き継ぐ（電話で6問、同じ日に学校で4問で1日ぶん）。番号が同じなら多い方・後の日', () => {
+    const start = reportOf(startGyo(emptyGyo(), 'ango'));
+    let school = answer(mergeSaved(null, start), 2, word(true)); // もう2問答えてあった
+    let [db] = sync(start, school);
+    let phone: GyoState;
+    [db, phone] = sync(db, answer(mergeSaved(null, start), 6, word(true)));
+    expect(db).toMatchObject({ prog: 0, dayN: 6 });
+    [db, school] = sync(db, school);
+    expect(school.dayN).toBe(6);
+    expect(gyoProgress(answer(school, 3, word(true)))).toBe(0);
+    expect(gyoProgress(answer(school, 4, word(true)))).toBe(1);
+    // 次の日の1問は、前の日の6問より新しい
+    [db] = sync(db, answer(phone, 1, word(true), day(18)));
+    expect(db).toMatchObject({ day: '2026-12-18', dayN: 1 });
+    expect(sync(db, school)[0]).toMatchObject({ day: '2026-12-18', dayN: 1 });
+  });
   it('前に読んだ古い控えが後から届いても、端末の新しい進みは戻らない', () => {
     const old = reportOf(answer(startGyo(emptyGyo(), 'shakyo'), 6, writing));
     let s = answer(mergeSaved(null, old), 2, writing);
@@ -174,7 +237,7 @@ describe('端末を2台使う（端末の mergeSaved・サーバーの mergeShug
     expect(mergeSaved(s, old)).toBe(s);
     expect(doneCounts(s).shakyo).toBe(1);
   });
-  it('2台で別々に進めてしまったときも、やり遂げた数は減らず、答えた数の多い方の修行が残る', () => {
+  it('2台で別々に進めてしまったときも、やり遂げた数は減らず、進んだ数の多い方の修行が残る', () => {
     const start = reportOf(startGyo(emptyGyo(), 'shakyo'));
     const a = answer(mergeSaved(null, start), 10, writing); // 写経をやり遂げた
     const b = answer(startGyo(mergeSaved(null, start), 'dokkyo'), 12, reading); // もう1台では読経に替えて12問
@@ -224,9 +287,10 @@ describe('端末の記録', () => {
     beginShugyo();
     writeShukke(true);
     writeGyo(startGyo(readGyo()!, 'shakyo'));
-    for (let i = 0; i < 4; i++) noteGyoAnswer(writing);
+    for (let i = 0; i < 4; i++) expect(noteGyoAnswer(writing)).toBe(true);
+    expect(noteGyoAnswer(word(true))).toBe(false); // 写経に関係のない答え
     writeShukke(false);
-    for (let i = 0; i < 4; i++) noteGyoAnswer(writing);
+    for (let i = 0; i < 4; i++) expect(noteGyoAnswer(writing)).toBe(false);
     expect(gyoProgress(readGyo()!)).toBe(4);
     beginShugyo();
     writeShukke(true);
@@ -249,6 +313,9 @@ describe('端末の記録', () => {
     const same = () => savedKey(reportOf(readGyo()!)) === localStorage.getItem('kobun.ranking.shugyoSent');
     writeShukke(true, startShugyo(2));
     expect(same()).toBe(true);
+    noteGyoAnswer(writing); // まだ修行を選んでいない
+    expect(same()).toBe(true);
+    writeGyo(startGyo(readGyo()!, 'shakyo'));
     noteGyoAnswer(writing);
     expect(same()).toBe(false);
     // DB から戻ると鍵の並びが変わるが、中身が同じなら同じとみなす

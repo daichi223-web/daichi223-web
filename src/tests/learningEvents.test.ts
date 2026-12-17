@@ -19,8 +19,9 @@ vi.mock('../lib/supabase', () => ({ supabase: {
 } }));
 
 /** 出家している人の修行（lib/gyo.ts）に渡した答え */
-const gyo = vi.hoisted(() => ({ last: null as null | { retry?: boolean } }));
-vi.mock('../lib/gyo', () => ({ noteGyoAnswer: (a: { retry?: boolean }) => void (gyo.last = a) }));
+const gyo = vi.hoisted(() => ({ last: null as null | { retry?: boolean }, moved: false, sent: 0 }));
+vi.mock('../lib/gyo', () => ({ noteGyoAnswer: (a: { retry?: boolean }) => ((gyo.last = a), gyo.moved) }));
+vi.mock('../lib/ranking', () => ({ maybeSyncShugyo: async () => void gyo.sent++ }));
 
 const load = async () => {
   vi.resetModules();
@@ -61,6 +62,23 @@ describe('学習の出来事の記録', () => {
     expect([isRetry('drill', { role: 'main' }), isRetry('drill', { role: 'support' }), isRetry('drill', { role: 'retry' })]).toEqual([false, false, true]);
     expect([isRetry('shikibetsu', { attempt: 1 }), isRetry('shikibetsu', { attempt: 2 })]).toEqual([false, true]);
     expect([isRetry('term', { attempt: 0 }), isRetry('term', { attempt: 1 })]).toEqual([false, true]);
+  });
+
+  it('修行が進んだ答えのときだけ、その場でサーバーに控える（どの画面でも。閲覧は数えない）', async () => {
+    const { logEvent, flushEvents } = await load();
+    vi.useRealTimers();
+    const log = async (action: 'answer' | 'view', moved: boolean) => {
+      Object.assign(gyo, { last: null, moved, sent: 0 });
+      logEvent({ area: 'text', action, targetType: 'readq', targetId: 'x', correct: true });
+      if (action === 'answer' && moved) await vi.waitFor(() => expect(gyo.sent).toBeGreaterThan(0));
+      await new Promise((r) => setTimeout(r, 30));
+      return { counted: gyo.last !== null, sent: gyo.sent };
+    };
+    expect(await log('answer', true)).toEqual({ counted: true, sent: 1 });
+    expect(await log('answer', false)).toEqual({ counted: true, sent: 0 }); // 修行に関係のない答え
+    expect(await log('view', true)).toEqual({ counted: false, sent: 0 });
+    gyo.moved = false;
+    await flushEvents();
   });
 
   it('問いを出してからの応答時間が回答に付く', async () => {

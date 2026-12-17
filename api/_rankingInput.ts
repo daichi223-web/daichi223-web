@@ -7,6 +7,7 @@
 import { STAGES, effectiveStage } from "../src/lib/nobleData.js";
 import { KANSHOKU_STAGE_POSTS, ZURYO_POSTS } from "../src/lib/kanshokuData.js";
 import { checkNickname, HISTORY_FROM_MS, RANK_SCORE_MAX } from "../src/lib/rankingRules.js";
+import { isAhead } from "../src/lib/gyoAhead.js";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -224,11 +225,11 @@ export const startShugyo = (mae = 0): ShugyoInput => readShugyo({ done: { mae } 
 
 /**
  * 前の控えに、端末から届いた進みを合わせる（端末を2台使う人のため。端末側の mergeSaved と同じ決まり）：
- * やり遂げた数は種類ごとに大きい方、挑んでいる修行と進みは番号（rev）の大きい方。mae は控えのまま（端末の言う数は使わない）
+ * やり遂げた数は種類ごとに大きい方、挑んでいる修行と進みは進んでいる方（gyoAhead.ts）。mae は控えのまま（端末の言う数は使わない）
  */
 export function mergeShugyo(saved: unknown, next: ShugyoInput): ShugyoInput {
   const prev = readShugyo(saved);
   const done = { ...prev.done };
   for (const k of SHUGYO_KINDS) done[k] = Math.max(prev.done[k], next.done[k]);
-  return { ...(next.rev >= prev.rev ? next : prev), done };
+  return { ...(isAhead(prev, next) ? prev : next), done };
 }
