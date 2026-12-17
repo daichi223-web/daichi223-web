@@ -16,6 +16,7 @@ import { isGuest } from './guest';
 import { readChatTeacher } from './chatTeacher';
 import { applyPastBonds, applyPastBondsFromDevice, pastBondsPending } from './teacherBond';
 import type { PastBond } from './teacherBondDays';
+import { adoptSaved, readGyo, reportOf, savedKey, type GyoSaved } from './gyo';
 
 export { checkNickname, weekStartJst, NICKNAME_MAX } from './rankingRules';
 
@@ -61,7 +62,14 @@ export function classNumberLabel(p: { cls?: number | null; num?: number | null }
 }
 
 /** named = 自分でニックネームを入れた（false なら nickname は「匿名 N」） */
-export type RankMe = RankPerson & { named: boolean; visible: boolean; hiddenByTeacher: boolean };
+export type RankMe = RankPerson & {
+  named: boolean;
+  /** false＝出家している（本人だけが変えられる。先生の非表示とは別） */
+  visible: boolean;
+  hiddenByTeacher: boolean;
+  /** 出家している人だけ：サーバーに控えてある修行の進み（lib/gyo.ts の mergeSaved） */
+  shugyo?: GyoSaved | null;
+};
 
 /** 週間・月間の上位10人の記録（start＝期間の始まりの JST の日付 "YYYY-MM-DD"。新しい順） */
 export type RecordRow = { place: number; name: string; correct: number; mine: boolean };
@@ -178,7 +186,7 @@ export function readBoardCache(grade?: number): Board | null {
 // 生徒＝自分の代の京都と自分の今週の数。先生＝自分の学校の1〜3年の代の京都（2026-12-15 ユーザー「先生には見えない？」「みたい。」）
 export type HomeCohort = { entryYear: number; grade: number; kyoto: KyotoTally };
 export type HomeSummary =
-  | { kind: 'student'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean }
+  | { kind: 'student'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean; shugyo?: GyoSaved | null }
   | { kind: 'teacher'; weekStart: string; myGrade: number | null; cohorts: HomeCohort[] };
 /** ホームを開くたびに読み直さない間（この間は控えをそのまま出す） */
 export const HOME_SUMMARY_REFRESH_MS = 2 * 60e3;
@@ -245,13 +253,13 @@ export async function fetchHomeSummary(): Promise<HomeSummary | null> {
   }
   if (!resp.ok) throw await errorOf(resp);
   type Res =
-    | { status: 'joined'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean }
+    | { status: 'joined'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean; shugyo?: GyoSaved | null }
     | { status: 'viewer'; weekStart: string; myGrade?: number | null; cohorts: HomeCohort[] }
     | { status: 'ineligible' };
   const json = (await resp.json()) as Res;
   let summary: HomeSummary | null = null;
   if (json.status === 'joined') {
-    summary = { kind: 'student', weekStart: json.weekStart, entryYear: json.entryYear, week: json.week, kyoto: json.kyoto, shukke: json.shukke };
+    summary = { kind: 'student', weekStart: json.weekStart, entryYear: json.entryYear, week: json.week, kyoto: json.kyoto, shukke: json.shukke, shugyo: json.shugyo };
   } else if (json.status === 'viewer') {
     summary = { kind: 'teacher', weekStart: json.weekStart, myGrade: json.myGrade ?? null, cohorts: json.cohorts };
   }
@@ -433,6 +441,33 @@ export async function syncPastBonds(): Promise<void> {
     if (bonds) applyPastBonds(bonds);
   } catch {
     /* 次に開いたときにやり直す */
+  }
+}
+
+// ---- 修行の進みをサーバーに控える（教員の画面と、ほかの端末の続き）（2026-12-17 ユーザー指示「だれがどんな修行をしているかは教員側で見たい」。gyo.ts） ----
+let shugyoSending: Promise<void> | null = null;
+/**
+ * 端末の修行の記録が、サーバーの控え（最後に見たもの）と違えば送り、返事（ほかの端末の分も合わせた控え）を端末に合わせる。
+ * 出家している人だけが呼ぶ。失敗は黙って次の機会に。投げない
+ */
+export function maybeSyncShugyo(): Promise<void> {
+  shugyoSending ??= sendShugyo()
+    .catch(() => undefined)
+    .finally(() => {
+      shugyoSending = null;
+    });
+  return shugyoSending;
+}
+async function sendShugyo(): Promise<void> {
+  // 送っているあいだに答えた分があれば、続けて送る
+  for (let i = 0; i < 3; i++) {
+    const g = readGyo();
+    if (!g || isMarkedIneligible()) return;
+    const shugyo = reportOf(g);
+    if (lsGet(STORAGE_KEYS.rankingShugyoSent) === savedKey(shugyo)) return;
+    const resp = await call('POST', { action: 'shugyo', shugyo });
+    if (!resp.ok) return;
+    adoptSaved(((await resp.json()) as { shugyo?: GyoSaved }).shugyo);
   }
 }
 

@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, shugyoProgress, useShukke } from '@/lib/shugyo';
+import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, shugyoProgress, useGyo, useShukke } from '@/lib/shugyo';
 import { Link } from 'react-router-dom';
 import {
   effectiveStage,
@@ -45,7 +45,8 @@ export default function NobleStatusBar({
   const progress = next ? next.progress : 100;
   // 出家している（ランキングで出家した）なら、位階の代わりに修行の段を出す（2026-12-09 ユーザー指示）
   const shukke = useShukke();
-  const shugyo = shukke ? shugyoProgress(score) : null;
+  const gyo = useGyo(score);
+  const shugyo = shukke ? shugyoProgress(score, gyo) : null;
 
   useEffect(() => {
     recordPromotion(stage.n);
@@ -121,7 +122,7 @@ export default function NobleStatusBar({
               {shugyo ? '出家・修行中' : stage.era}
             </span>
             <span className="text-[9px] font-mono text-rw-ink-soft">
-              {shugyo ? `修行 ${shugyo.step.n}/${SHUGYO_STEPS.length}` : `第${stage.n}階`}
+              {shugyo ? `${shugyo.step.n}/${SHUGYO_STEPS.length}` : `第${stage.n}階`}
             </span>
           </div>
           <div className="flex items-baseline gap-1.5 mt-0.5">
@@ -144,12 +145,12 @@ export default function NobleStatusBar({
               <div className="flex items-center gap-1.5 text-[9px] mb-0.5">
                 <span className="text-rw-ink-soft">次</span>
                 <span className="font-bold text-rw-ink truncate flex-1">{shugyo.next.name}</span>
-                <span className="font-mono font-black shrink-0" style={{ color: tone.accent }}>
-                  あと{shugyo.need}点
+                <span className="font-black shrink-0" style={{ color: tone.accent }}>
+                  {shugyo.gyoText ?? `あと${shugyo.need}点`}
                 </span>
               </div>
               <div className="h-1 rounded-full" style={{ background: 'var(--rw-rule)' }}>
-                <div className="h-full rounded-full transition-all" style={{ width: `${shugyo.progress}%`, background: tone.accent }} />
+                <div className="h-full rounded-full transition-all" style={{ width: `${shugyo.pct}%`, background: tone.accent }} />
               </div>
             </div>
           ) : (

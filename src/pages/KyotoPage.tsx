@@ -70,7 +70,7 @@ import {
 } from "@/lib/miyako/ie";
 import { ESTATE_PARTS, restoredCount } from "@/lib/garden";
 import { readMyScore, readMyStage } from "@/lib/myStage";
-import { shugyoStepOf, useShukke } from "@/lib/shugyo";
+import { SUMI, shugyoStepOf, useGyo, useShukke } from "@/lib/shugyo";
 import {
   MY_TERA,
   TIER_NAME,
@@ -89,8 +89,6 @@ const KIN = "#cfa548";
 const SHU = "#b94a33";
 /** 自分の家の色（松葉） */
 const MATSU = "#2f5d50";
-/** 出家した人の寺の色（墨染め） */
-const SUMI = "#5b4a6b";
 const n = (x: number) => x.toLocaleString("ja-JP");
 /** 7.05 → 7:03 */
 const hhmm = (h: number) => {
@@ -232,7 +230,9 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const [preview, setPreview] = useState(false);
   const teraMode = teacher ? preview : shukke;
   const [score] = useState(readMyScore);
-  const step = shugyoStepOf(score);
+  const gyo = useGyo(score);
+  // 先生の見本は点数だけで（先生は修行をしない）
+  const step = teacher ? shugyoStepOf(score) : shugyoStepOf(score, gyo.done.length);
   const [teras, setTeras] = useState(readTeras);
   const [teraPick, setTeraPick] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
@@ -982,11 +982,18 @@ function TeraCard({
       <p className="mt-1 text-[14px] leading-relaxed">{place}</p>
       <p className="mt-1 text-[13px] leading-relaxed text-rw-ink-soft">{tera.text}</p>
       {next && <p className="mt-1.5 text-[13px] font-bold leading-relaxed">{next}</p>}
-      {onMove && (
-        <button type="button" onClick={onMove} className="mt-1 min-h-[44px] text-[13px] font-black underline underline-offset-4">
-          ほかの寺へ移る
-        </button>
-      )}
+      <div className="mt-1 flex flex-wrap gap-x-5 text-[13px] font-black">
+        {!preview && (
+          <Link to="/ranking" className="inline-flex min-h-[44px] items-center underline underline-offset-4">
+            修行の道へ
+          </Link>
+        )}
+        {onMove && (
+          <button type="button" onClick={onMove} className="min-h-[44px] underline underline-offset-4">
+            ほかの寺へ移る
+          </button>
+        )}
+      </div>
     </section>
   );
 }

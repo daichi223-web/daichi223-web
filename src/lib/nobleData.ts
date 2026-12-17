@@ -197,6 +197,11 @@ export function effectiveStage(score: number): Stage {
   return best;
 }
 
+/** 修行の道（shugyo.ts）の16段の点数：位階の段の点数から選ぶ（はじめは細かく、上ほど間をあける）。サーバー（api/ranking.ts）も使う */
+export const SHUGYO_MIN_SCORE: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 15, 16, 17, 18, 20].map((i) => STAGE_MIN_SCORE[i]);
+/** 点数だけで届く修行の段（1〜16） */
+export const shugyoStageN = (score: number): number => Math.max(1, SHUGYO_MIN_SCORE.filter((m) => score >= m).length);
+
 // 次ステージ + あと何点か + 今の階から次の階までの進み具合 (0-100)。
 export function nextStage(score: number, currentN: number):
   | null

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { shugyoStepOf } from "@/lib/shugyo";
+import { gyoNowOf, savedDone, shugyoStepOf } from "@/lib/shugyo";
+import { GYO, GYO_KINDS, type GyoKind, type GyoSaved } from "@/lib/gyo";
 
 // 教員画面「ランキング」タブ（2026-12-09）。ランキング（出世争い）に参加した生徒の一覧と、ふさわしくないニックネームの非表示。
 // API = /api/teacher の listRankingMembers・setRankingHidden（api/_teacher_ranking.ts）。
-// 出家した生徒（visible=false）は「出家」で絞り込め、修行の段を出す（2026-12-17 ユーザー指示）。還俗は本人だけができる（先生は戻さない）。設計 = docs/ranking-design.md
+// 出家した生徒（visible=false）は「出家」の表で、修行の段・いまの修行・やり遂げた修行を見る（2026-12-17 ユーザー指示「だれがどんな修行をしているかは教員側で見たい」）。
+// 還俗は本人だけができる（先生は戻さない）。設計 = docs/ranking-design.md
 
 type Row = {
   pid: string;
@@ -20,6 +22,9 @@ type Row = {
   score: number;
   visible: boolean;
   hiddenByTeacher: boolean;
+  /** 修行の進み（出家した生徒の端末が送る。まだ届いていなければ null） */
+  shugyo?: GyoSaved | null;
+  shugyoAt?: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -27,16 +32,26 @@ type CallAPI = (path: string, body?: unknown) => Promise<any>;
 
 /** 生徒の画面に出ている名前（ニックネームが無ければ「匿名 N」） */
 const shownName = (r: Row) => r.nickname ?? `匿名 ${r.anonNo ?? "?"}`;
-type Filter = "all" | "shown" | "shukke" | "hidden";
 /** 本人が出家した（先生の非表示とは別） */
 const isShukke = (r: Row) => !r.visible;
 
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: "all", label: "すべて" },
-  { value: "shown", label: "出ている" },
-  { value: "shukke", label: "出家" },
-  { value: "hidden", label: "先生が非表示" },
+type Filter = "all" | "shown" | "shukke" | "hidden";
+const FILTERS: { value: Filter; label: string; match: (r: Row) => boolean }[] = [
+  { value: "all", label: "すべて", match: () => true },
+  { value: "shown", label: "出ている", match: (r) => r.visible && !r.hiddenByTeacher },
+  { value: "shukke", label: "出家", match: isShukke },
+  { value: "hidden", label: "先生が非表示", match: (r) => r.hiddenByTeacher },
 ];
+
+const shukkeStepOf = (r: Row) => shugyoStepOf(r.score, savedDone(r.shugyo));
+/** 挑んでいる修行が無いときの中身 */
+const REST = { none: "選んでいない", wait: "済んだ（点数待ち）", top: "きわめた", unsent: "まだ届いていない" };
+const REST_KEYS = ["none", "wait", "top", "unsent"] as const;
+const gyoNow = (r: Row) => gyoNowOf(r.score, r.shugyo);
+const mdOf = (iso: string | null | undefined) => {
+  const t = iso ? new Date(iso) : null;
+  return t && !Number.isNaN(t.getTime()) ? `${t.getMonth() + 1}/${t.getDate()}` : "";
+};
 
 const who = (r: Row) => `${r.school} ${r.grade}年${r.cls != null ? `${r.cls}組` : ""}${r.num != null ? `${r.num}番` : ""}`;
 
@@ -77,22 +92,22 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
 
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase();
-    return (rows ?? []).filter((r) => {
-      if (filter === "shown" && (r.hiddenByTeacher || !r.visible)) return false;
-      if (filter === "shukke" && !isShukke(r)) return false;
-      if (filter === "hidden" && !r.hiddenByTeacher) return false;
-      return !k || shownName(r).toLowerCase().includes(k) || who(r).toLowerCase().includes(k);
-    });
+    const { match } = FILTERS.find((f) => f.value === filter)!;
+    return (rows ?? []).filter((r) => match(r) && (!k || shownName(r).toLowerCase().includes(k) || who(r).toLowerCase().includes(k)));
   }, [rows, filter, q]);
 
   return (
     <div className="bg-white rounded-lg shadow p-4">
       <h2 className="text-lg font-bold text-slate-800 mb-1">みんなの頑張り</h2>
-      <p className="text-xs text-slate-500 mb-3">
-        みんなの頑張り（今週・今月・累計の正解数と出世争い）に並んでいる生徒です。登録した生徒は全員が「匿名 N」で並び、ニックネームを入れた生徒は名前を出して参加しています。生徒どうしには 名前（ニックネームか匿名 N）・位・点数・正解数だけが見えます。
-        ふさわしくないニックネームは「非表示にする」で、ほかの生徒の画面から外せます（本人の画面には残り、外されたことが表示されます）。
-        「出家」は、生徒が自分でみんなの頑張りから外れ、修行の段を進んでいる人です。還俗（みんなの頑張りに戻る）は本人が自分の画面で行います。
-      </p>
+      <p className="text-sm text-slate-600">登録した生徒の全員です。ふさわしくないニックネームは「非表示にする」で、ほかの生徒の画面から外せます。</p>
+      <details className="mb-3 text-xs leading-relaxed text-slate-500">
+        <summary className="cursor-pointer py-1 font-medium">くわしい説明</summary>
+        <p>
+          今週・今月・累計の正解数と出世争いに、全員が「匿名 N」で並びます。ニックネームを入れた生徒は、その名前で並びます。生徒どうしに見えるのは、名前・位・点数・正解数だけです。
+        </p>
+        <p className="mt-1">非表示にしても、本人の画面には残り、外されたことが出ます。</p>
+        <p className="mt-1">「出家」は、生徒が自分でみんなの頑張りから外れ、修行の段を進んでいる人です。還俗（みんなの頑張りに戻る）は、本人が自分の画面で行います。</p>
+      </details>
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
         {FILTERS.map((f) => (
@@ -104,6 +119,7 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
             }`}
           >
             {f.label}
+            {rows && <span className="ml-1 tabular-nums opacity-80">{rows.filter(f.match).length}</span>}
           </button>
         ))}
         <input
@@ -120,13 +136,9 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
       {err && <p className="text-sm text-red-600 mb-2">{err}</p>}
       {rows === null && <p className="text-sm text-slate-500">読み込み中…</p>}
       {rows && shown.length === 0 && !err && <p className="text-sm text-slate-500">該当する生徒はいません。</p>}
-      {rows && rows.length > 0 && (
-        <p className="text-xs text-slate-500 mb-1">
-          参加 {rows.length}人（出家 {rows.filter(isShukke).length}人・表示 {shown.length}人）
-        </p>
-      )}
 
-      {shown.length > 0 && (
+      {shown.length > 0 && filter === "shukke" && <ShukkeTable rows={shown} />}
+      {shown.length > 0 && filter !== "shukke" && (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
             <thead>
@@ -149,7 +161,7 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
                   <td className="py-1.5 pr-3 whitespace-nowrap text-slate-700">
                     {isShukke(r) ? (
                       <>
-                        {shugyoStepOf(r.score).name}
+                        {shukkeStepOf(r).name}
                         <span className="text-slate-500">（修行の段）</span>
                       </>
                     ) : (
@@ -161,14 +173,9 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
                   </td>
                   <td className="py-1.5 pr-3 text-right tabular-nums text-slate-700">{r.score}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap text-xs">
-                    {r.hiddenByTeacher ? (
-                      <span className="text-amber-700">先生が非表示</span>
-                    ) : r.visible ? (
-                      <span className="text-green-700">出ている</span>
-                    ) : (
-                      <span className="text-purple-700">出家（修行中）</span>
-                    )}
-                    {r.hiddenByTeacher && isShukke(r) && <span className="block text-purple-700">出家（修行中）</span>}
+                    {isShukke(r) && <span className="block text-purple-700">出家</span>}
+                    {r.hiddenByTeacher && <span className="block text-amber-700">先生が非表示</span>}
+                    {r.visible && !r.hiddenByTeacher && <span className="text-green-700">出ている</span>}
                   </td>
                   <td className="py-1.5 whitespace-nowrap">
                     <button
@@ -186,5 +193,98 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
         </div>
       )}
     </div>
+  );
+}
+
+const TH = "py-1.5 pr-4 font-medium whitespace-nowrap";
+
+/** 出家した生徒の表：だれが、どの段で、どんな修行をしているか */
+function ShukkeTable({ rows }: { rows: Row[] }) {
+  const now = [...GYO_KINDS.map((k) => [k, GYO[k].name] as const), ...REST_KEYS.map((k) => [k, REST[k]] as const)]
+    .map(([k, name]) => ({ name, n: rows.filter((r) => gyoNow(r) === k).length }))
+    .filter((x) => x.n > 0);
+  return (
+    <>
+      <p className="mb-2 text-sm text-slate-700">
+        いまの修行：{now.map((x) => `${x.name} ${x.n}人`).join("・")}
+      </p>
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-sm">
+          <thead>
+            <tr className="border-b border-slate-200 text-left text-xs text-slate-500">
+              <th className={TH}>生徒</th>
+              <th className={TH}>修行の段</th>
+              <th className={TH}>いまの修行</th>
+              <th className={TH}>やり遂げた修行</th>
+              <th className={`${TH} text-right`}>点数</th>
+              <th className={TH}>更新</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 align-top text-slate-700">
+            {rows.map((r) => {
+              const step = shukkeStepOf(r);
+              const done = r.shugyo?.done;
+              const kinds = GYO_KINDS.filter((k) => (done?.[k] ?? 0) > 0).map((k) => `${GYO[k].name} ${done?.[k]}`);
+              return (
+                <tr key={r.pid}>
+                  <td className="whitespace-nowrap py-2 pr-4">
+                    {who(r)}
+                    {r.nickname && <span className="block text-xs text-slate-500">{r.nickname}</span>}
+                  </td>
+                  <td className="whitespace-nowrap py-2 pr-4">
+                    <span className="font-medium text-slate-800">{step.name}</span>
+                    <span className="block text-xs text-slate-500">{step.n}段目</span>
+                  </td>
+                  <td className="whitespace-nowrap py-2 pr-4">
+                    <NowGyo r={r} />
+                  </td>
+                  <td className="min-w-[9rem] py-2 pr-4">
+                    {kinds.length > 0 ? kinds.join("・") : r.shugyo && <span className="text-slate-400">まだ</span>}
+                    {(done?.mae ?? 0) > 0 && <span className="block text-xs text-slate-500">ほかに、修行が始まる前に上がった段 {done?.mae}</span>}
+                  </td>
+                  <td className="py-2 pr-4 text-right tabular-nums">{r.score}</td>
+                  <td className="whitespace-nowrap py-2 text-xs text-slate-500">{mdOf(r.shugyoAt)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <details className="mt-3 text-xs leading-relaxed text-slate-500">
+        <summary className="cursor-pointer py-1 font-medium">修行の種類</summary>
+        <p>段は、単語の点数と、やり遂げた修行の数の両方で上がります。どの修行にするかは、生徒が自分で選びます。</p>
+        <ul className="mt-1 list-disc pl-5">
+          {GYO_KINDS.map((k) => (
+            <li key={k}>
+              <span className="font-medium text-slate-700">
+                {GYO[k].name}（{GYO[k].yomi}）
+              </span>
+              　{GYO[k].how}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </>
+  );
+}
+
+/** いまの修行と進み */
+function NowGyo({ r }: { r: Row }) {
+  const k = gyoNow(r);
+  if (k in REST) return <span className={k === "wait" || k === "top" ? "text-slate-600" : "text-slate-400"}>{REST[k as keyof typeof REST]}</span>;
+  const { name, unit } = GYO[k as GyoKind];
+  const n = r.shugyo?.prog ?? 0;
+  const goal = r.shugyo?.goal || 1;
+  return (
+    <>
+      <span className="font-medium text-slate-800">{name}</span>{" "}
+      <span className="tabular-nums">
+        {n}/{goal}
+        {unit}
+      </span>
+      <span className="mt-1 block h-1.5 w-24 overflow-hidden rounded-full bg-purple-100" aria-hidden>
+        <span className="block h-full rounded-full bg-purple-600" style={{ width: `${Math.min(100, (n / goal) * 100)}%` }} />
+      </span>
+    </>
   );
 }

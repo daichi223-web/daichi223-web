@@ -16,6 +16,7 @@ import {
 } from '@/lib/fieldMastery';
 import { partsFromFieldMastery } from '@/lib/nobleData';
 import { readPeakTiers, updatePeakTiers } from '@/lib/peakTiers';
+import { useShukke } from '@/lib/shugyo';
 import NobleStatsDashboard from '@/components/noble/NobleStatsDashboard';
 import NobleStatusBar from '@/components/noble/NobleStatusBar';
 import ReiwaThemePicker from '@/theme/ReiwaThemePicker';
@@ -79,6 +80,7 @@ export default function StatsPage() {
   const [dueQids, setDueQids] = useState<string[]>([]);
   const [srsRows, setSrsRows] = useState<SrsBoxRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const shukke = useShukke();
   // 見た目の設定（テーマ画面）。自分のキャラ（肖像）をタップで開く（2026-11-02）
   const [showLook, setShowLook] = useState(false);
   const [streak, setStreak] = useState<StreakSnapshot>({ current: 0, longest: 0, lastActiveDate: null });
@@ -401,16 +403,16 @@ export default function StatsPage() {
               />
             </section>
 
-            {/* ランキング（出世争い）への入口（2026-12-09 ユーザー指示「挑戦単語と今日の復習の下にもう少し大きく」。pages/RankingPage.tsx） */}
+            {/* ランキング（出世争い）への入口（2026-12-09 ユーザー指示「挑戦単語と今日の復習の下にもう少し大きく」。pages/RankingPage.tsx）。出家した人には修行の道 */}
             <Link
               to="/ranking"
               className="mb-6 flex items-center gap-3 rounded-2xl border-2 px-4 py-3.5 no-underline hover:brightness-95 active:scale-[0.98] transition"
               style={{ borderColor: 'var(--rw-primary)', background: 'var(--rw-paper)' }}
             >
-              <span className="text-3xl leading-none" aria-hidden>🏯</span>
+              <span className="text-3xl leading-none" aria-hidden>{shukke ? '🪷' : '🏯'}</span>
               <span className="flex-1 min-w-0">
-                <span className="block text-[17px] font-black text-rw-ink" style={{ fontFamily: '"Noto Serif JP", serif' }}>みんなの頑張り</span>
-                <span className="block text-[11.5px] text-rw-ink-soft">同じ学年の今週・今月・累計の正解数と出世争い</span>
+                <span className="block text-[17px] font-black text-rw-ink" style={{ fontFamily: '"Noto Serif JP", serif' }}>{shukke ? '修行の道' : 'みんなの頑張り'}</span>
+                <span className="block text-[11.5px] text-rw-ink-soft">{shukke ? 'いまの段と、次の段に上がるための修行' : '同じ学年の今週・今月・累計の正解数と出世争い'}</span>
               </span>
               <span className="shrink-0 text-[12px] font-bold" style={{ color: 'var(--rw-primary)' }}>見る ▶</span>
             </Link>

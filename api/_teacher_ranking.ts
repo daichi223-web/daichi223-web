@@ -31,20 +31,27 @@ type Row = {
   post: string | null;
   created_at: string;
   updated_at: string;
+  /** 修行の進み（031。まだ送られていない・列が無いときは null） */
+  shugyo?: unknown;
+  shugyo_at?: string | null;
 };
+
+const COLS = "user_id, pid, nickname, visible, hidden_by_teacher, school, grade, rank_score, stage_n, post, created_at, updated_at";
 
 export async function listRankingMembers(req: VercelRequest, res: VercelResponse) {
   try {
     await requireStaff(req);
     const members: Row[] = [];
+    // 修行の列（031）が本番にまだ無いときも一覧は出す
+    let cols = `${COLS}, shugyo, shugyo_at`;
     for (let from = 0; ; from += 1000) {
-      const { data, error } = await supabaseAdmin
-        .from("ranking_members")
-        .select("user_id, pid, nickname, visible, hidden_by_teacher, school, grade, rank_score, stage_n, post, created_at, updated_at")
-        .order("user_id", { ascending: true })
-        .range(from, from + 999);
+      let { data, error } = await supabaseAdmin.from("ranking_members").select(cols).order("user_id", { ascending: true }).range(from, from + 999);
+      if (error && cols !== COLS && /shugyo/.test(error.message)) {
+        cols = COLS;
+        ({ data, error } = await supabaseAdmin.from("ranking_members").select(cols).order("user_id", { ascending: true }).range(from, from + 999));
+      }
       if (error) return res.status(500).json({ error: error.message });
-      members.push(...((data ?? []) as Row[]));
+      members.push(...((data ?? []) as unknown as Row[]));
       if (!data || data.length < 1000) break;
     }
 
@@ -81,6 +88,8 @@ export async function listRankingMembers(req: VercelRequest, res: VercelResponse
           score: m.rank_score,
           visible: m.visible,
           hiddenByTeacher: m.hidden_by_teacher,
+          shugyo: m.shugyo ?? null,
+          shugyoAt: m.shugyo_at ?? null,
           createdAt: m.created_at,
           updatedAt: m.updated_at,
         };

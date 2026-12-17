@@ -81,6 +81,7 @@ export async function linkEmailPassword(email: string, password: string): Promis
   // 新しい claims（email・is_anonymous=false）を持つトークンに更新してから /api/profile を呼べるように
   await supabase.auth.refreshSession().catch(() => {});
   clearProfileCache();
+  clearRankingLocal(); // 登録する前の人は出家できないので、残っているのは前の人の分
   return { ok: true };
 }
 
@@ -94,6 +95,7 @@ export async function signInWithPassword(email: string, password: string): Promi
   const { error } = await supabase.auth.signInWithPassword({ email: trimmed, password });
   if (error) return { ok: false, message: humanize(error.message) };
   clearProfileCache(); // 別人のプロフィールを引きずらない
+  clearRankingLocal();
   return { ok: true };
 }
 
@@ -118,17 +120,35 @@ export async function changePassword(password: string): Promise<AuthResult> {
   return { ok: true };
 }
 
-export async function signOutToAnonymous(): Promise<void> {
-  await supabase.auth.signOut();
-  clearProfileCache();
-  // 共用PCで次の人に前の人のランキング・出家の印を出さない
+/** 共用PCで次の人に前の人のランキング・出家の印・修行の記録を出さない（修行の記録はサーバーの控えから戻る） */
+export function clearRankingLocal(): void {
   try {
     localStorage.removeItem(STORAGE_KEYS.rankingBoardCache);
     localStorage.removeItem(STORAGE_KEYS.rankingHomeSummary);
     localStorage.removeItem(STORAGE_KEYS.rankingShukke);
+    localStorage.removeItem(STORAGE_KEYS.rankingShugyoSent);
+    localStorage.removeItem(STORAGE_KEYS.shugyoGyo);
   } catch {
     // 消せなくても続ける
   }
+}
+
+/** 出家している人の、まだ送っていない修行の進みを控える（待つのは3秒まで） */
+async function saveShugyo(): Promise<void> {
+  try {
+    if (localStorage.getItem(STORAGE_KEYS.rankingShukke) !== '1') return;
+    const { maybeSyncShugyo } = await import('./ranking');
+    await Promise.race([maybeSyncShugyo(), new Promise((r) => setTimeout(r, 3000))]);
+  } catch {
+    // 控えられなくてもログアウトは続ける
+  }
+}
+
+export async function signOutToAnonymous(): Promise<void> {
+  await saveShugyo();
+  await supabase.auth.signOut();
+  clearProfileCache();
+  clearRankingLocal();
   resetAnonSessionCache();
   await ensureAnonSession();
 }

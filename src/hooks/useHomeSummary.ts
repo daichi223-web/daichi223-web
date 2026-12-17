@@ -32,8 +32,8 @@ export function useHomeSummary(): {
   const load = useCallback(() => {
     fetchHomeSummary()
       .then((s) => {
-        // 出家・還俗（先生が還俗させたときも）をホームの位階に反映する
-        if (s?.kind === "student") writeShukke(s.shukke);
+        // 出家・還俗（ほかの端末で変えたときも）をホームの位階に反映する
+        if (s?.kind === "student") writeShukke(s.shukke, s.shugyo);
         if (!alive.current) return;
         setSummary(s);
         setState(s ? "ready" : "none");

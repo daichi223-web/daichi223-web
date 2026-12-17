@@ -1,14 +1,10 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, nextShugyo, shugyoStepOf, writeShukke } from '@/lib/shugyo';
+import { writeShukke } from '@/lib/shugyo';
 import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readPeakTiers } from '@/lib/peakTiers';
 import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
-import { RokujiLine, SUMI, ShiBubble, ShugyoMountain, ShugyoProgress, useRokuji } from '@/components/ranking/ShugyoParts';
-import { readIdleDays } from '@/lib/shugyoLife';
-
-// わが寺の絵は都の地図の部品を読むので、出家した人の画面を開いたときだけ読み込む
-const TeraPicture = lazy(() => import('@/components/ranking/TeraPicture'));
+import { ShukkeButton } from '@/components/ranking/ShukkeButtons';
 import {
   BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
   countOf, findOvertakes, readBoardCache, jimokuText, jstMonthDay, type Records, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
@@ -16,12 +12,16 @@ import {
   type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
 } from '@/lib/ranking';
 
+// 出家した人の画面（修行の道）は、出家した人と先生の見本だけが使うので、開いたときに読み込む
+const ShugyoView = lazy(() => import('@/components/ranking/ShugyoView'));
+
 /**
  * ランキング（/ranking。2026-12-09 ユーザー指示。設計 = docs/ranking-design.md）。
  * 同じ学校・同じ学年で、今週の正解数／累計の正解数／出世争い（位階）を比べる。出るのは名前・位・点数・正解数だけ。
  * 登録した生徒は全員が自動で参加し、ニックネームを入れるまでは「匿名 N」で出る（2026-12-09 ユーザー指示）。
  * 一覧は上位 BOARD_TOP 人（出世争いの名簿は STAGE_LIST_TOP 人）＋自分、自分の順位はタブの下にいつも出す。
  * 出世争いは国語便覧の「貴族の出世の例」の図のように、縦＝位（上が正一位）・横＝日付の階段の線で見せる。
+ * 出家した人（visible=false）には、一覧の代わりに修行の道（components/ranking/ShugyoView.tsx）を出す。
  */
 
 const SERIF = { fontFamily: '"Noto Serif JP", serif' };
@@ -49,6 +49,8 @@ export default function RankingPage() {
   const [tab, setTab] = useState<BoardKind>('week');
   const [rivals, setRivals] = useState<string[]>(() => readRivals());
   const [note, setNote] = useState<string | null>(null);
+  /** 先生：出家した生徒の画面（見本）を見ている */
+  const [sample, setSample] = useState(false);
 
   const load = useCallback(async (grade?: number) => {
     setErr(null);
@@ -56,8 +58,8 @@ export default function RankingPage() {
     try {
       const b = await fetchBoard(grade);
       setBoard(b);
-      // ホームの位階を修行の段に替えるかを端末に覚える
-      if (b.status === 'joined') writeShukke(!b.me.visible && !b.me.hiddenByTeacher);
+      // ホームの位階を修行の段に替えるかを端末に覚える（ほかの端末で進めた修行も合わせる）
+      if (b.status === 'joined') writeShukke(!b.me.visible, b.me.shugyo);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -84,6 +86,8 @@ export default function RankingPage() {
     writeRivals(r.rivals);
   };
 
+  const michi = board?.status === 'joined' ? !board.me.visible : board?.status === 'viewer' && sample;
+
   return (
     <div className="min-h-dvh bg-rw-bg pb-40">
       <div className="max-w-2xl mx-auto px-4 pt-4">
@@ -92,8 +96,8 @@ export default function RankingPage() {
             ←
           </Link>
           <div>
-            <p className="text-[10px] font-black tracking-widest text-rw-ink-soft">同じ学校・同じ学年</p>
-            <h1 className="text-lg font-black text-rw-ink" style={SERIF}>みんなの頑張り</h1>
+            <p className="text-[10px] font-black tracking-widest text-rw-ink-soft">{!michi ? '同じ学校・同じ学年' : sample ? '出家した生徒の画面' : '出家して修行中'}</p>
+            <h1 className="text-lg font-black text-rw-ink" style={SERIF}>{michi ? '修行の道' : 'みんなの頑張り'}</h1>
           </div>
         </div>
 
@@ -106,12 +110,14 @@ export default function RankingPage() {
           </div>
         )}
         {!board && !err && <p className="text-[13px] text-rw-ink-soft">読み込み中…</p>}
-        {board && refreshing && !err && <p className="text-[11px] text-rw-ink-soft mb-2" role="status">新しい順位を読み込み中…（前に開いたときの順位を出しています）</p>}
+        {board && refreshing && !err && !michi && <p className="text-[11px] text-rw-ink-soft mb-2" role="status">新しい順位を読み込み中…（前に開いたときの順位を出しています）</p>}
         {board?.status === 'ineligible' && <Ineligible />}
         {board?.status === 'joined' && (
           <Joined board={board} tab={tab} setTab={setTab} rivals={rivals} onRival={onRival} note={note} reload={load} />
         )}
-        {board?.status === 'viewer' && <Viewer board={board} tab={tab} setTab={setTab} onGrade={(g) => void load(g)} />}
+        {board?.status === 'viewer' && (
+          <Viewer board={board} tab={tab} setTab={setTab} onGrade={(g) => void load(g)} sample={sample} setSample={setSample} />
+        )}
       </div>
     </div>
   );
@@ -143,8 +149,6 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
   reload: () => Promise<void>;
 }) {
   const { me } = board;
-  // 出家（本人が外れた）＝順位表の代わりに修行の道（2026-12-09 ユーザー指示「修行という位置づけに」）
-  const shukke = !me.visible && !me.hiddenByTeacher;
   // 自分が「出ない」でも自分の画面には出す（サーバーが me を people に入れて返す）
   const people = useMemo(() => (board.people.some((p) => p.pid === me.pid) ? board.people : [...board.people, me]), [board.people, me]);
   // 出世争いは位が届いた人だけ（今週・累計は登録した生徒の全員）
@@ -163,9 +167,21 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
     requestAnimationFrame(() => settingsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   };
 
+  // 出家（本人が外れた）＝順位表の代わりに修行の道（2026-12-09 ユーザー指示「修行という位置づけに」）。
+  // ニックネームの設定は並ぶときだけ要るので出さない。戻るのは修行の道の下のボタン
+  if (!me.visible)
+    return (
+      <>
+        <Suspense fallback={<p className="text-[13px] text-rw-ink-soft">読み込み中…</p>}>
+          <ShugyoView score={Math.max(me.score, localScore())} reload={reload} />
+        </Suspense>
+        <GradeUpNote monk />
+      </>
+    );
+
   return (
     <>
-      {!me.named && !me.hiddenByTeacher && !shukke && (
+      {!me.named && !me.hiddenByTeacher && (
         <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2.5">
           <p className="text-[12px] leading-relaxed text-rw-ink">
             登録した生徒は全員が匿名で並んでいます。いまのあなたは「<span className="font-bold">{me.nickname}</span>」です。ニックネームを入れると、名前を出して参加できます。
@@ -181,11 +197,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
         </div>
       )}
 
-      {shukke ? (
-        <ShugyoView score={Math.max(me.score, localScore())} reload={reload} />
-      ) : (
-      <>
-      {!me.hiddenByTeacher && <ShukkeButton reload={reload} />}
+      <ShukkeButton reload={reload} />
       <Tabs tab={tab} setTab={setTab} />
 
       {myRow && <MyRank row={myRow} kind={tab} count={rows.length} />}
@@ -214,16 +226,19 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
 
       {tab === 'stage' && <Jimoku people={winPeople} weekStart={board.weekStart} />}
       {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} />}
-      </>
-      )}
 
       <Settings me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
-      {/* 2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」 */}
-      <p className="mt-3 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
-        学年が上がったら、<Link to="/account" className="font-bold underline">登録の画面</Link>で学年・組・番号を登録し直してください。みんなの頑張りも新しい学年に移ります。
-      </p>
-
+      <GradeUpNote />
     </>
+  );
+}
+
+/** 2026-12-09 ユーザー指示「学年が上がったらもう一度学年を登録」 */
+function GradeUpNote({ monk }: { monk?: boolean }) {
+  return (
+    <p className="mt-3 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
+      学年が上がったら、<Link to="/account" className="font-bold underline">登録の画面</Link>で学年・組・番号を登録し直してください。{!monk && 'みんなの頑張りも新しい学年に移ります。'}
+    </p>
   );
 }
 
@@ -255,11 +270,13 @@ function Tabs({ tab, setTab }: { tab: BoardKind; setTab: (t: BoardKind) => void 
 type ViewerBoard = Extract<Board, { status: 'viewer' }>;
 
 /** 先生が見る（2026-12-09 ユーザー決定「先生は見るだけで入れる」）。自分の学校の学年を選ぶ。先生は並ばない */
-function Viewer({ board, tab, setTab, onGrade }: {
+function Viewer({ board, tab, setTab, onGrade, sample, setSample }: {
   board: ViewerBoard;
   tab: BoardKind;
   setTab: (t: BoardKind) => void;
   onGrade: (grade: number) => void;
+  sample: boolean;
+  setSample: (v: boolean) => void;
 }) {
   const people = board.people;
   const stagePeople = people;
@@ -267,28 +284,29 @@ function Viewer({ board, tab, setTab, onGrade }: {
   const stageRows = useMemo(() => rankBoard(stagePeople, 'stage'), [stagePeople]);
   const grades = board.grades.includes(board.grade) ? board.grades : [...board.grades, board.grade].sort((a, b) => a - b);
   // 先生は出家できないので、出家した生徒の画面（修行の道）を切り替えて見る（2026-12-17 ユーザー指示「教員は出家の画面と切り替えられるようにして」）
-  const [shukkeView, setShukkeView] = useState(false);
   const modeSwitch = (
     <div className="mb-3 flex rounded-xl border border-rw-rule bg-rw-paper overflow-hidden" role="group" aria-label="見る画面">
       {[false, true].map((v) => (
         <button
           key={String(v)}
           type="button"
-          aria-pressed={shukkeView === v}
-          onClick={() => setShukkeView(v)}
+          aria-pressed={sample === v}
+          onClick={() => setSample(v)}
           className="flex-1 min-h-[44px] text-[13px] font-black"
-          style={shukkeView === v ? { background: 'var(--rw-primary)', color: '#fff' } : undefined}
+          style={sample === v ? { background: 'var(--rw-primary)', color: '#fff' } : undefined}
         >
           {v ? '出家した生徒の画面' : 'みんなの頑張り'}
         </button>
       ))}
     </div>
   );
-  if (shukkeView)
+  if (sample)
     return (
       <>
         {modeSwitch}
-        <ShugyoView score={localScore()} />
+        <Suspense fallback={<p className="text-[13px] text-rw-ink-soft">読み込み中…</p>}>
+          <ShugyoView score={localScore()} />
+        </Suspense>
       </>
     );
   return (
@@ -344,149 +362,6 @@ function unsyncedNote(people: readonly { unsynced?: boolean }[]): string {
   return n > 0
     ? `「（推定）」の${n}人は、アプリの新しい版をまだ開いていないので、学習の記録から位を推定しています（記述・多義語の分は入らず、低めに出ることがあります）。開くと本当の位になります。`
     : '';
-}
-
-/** 修行の道：出家した人は順位表に並ばず、自分の段が上がっていく */
-function ShugyoView({ score, reload }: { score: number; reload?: () => Promise<void> }) {
-  const cur = shugyoStepOf(score);
-  const next = nextShugyo(score);
-  const rokuji = useRokuji();
-  const [sel, setSel] = useState(cur.n);
-  // 先生の見本は、休んだ日数を選んで師の小言を見られる
-  const [idle, setIdle] = useState<number | null>(() => (reload ? readIdleDays() : 0));
-  const picked = SHUGYO_STEPS[sel - 1] ?? cur;
-  return (
-    <section aria-label="修行の道" className="mb-4">
-      <div className="rounded-2xl border-2 px-4 py-3 mb-3" style={{ borderColor: SUMI, background: 'var(--rw-paper)' }}>
-        <div className="flex items-start justify-between gap-2">
-          <p className="text-[11px] font-bold text-rw-ink-soft">{reload ? '出家して修行中' : '出家した生徒の画面の見本（先生の点数で表示）'}</p>
-          <span className="shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-black text-white" style={{ background: SUMI }}>
-            {SHUGYO_GROUP_LABEL[cur.group].replace(/（.*）/, '')}
-          </span>
-        </div>
-        <p className="text-[24px] font-black text-rw-ink leading-tight" style={SERIF}>{cur.name}</p>
-        <p className="mt-0.5 text-[12px] text-rw-ink">{cur.note}</p>
-        <ShugyoProgress cur={cur} score={score} next={next} />
-        {next && <p className="mt-1 text-[12px] font-bold text-rw-ink">次は「{next.step.name}」。</p>}
-        <div className="mt-2 border-t border-rw-rule pt-1.5">
-          <RokujiLine r={rokuji} />
-        </div>
-        {!reload && (
-          <div className="mt-2 flex flex-wrap items-center gap-1" role="group" aria-label="見本：休んだ日数">
-            <span className="text-[11px] font-bold text-rw-ink-soft">見本・休んだ日数</span>
-            {[0, 1, 3, 5, 8].map((d) => (
-              <button
-                key={d}
-                type="button"
-                aria-pressed={idle === d}
-                onClick={() => setIdle(d)}
-                className="min-h-[32px] rounded-full border px-2.5 text-[11.5px] font-black"
-                style={idle === d ? { background: SUMI, color: '#fff', borderColor: SUMI } : { borderColor: 'var(--rw-rule)' }}
-              >
-                {d === 0 ? '今日やった' : `${d}日`}
-              </button>
-            ))}
-          </div>
-        )}
-        <ShiBubble idle={idle} />
-      </div>
-      <div className="rounded-2xl border border-rw-rule overflow-hidden">
-        <ShugyoMountain curN={cur.n} sel={sel} onSel={setSel} sky={rokuji.sky} />
-        <div className="px-3.5 py-2.5 bg-rw-paper border-t border-rw-rule" aria-live="polite" data-testid="shugyo-step">
-          <p className="text-[10.5px] font-black text-rw-ink-soft">
-            {picked.n}段目・{SHUGYO_GROUP_LABEL[picked.group]}
-          </p>
-          <p className="text-[17px] font-black leading-tight" style={SERIF}>
-            {picked.name}
-            <span className="ml-2 text-[11px] font-black" style={{ color: SUMI }}>
-              {picked.n === cur.n ? 'いま' : picked.n < cur.n ? '済み' : `あと ${picked.minScore - score} 点`}
-            </span>
-          </p>
-          <p className="mt-0.5 text-[12.5px] leading-relaxed">{picked.note}</p>
-          <p className="mt-0.5 text-[11px] text-rw-ink-soft">{picked.minScore}点から</p>
-        </div>
-      </div>
-      <Suspense fallback={null}>
-        <TeraPicture stepN={cur.n} />
-      </Suspense>
-      <p className="mt-3 px-1 text-[11px] leading-relaxed text-rw-ink-soft">
-        みんなの頑張りには並ばず、ほかの人の画面と記録にも出ません。ホームの位階も修行の段になります。単語を覚えるほど段が上がります（位階と同じ点数）。還俗すると、同じ点数の位階でみんなの頑張りに戻ります。
-      </p>
-      {reload && <ReturnButton reload={reload} />}
-      <p className="mt-1.5 px-1 text-[10.5px] leading-relaxed text-rw-ink-soft">
-        段は、平安時代の僧の位（伝灯の位）、寺の役（三綱）、僧を取りまとめた僧綱（律師・僧都・僧正）、寺の長をもとにしています。本当は位と役目は別のものですが、ここでは一本の道に並べています。みんなの都の地図では、家の代わりに寺に住めます。
-      </p>
-    </section>
-  );
-}
-
-/** 間違えて出家・還俗しないように、どの入口からでも確かめる（2026-12-17 ユーザー指示） */
-const CONFIRM_SHUKKE = '出家しますか？\nみんなの頑張りと記録から外れ、ホームの位階は修行の段に変わります。いつでも還俗して戻れます。';
-const CONFIRM_GENZOKU = '還俗しますか？\nみんなの頑張りに戻り、ホームの修行の段は位階に戻ります。いつでもまた出家できます。';
-
-/** 出家する（ランキングから外れて修行の道へ。2026-12-09 ユーザー指示「出家するボタンをランキングのところに」） */
-function ShukkeButton({ reload }: { reload: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  return (
-    <div className="mb-2 flex items-center justify-end gap-2">
-      {err && <span className="text-[11px] font-bold" style={{ color: 'var(--rw-ng)' }}>{err}</span>}
-      <span className="text-[10.5px] text-rw-ink-soft">みんなの頑張りから外れて修行の道へ</span>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={async () => {
-          if (!window.confirm(CONFIRM_SHUKKE)) return;
-          setBusy(true);
-          setErr(null);
-          try {
-            await updateRanking({ visible: false });
-            await reload();
-          } catch (e) {
-            setErr(e instanceof RankingError ? e.message : '出家できませんでした');
-          } finally {
-            setBusy(false);
-          }
-        }}
-        className="shrink-0 text-[12px] font-bold px-3 py-1 rounded-full border-2 disabled:opacity-50"
-        style={{ borderColor: 'var(--rw-ink-soft)', color: 'var(--rw-ink)', background: 'var(--rw-paper)' }}
-      >
-        🪷 出家する
-      </button>
-    </div>
-  );
-}
-
-/** 出家から戻る（visible を true に） */
-function ReturnButton({ reload }: { reload: () => Promise<void> }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  return (
-    <span className="block mt-1.5">
-      <button
-        type="button"
-        disabled={busy}
-        onClick={async () => {
-          if (!window.confirm(CONFIRM_GENZOKU)) return;
-          setBusy(true);
-          setErr(null);
-          try {
-            await updateRanking({ visible: true });
-            await reload();
-          } catch (e) {
-            setErr(e instanceof RankingError ? e.message : '戻れませんでした');
-          } finally {
-            setBusy(false);
-          }
-        }}
-        className="text-[12px] font-bold px-3 py-1 rounded-full border-2 disabled:opacity-50"
-        style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}
-      >
-        みんなの頑張りに戻る（還俗）
-      </button>
-      {err && <span className="ml-2 font-bold" style={{ color: 'var(--rw-ng)' }}>{err}</span>}
-    </span>
-  );
 }
 
 /** 今月の見出し（"12月"）。古い API で monthStart が無ければ「今月」 */
@@ -905,21 +780,21 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
     setPending(c.nickname);
   };
 
-  const save = async (patch: { nickname?: string | null; visible?: boolean }) => {
-    if (patch.nickname === null) {
+  const save = async (nickname: string | null) => {
+    if (nickname === null) {
       setName('');
-    } else if (patch.nickname !== undefined) {
-      const c = checkNickname(patch.nickname);
+    } else {
+      const c = checkNickname(nickname);
       if (!c.ok) {
         setMsg({ ok: false, text: c.error });
         return;
       }
-      patch = { nickname: c.nickname };
+      nickname = c.nickname;
     }
     setBusy(true);
     setMsg(null);
     try {
-      await updateRanking(patch);
+      await updateRanking({ nickname });
       setMsg({ ok: true, text: '変えました' });
       await reload();
     } catch (e) {
@@ -932,7 +807,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
   return (
     <section ref={sectionRef} className="mt-6 rounded-2xl border border-rw-rule bg-rw-paper scroll-mt-4">
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between px-4 py-2.5 text-[12px] font-bold text-rw-ink-soft">
-        <span>設定（名前を出して参加・出家する）</span>
+        <span>ニックネームの設定</span>
         <span>{open ? '▴' : '▾'}</span>
       </button>
       {open && (
@@ -963,38 +838,10 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
             </div>
             <p className="mt-1 text-[10.5px] text-rw-ink-soft">本名や、誰か分かる名前は使わないでください。先生は、ふさわしくないニックネームを表示しないようにできます。</p>
             {me.named && (
-              <button type="button" disabled={busy} onClick={() => void save({ nickname: null })} className="mt-1.5 text-[11px] font-bold text-rw-ink-soft underline disabled:opacity-50">
+              <button type="button" disabled={busy} onClick={() => void save(null)} className="mt-1.5 text-[11px] font-bold text-rw-ink-soft underline disabled:opacity-50">
                 ニックネームを消して、匿名に戻す
               </button>
             )}
-          </div>
-          <div>
-            <p className="text-[11px] font-bold text-rw-ink-soft">みんなの頑張りに</p>
-            <div className="mt-1 flex gap-2">
-              {[true, false].map((v) => (
-                <button
-                  key={String(v)}
-                  type="button"
-                  disabled={busy || me.visible === v}
-                  onClick={() => {
-                    if (!window.confirm(v ? CONFIRM_GENZOKU : CONFIRM_SHUKKE)) return;
-                    void save({ visible: v });
-                  }}
-                  aria-pressed={me.visible === v}
-                  className="flex-1 px-3 py-1.5 rounded-xl border-2 text-[12px] font-bold"
-                  style={{
-                    borderColor: me.visible === v ? 'var(--rw-primary)' : 'var(--rw-rule)',
-                    background: me.visible === v ? 'var(--rw-primary-soft)' : 'var(--rw-paper)',
-                    color: me.visible === v ? 'var(--rw-primary)' : 'var(--rw-ink)',
-                  }}
-                >
-                  {v ? '並ぶ（宮仕え）' : '外れる（出家）'}
-                </button>
-              ))}
-            </div>
-            <p className="mt-1 text-[10.5px] leading-relaxed text-rw-ink-soft">
-              出家すると、みんなの頑張りには並ばず、修行の道（僧の段）を進みます。ほかの人のみんなの頑張りと、週間・月間の記録にあなたは出ません（記録は「出家した人」と出ます）。自分の画面では、今までどおり自分の順位が見えます。いつでも戻れます。
-            </p>
           </div>
           {msg && <p className="text-[12px] font-bold" style={{ color: msg.ok ? 'var(--rw-ok)' : 'var(--rw-ng)' }}>{msg.text}</p>}
         </div>
@@ -1006,7 +853,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
           onConfirm={() => {
             const nickname = pending;
             setPending(null);
-            void save({ nickname });
+            void save(nickname);
           }}
         />
       )}

@@ -18,6 +18,10 @@ vi.mock('../lib/supabase', () => ({ supabase: {
   }),
 } }));
 
+/** 出家している人の修行（lib/gyo.ts）に渡した答え */
+const gyo = vi.hoisted(() => ({ last: null as null | { retry?: boolean } }));
+vi.mock('../lib/gyo', () => ({ noteGyoAnswer: (a: { retry?: boolean }) => void (gyo.last = a) }));
+
 const load = async () => {
   vi.resetModules();
   return import('../lib/learningEvents');
@@ -45,6 +49,18 @@ describe('学習の出来事の記録', () => {
       at: '2026-10-04T10:00:00.000Z', ctx: { choices: ['78-1', '78-4'] },
     });
     expect(allRows()[0].session_id).toBeTruthy();
+  });
+
+  it('修行には、解説を見たあとの答え直し（もう一度）だと分かるように渡す', async () => {
+    const { logEvent } = await load();
+    const isRetry = (targetType: string, ctx?: Record<string, unknown>) => {
+      logEvent({ area: 'grammar', action: 'answer', targetType, targetId: 'x', correct: true, ctx });
+      return gyo.last?.retry;
+    };
+    expect([isRetry('word'), isRetry('word', { retry: true })]).toEqual([false, true]);
+    expect([isRetry('drill', { role: 'main' }), isRetry('drill', { role: 'support' }), isRetry('drill', { role: 'retry' })]).toEqual([false, false, true]);
+    expect([isRetry('shikibetsu', { attempt: 1 }), isRetry('shikibetsu', { attempt: 2 })]).toEqual([false, true]);
+    expect([isRetry('term', { attempt: 0 }), isRetry('term', { attempt: 1 })]).toEqual([false, true]);
   });
 
   it('問いを出してからの応答時間が回答に付く', async () => {

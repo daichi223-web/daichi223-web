@@ -9,6 +9,7 @@ import { supabase } from './supabase';
 import { isGuest } from './guest';
 import { currentAuthUid } from './anonAuth';
 import { noteBondAnswer } from './teacherBond';
+import { noteGyoAnswer } from './gyo';
 
 export type LearningArea = 'vocab' | 'grammar' | 'text';
 export type LearningAction = 'answer' | 'view' | 'open';
@@ -83,12 +84,19 @@ export function markQuestionShown(): void {
   shownAt = Date.now();
 }
 
+/** 解説を見たあとの答え直し（「もう一度」）か。印は画面ごとに違う：単語は retry、文法ドリルは role、識別（1から）と学び始め（0から）は attempt */
+const isRepeat = (e: LearningEvent): boolean =>
+  e.ctx?.retry === true || e.ctx?.role === 'retry' || Number(e.ctx?.attempt ?? 0) > (e.targetType === 'shikibetsu' ? 1 : 0);
+
 /** 出来事を1件ためる。送信は裏で行い、呼び出し側は待たない */
 export function logEvent(e: LearningEvent): void {
   try {
     if (!e.targetId) return;
     // 先生との親しさの日数（端末だけ。お試しでも数える）。読解テストは教材の先生が答えるので ReadingTest.tsx で数える
     if (e.action === 'answer' && e.targetType !== 'readq') noteBondAnswer();
+    // 出家している人の修行（安居・竪義・読経・写経。lib/gyo.ts）。読解テストも数える
+    if (e.action === 'answer')
+      noteGyoAnswer({ correct: e.correct, format: e.format, targetType: e.targetType, retry: isRepeat(e) });
     // お試し（ゲスト）の端末では分析用の記録を送らない（2026-11-13 ユーザー指示。lib/guest.ts）
     if (isGuest()) return;
     const now = Date.now();

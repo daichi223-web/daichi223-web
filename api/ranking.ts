@@ -34,13 +34,16 @@ import { schoolCode, isTeacherEmail } from "../src/lib/schools.js";
 import { weekStartJst, monthStartJst, prevMonthStartJst, jstDateKey, jstDateMs, recordPlaces, anonNumbers, displayName } from "../src/lib/rankingRules.js";
 import {
   validateUpdate,
+  validateShugyo,
+  mergeShugyo,
+  startShugyo,
   validateProgress,
   planProgress,
   planPromotions,
   tooSoon,
   defaultPostOf,
 } from "./_rankingInput.js";
-import { effectiveStage } from "../src/lib/nobleData.js";
+import { effectiveStage, shugyoStageN } from "../src/lib/nobleData.js";
 import { sunrises } from "../src/lib/jikoku.js";
 import { KYOTO_EACH_THRESHOLDS, entryYearOf, gradeOfEntryYear, type KyotoTally } from "../src/lib/kyoto.js";
 import { pastBondsOf, type AnswerRow } from "../src/lib/teacherBondDays.js";
@@ -676,6 +679,29 @@ async function bond(user: User, req: VercelRequest, res: VercelResponse) {
   return res.status(200).json({ bonds: pastBondsOf(rows, fallback, Date.now()) });
 }
 
+/** 修行の控えを作る（まだ無いときだけ。列（031）が無くても投げない） */
+async function beginShugyo(userId: string, mae: number) {
+  const first = startShugyo(mae);
+  const { error } = await supabaseAdmin
+    .from("ranking_members")
+    .update({ shugyo: first, shugyo_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .is("shugyo", null);
+  if (error) console.error("[ranking] shugyo", error.message);
+  return first;
+}
+
+/**
+ * 本人の修行の控え。控えの無いまま出家している人＝この仕組みより前からの人は、点数で上がっていた段の分（mae）を、ここで1度だけ決める
+ * （段が下がらないように）。読めなかったときは「無い」と取り違えないよう投げる（列が無い 42703 だけは無いのと同じ）
+ */
+async function shugyoOf(me: MemberRow): Promise<unknown> {
+  const { data, error } = await supabaseAdmin.from("ranking_members").select("shugyo").eq("user_id", me.user_id).maybeSingle();
+  if (error && error.code !== "42703") throw new Error(`ranking_members: ${error.message}`);
+  const saved = (data as { shugyo?: unknown } | null)?.shugyo ?? null;
+  return saved ?? (await beginShugyo(me.user_id, me.visible ? 0 : shugyoStageN(me.rank_score) - 1));
+}
+
 async function summary(user: User, res: VercelResponse) {
   const me = await ensureMember(user);
   if (!me) {
@@ -702,9 +728,10 @@ async function summary(user: User, res: VercelResponse) {
   const nowMs = Date.now();
   const weekStart = new Date(weekStartJst(nowMs)).toISOString();
   const monthStart = new Date(monthStartJst(nowMs)).toISOString();
-  const [counts, wood] = await Promise.all([
+  const [counts, wood, saved] = await Promise.all([
     correctCounts(`${me.school}|y${entryYear}|${weekStart}|${monthStart}`, ids, weekStart, monthStart),
     kyotoWood(`${me.school}|y${entryYear}`, ids),
+    me.visible ? null : shugyoOf(me),
   ]);
   return res.status(200).json({
     status: "joined",
@@ -713,19 +740,23 @@ async function summary(user: User, res: VercelResponse) {
     week: counts.get(me.user_id)?.week ?? 0,
     kyoto: { ...kyotoTallyOf(ids, counts), wood },
     shukke: !me.visible,
+    shugyo: saved,
   });
 }
 
 async function board(user: User, req: VercelRequest, res: VercelResponse) {
   const me = await ensureMember(user);
   if (me) {
-    const { weekStart, monthStart, records, shown, view } = await readBoard(me.school, me.grade, me.user_id);
+    const [{ weekStart, monthStart, records, shown, view }, saved] = await Promise.all([
+      readBoard(me.school, me.grade, me.user_id),
+      me.visible ? null : shugyoOf(me),
+    ]);
     return res.status(200).json({
       status: "joined",
       weekStart,
       monthStart,
       records,
-      me: { ...view(me), named: !!me.nickname, visible: me.visible, hiddenByTeacher: me.hidden_by_teacher },
+      me: { ...view(me), named: !!me.nickname, visible: me.visible, hiddenByTeacher: me.hidden_by_teacher, shugyo: saved },
       people: shown.map(view),
     });
   }
@@ -770,6 +801,8 @@ async function update(user: User, body: unknown, res: VercelResponse) {
   if (key && (await nicknameTaken(sg.school, sg.grade, key, user.id))) {
     return res.status(409).json({ error: "そのニックネームはもう使われています" });
   }
+  // 新しく出家する人の修行は1段目から（先に控えを作り、控えの無い「前からの人」と見分ける）
+  if (v.value.visible === false && me.visible) await beginShugyo(user.id, 0);
   const { error } = await supabaseAdmin.from("ranking_members").update(patch).eq("user_id", user.id);
   if (isUniqueViolation(error)) return res.status(409).json({ error: "そのニックネームはもう使われています" });
   if (error) throw new Error(`ranking_members: ${error.message}`);
@@ -832,6 +865,22 @@ async function progress(user: User, body: unknown, res: VercelResponse) {
   return res.status(200).json({ ok: true, score: plan.score, stageN: plan.stageN, capped: plan.capped });
 }
 
+// 修行の進み（2026-12-17 ユーザー指示「だれがどんな修行をしているかは教員側で見たい」）。出家した人の端末が、変わったときだけ送る。
+// 使う所＝教員の画面（_teacher_ranking.ts）と、本人のほかの端末（board・summary の shugyo。続きから始める）
+async function shugyo(user: User, body: unknown, res: VercelResponse) {
+  const v = validateShugyo(body);
+  if (!v.ok) return res.status(400).json({ error: v.error });
+  const me = await ensureMember(user);
+  if (!me) return res.status(403).json({ error: "登録した生徒だけが参加できます" });
+  const next = mergeShugyo(await shugyoOf(me), v.value);
+  const { error } = await supabaseAdmin
+    .from("ranking_members")
+    .update({ shugyo: next, shugyo_at: new Date().toISOString() })
+    .eq("user_id", user.id);
+  if (error) throw new Error(`ranking_members: ${error.message}`);
+  return res.status(200).json({ ok: true, shugyo: next });
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const action =
@@ -841,7 +890,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (req.method === "GET") {
       if (action !== "board" && action !== "summary" && action !== "bond") return res.status(400).json({ error: "unknown action" });
     } else if (req.method === "POST") {
-      if (action !== "update" && action !== "progress") return res.status(400).json({ error: "unknown action" });
+      if (action !== "update" && action !== "progress" && action !== "shugyo") return res.status(400).json({ error: "unknown action" });
     } else {
       return res.status(405).json({ error: "Method Not Allowed" });
     }
@@ -853,6 +902,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (action === "summary") return await summary(user, res);
     if (action === "bond") return await bond(user, req, res);
     if (action === "update") return await update(user, req.body, res);
+    if (action === "shugyo") return await shugyo(user, req.body, res);
     return await progress(user, req.body, res);
   } catch (e) {
     // ニックネームなどの中身は出さない（エラーの種類だけ）

@@ -176,3 +176,59 @@ export function validateHidden(raw: unknown): Result<{ pid: string; hidden: bool
   if (typeof b.hidden !== "boolean") return { ok: false, error: "hidden が正しくありません" };
   return { ok: true, value: { pid: b.pid, hidden: b.hidden } };
 }
+
+// ---- 修行の進み（2026-12-17 ユーザー指示「だれがどんな修行をしているかは教員側で見たい」。端末は src/lib/gyo.ts の GyoReport） ----
+export const SHUGYO_KINDS = ["ango", "ryugi", "dokkyo", "shakyo"] as const;
+type ShugyoKind = (typeof SHUGYO_KINDS)[number];
+export type ShugyoInput = {
+  rev: number;
+  cur: ShugyoKind | null;
+  prog: number;
+  goal: number;
+  ok: number;
+  day: string;
+  dayN: number;
+  done: Record<ShugyoKind | "mae", number>;
+};
+const smallInt = (v: unknown, max: number): number | null =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max ? v : null;
+const kindOf = (v: unknown): ShugyoKind | null => SHUGYO_KINDS.find((k) => k === v) ?? null;
+
+/** 小さな整数・修行の種類・日付の形だけを取り出す（ほかの文字は受け取らない） */
+function readShugyo(raw: unknown): ShugyoInput {
+  const b = obj(raw);
+  const d = obj(b.done);
+  const n = (v: unknown, max: number) => smallInt(v, max) ?? 0;
+  return {
+    rev: n(b.rev, 1e6),
+    cur: kindOf(b.cur),
+    prog: n(b.prog, 1000),
+    goal: n(b.goal, 1000),
+    ok: n(b.ok, 1000),
+    day: typeof b.day === "string" && /^\d{4}-\d\d-\d\d$/.test(b.day) ? b.day : "",
+    dayN: n(b.dayN, 1e5),
+    done: { ango: n(d.ango, 100), ryugi: n(d.ryugi, 100), dokkyo: n(d.dokkyo, 100), shakyo: n(d.shakyo, 100), mae: n(d.mae, 100) },
+  };
+}
+
+/** 端末から送られた修行の進み */
+export function validateShugyo(raw: unknown): Result<ShugyoInput> {
+  const b = obj(obj(raw).shugyo);
+  if (smallInt(b.rev, 1e6) === null) return { ok: false, error: "rev が正しくありません" };
+  if (b.cur !== null && !kindOf(b.cur)) return { ok: false, error: "cur が正しくありません" };
+  return { ok: true, value: readShugyo(b) };
+}
+
+/** 控えのはじめ。mae＝この仕組みより前に、点数だけで上がっていた段の分 */
+export const startShugyo = (mae = 0): ShugyoInput => readShugyo({ done: { mae } });
+
+/**
+ * 前の控えに、端末から届いた進みを合わせる（端末を2台使う人のため。端末側の mergeSaved と同じ決まり）：
+ * やり遂げた数は種類ごとに大きい方、挑んでいる修行と進みは番号（rev）の大きい方。mae は控えのまま（端末の言う数は使わない）
+ */
+export function mergeShugyo(saved: unknown, next: ShugyoInput): ShugyoInput {
+  const prev = readShugyo(saved);
+  const done = { ...prev.done };
+  for (const k of SHUGYO_KINDS) done[k] = Math.max(prev.done[k], next.done[k]);
+  return { ...(next.rev >= prev.rev ? next : prev), done };
+}

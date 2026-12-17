@@ -147,7 +147,14 @@ function App() {
   const [homeDataError, setHomeDataError] = useState(false);
 
   // Word mode settings with localStorage persistence
-  const [wordQuizType, setWordQuizType] = useLocalStorageState<WordQuizType>('kobun-wordQuizType', 'auto');
+  const [savedQuizType, setSavedQuizType] = useLocalStorageState<WordQuizType>('kobun-wordQuizType', 'auto');
+  // 修行の「写経」から来た回だけ記述で出す。ホームに戻るか、形式を選び直すまで。端末に覚えた形式は変えない
+  const [onceQuizType, setOnceQuizType] = useState<WordQuizType | null>(null);
+  const wordQuizType = onceQuizType ?? savedQuizType;
+  const setWordQuizType = (t: WordQuizType) => {
+    setOnceQuizType(null);
+    setSavedQuizType(t);
+  };
 
   // 旧形式「意味から単語を選ぶ」は空欄補充へ移行 (保存値のマイグレーション)
   useEffect(() => {
@@ -348,10 +355,14 @@ function App() {
     // 重複起動を防ぐため、URL から mode を消す
     const next = new URLSearchParams(searchParams);
     next.delete('mode');
+    next.delete('type');
     setSearchParams(next, { replace: true });
+    // ?type=meaning-writing＝修行の「写経」から来たとき。この回だけ記述で始める（替わると下の「Initial quiz setup」が作り直す）
+    const toWriting = modeParam === 'word' && searchParams.get('type') === 'meaning-writing' && wordQuizType !== 'meaning-writing';
+    if (toWriting) setOnceQuizType('meaning-writing');
     // ここから下はホームの「単語」「多義語」タイル（onSwitchMode）と同じ考え：
     // モードも絞り込みも変わらないときは作り直しの useEffect が走らないので、出題が空・結果画面のままならここで作り直す。
-    const unchanged = modeParam === currentMode && quizQidFilter == null;
+    const unchanged = modeParam === currentMode && quizQidFilter == null && !toWriting;
     setQuizQidFilter(null);
     setQuizMode('normal');
     setCurrentMode(modeParam);
@@ -1444,7 +1455,11 @@ function App() {
     return '';
   })();
   // Index button and modal (always visible)
-  useEffect(() => { if (showHome) setReturnTo(null); }, [showHome]);
+  useEffect(() => {
+    if (!showHome) return;
+    setReturnTo(null);
+    setOnceQuizType(null);
+  }, [showHome]);
 
   const indexButton = (
     <>

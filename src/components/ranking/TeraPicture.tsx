@@ -4,9 +4,9 @@ import { KYOTO_STAGES } from '@/lib/kyoto';
 import { drawSite } from '@/lib/miyako/scene';
 import { SITES } from '@/lib/miyako/world';
 import { TERAS, TIER_NAME, headTitle, placeText, readTeras, teraTierOf } from '@/lib/miyako/tera';
+import { SUMI } from '@/lib/shugyo';
 
-// 修行の画面の「わが寺」：都の地図と同じ絵で住んでいる寺を描く（地図の部品を読むので RankingPage から遅延ロード）。
-const SUMI = '#5b4a6b';
+// 修行の道の「わが寺」：都の地図と同じ絵で住んでいる寺を描く（地図の部品を読むので ShugyoView から遅延ロード）。
 const SERIF = { fontFamily: '"Noto Serif JP", "Yu Mincho", serif' };
 
 export default function TeraPicture({ stepN }: { stepN: number }) {

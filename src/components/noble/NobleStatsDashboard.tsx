@@ -18,6 +18,7 @@ import {
 } from '@/lib/nobleData';
 import { recordPromotion } from '@/lib/promotionHistory';
 import { maybeSyncRankingProgress } from '@/lib/ranking';
+import { useShukke } from '@/lib/shugyo';
 import RoadmapModal from './RoadmapModal';
 import HistoryDrawer from './HistoryDrawer';
 import { KanshokuPicker, PostName } from './KanshokuPicker';
@@ -41,6 +42,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
   const [showRoadmap, setShowRoadmap] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [portraitTone] = usePortraitTone();
+  const shukke = useShukke();
   // 掛軸ヒーローの開閉。デフォルト畳む (大きいため)。状態は localStorage に永続化。
   const [showKakejiku, setShowKakejiku] = useState<boolean>(() => {
     try {
@@ -105,7 +107,8 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
         </div>
       )}
 
-      {/* 名乗る官職を選ぶ（2026-11-17 ユーザー指示。kanshoku.ts）。掛軸を畳んでいても見えるよう、ここに置く */}
+      {/* 名乗る官職を選ぶ（2026-11-17 ユーザー指示。kanshoku.ts）。掛軸を畳んでいても見えるよう、ここに置く。出家した人は官職を名乗らないので出さない */}
+      {!shukke && (
       <div className="px-4 py-2.5 border-b border-rw-rule flex items-center gap-2">
         <span className="flex-1 min-w-0 text-[12px] text-rw-ink truncate">
           <span className="text-[10px] font-bold text-rw-ink-soft mr-1.5">官職</span>
@@ -130,6 +133,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
         </Link>
         <KanshokuPicker stage={stage} open={pickerOpen} onClose={closePicker} />
       </div>
+      )}
 
       {/* ランキングへの入口は学習履歴の「挑戦単語｜今日の復習」の下へ移した（2026-12-09 ユーザー指示。pages/StatsPage.tsx） */}
 
@@ -235,9 +239,11 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
                 style={{ fontFamily: '"Noto Serif JP", serif' }}
               >
                 {rankFullName(stage.rank)}
-                <span className="text-[10px] text-rw-ink-soft font-normal ml-2">
-                  <PostName stage={stage} />
-                </span>
+                {!shukke && (
+                  <span className="text-[10px] text-rw-ink-soft font-normal ml-2">
+                    <PostName stage={stage} />
+                  </span>
+                )}
               </div>
               <div className="text-[10px] text-rw-ink-soft tracking-wide mt-0.5 leading-snug">
                 {portrait.note}
@@ -353,8 +359,8 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
         </div>
       </div>
 
-      {/* === 次の昇進 === */}
-      {next ? (
+      {/* === 次の昇進（出家した人には出さない。修行の次の段は上のステータスバーにある） === */}
+      {shukke ? null : next ? (
         <div
           className="mx-4 mt-3 px-3 py-2.5 flex items-center justify-between"
           style={{

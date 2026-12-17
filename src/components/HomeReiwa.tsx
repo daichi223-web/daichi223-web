@@ -12,8 +12,8 @@ import {
   rankFullName,
 } from '@/lib/nobleData';
 import { recordPromotion } from '@/lib/promotionHistory';
-import { maybeSyncRankingProgress, syncPastBonds } from '@/lib/ranking';
-import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, shugyoProgress, useShukke } from '@/lib/shugyo';
+import { maybeSyncRankingProgress, maybeSyncShugyo, syncPastBonds } from '@/lib/ranking';
+import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, shugyoProgress, useGyo, useShukke } from '@/lib/shugyo';
 import { celebrationFrom } from '@/lib/teacherPromotions';
 import { usePortraitTone } from '@/lib/portraitTone';
 import { quizRangeHeadline, type QuizRange } from '@/lib/quizRange';
@@ -100,7 +100,8 @@ export default function HomeReiwa({
   const nobleProgress = nobleNext ? nobleNext.progress : 100;
   // 出家している（ランキングで出家した）なら、位階の代わりに修行の段を出す（2026-12-09 ユーザー指示「修行の段もホームに」）
   const shukke = useShukke();
-  const shugyo = shukke && nobleStage ? shugyoProgress(rankScore) : null;
+  const gyo = useGyo(masteryLoading ? 0 : rankScore);
+  const shugyo = shukke && nobleStage ? shugyoProgress(rankScore, gyo) : null;
 
   // 到達した階位を localStorage に記録 (昇進履歴用)。
   // 新しく上がっていたら、先生のあいさつを昇進のお祝いにする（2026-11-13 ユーザー指示「位階に応じて」）。
@@ -122,6 +123,10 @@ export default function HomeReiwa({
   useEffect(() => {
     if (!masteryLoading) maybeSyncRankingProgress(rankScore);
   }, [masteryLoading, rankScore]);
+  // 出家している人は修行の進みも（教員の画面と、ほかの端末の続きに使う）
+  useEffect(() => {
+    if (shukke) void maybeSyncShugyo();
+  }, [shukke, gyo]);
 
   const range = currentMode === 'word' ? wordRange : polysemyRange;
   const rangeLabel =
@@ -268,10 +273,10 @@ export default function HomeReiwa({
                     <div className="flex items-center gap-1 text-[9px]">
                       <span className="opacity-70">次</span>
                       <span className="opacity-95 truncate flex-1 font-bold">{shugyo.next.name}</span>
-                      <span className="font-mono font-black">{shugyo.progress}%</span>
+                      <span className={`shrink-0 font-black${shugyo.gyoText ? '' : ' font-mono'}`}>{shugyo.gyoText ?? `${shugyo.pct}%`}</span>
                     </div>
                     <div className="h-0.5 mt-0.5 rounded-full bg-white/25">
-                      <div className="h-full rounded-full transition-all" style={{ width: `${shugyo.progress}%`, background: 'var(--rw-pop)' }} />
+                      <div className="h-full rounded-full transition-all" style={{ width: `${shugyo.pct}%`, background: 'var(--rw-pop)' }} />
                     </div>
                   </div>
                 ) : (
