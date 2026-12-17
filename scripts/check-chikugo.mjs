@@ -49,6 +49,12 @@ for (const f of files) {
       if (!Number.isInteger(k) || k === 0 || i + k < 0 || i + k >= pairs.length) ng(`${id} ${sid}: 後ろへ送る数が文の外を指す「${p[0]}」${k}`);
       else if (pairs[i + k].length > 2) ng(`${id} ${sid}: 送った先「${pairs[i + k][0]}」も送られている`);
     });
+    // 意志・推量の「よう」を「しよ｜う」「見よ｜う」と切らない（「う」は五段などに、「よう」は一段・サ変・カ変に付く。2026-12-16 ユーザー指摘）
+    const shown = pairs.filter((p) => p.length < 3 && p[1] !== '―');
+    shown.forEach((p, i) => {
+      const next = shown[i + 1];
+      if (next && /よ$/.test(p[1]) && /^う($|[とか。、」』？！])/.test(next[1])) ng(`${id} ${sid}: 「${p[1]}｜${next[1]}」は「${p[1].slice(0, -1)}｜よ${next[1]}」と切る`);
+    });
     for (const [o, t, k] of pairs) {
       segs++;
       if (!o || !t) ng(`${id} ${sid}: 空の区切り「${o}」「${t}」`);
@@ -69,6 +75,11 @@ for (const f of files) {
         if (mean === '強意' && !kyoiOk) ng(`${id} ${sid}: 強意（確述）の「${o}」は「きっと／必ず」を述語の前へ（負の数）、意志・命令なら「てしまお／てしまえ」→「${t}」`);
         if (mean === '存続' && !ZONZOKU.test(tt)) ng(`${id} ${sid}: 存続の「${o}」が存続の訳（〜ている）になっていない→「${t}」`);
         if (/^完了/.test(mean) && ZONZOKU.test(tt)) ng(`${id} ${sid}: 完了の「${o}」が存続の訳（〜ている）になっている→「${t}」`);
+      }
+      // 逆接の訳に「が」は使わない（2026-12-16 ユーザー指示。「けれど（も）」「のに」。「が」は単純な接続に残し、訳で見分けられるようにする）
+      if (inSeg.length === 1 && inSeg[0].tk.grammarTag?.pos === '接続助詞') {
+        const bare = t.replace(/（[^（）]*）/g, '').replace(/[、。，．」』\s　]+$/, '');
+        if (/が$/.test(bare) && (/^(ど|ども)$/.test(inSeg[0].tk.text) || /^逆接/.test(inSeg[0].tk.grammarTag.meaning || ''))) ng(`${id} ${sid}: 逆接の「${o}」を「が」と訳している→「${t}」（「けれど」「のに」）`);
       }
       const open = (t.match(/（/g) || []).length, close = (t.match(/）/g) || []).length;
       if (open !== close) ng(`${id} ${sid}: 訳の（ ）がそろわない「${t}」`);

@@ -1,9 +1,10 @@
 /**
  * 品詞分解プリント（/read/texts/:id/print）の語ごとのラベル。
  * 配布プリントの生成スクリプト（F:\A2A\teaching\補助プリント\品詞分解\make_hinshi_pdf.py）と同じ規則。
- * データ（grammarTag）に無いものは出さない。
+ * データ（grammarTag）に無いものは出さない。音便（onbin.ts）はアプリ側だけ。
  */
 import type { GrammarTag, Token } from "./types";
+import { onbinOf } from "./onbin";
 
 type Tag = GrammarTag & { honorific?: string };
 
@@ -25,7 +26,7 @@ export type HinshiKind = "yo" | "jd" | "js" | "kei" | "etc" | "none";
 export interface HinshiLabel {
   /** 上段: 活用の種類・助動詞の意味・助詞の種類など */
   top: string;
-  /** 下段: 活用形・助詞のはたらき・敬語 */
+  /** 下段: 活用形・音便・助詞のはたらき・敬語 */
   bottom: string;
   /** 用言の終止形（表記と同じときは null） */
   base: string | null;
@@ -52,6 +53,9 @@ export function hinshiLabel(token: Pick<Token, "text" | "grammarTag">): HinshiLa
   } else if (form) {
     bottom.push(form);
   }
+  // 音便は活用形の後ろに示す（「体・イ音便」。2026-12-16 ユーザー指示）
+  const onbin = onbinOf(token);
+  if (onbin) bottom.push(onbin);
   if (tag.honorific) bottom.push(tag.honorific);
 
   const base = YOGEN.has(pos) && tag.baseForm && tag.baseForm !== token.text ? tag.baseForm : null;

@@ -121,7 +121,11 @@ const CSS = `
 .hp-orig { font-size: 10pt; color: #555; line-height: 1.6; }
 .hp-row { display: flex; flex-wrap: wrap; align-items: flex-start; row-gap: 2mm; }
 .hp-cell { display: inline-flex; flex-direction: column; align-items: center; }
-.hp-cell:last-child { border: none !important; }
+/* 語の切れ目の点線は、border の dashed・dotted を使わず、小さな四角の繰り返し（背景）で塗る。Safari 系では、.5pt の線は太さ 0 になって消え、
+   太くしても、位置が 1024px に当たる点線は最初の1点しか描かれなかった（2026-12-16 ユーザーの写真と実測）。
+   場所は透明な border で取る。印刷で背景が出るのは .hp-root の print-color-adjust による */
+.hp-cell, .hp-seg { background-origin: border-box; background-clip: border-box; background-repeat: no-repeat; }
+.hp-cell:last-child { border: none !important; background-image: none !important; }
 /* 1語が長いとき（導入のあらすじが1語扱いになっている教材など）は折り返す。縦書きの枠は高さが決まっているので、折り返さないと列の下で切れる */
 .hp-long { max-inline-size: 100%; }
 .hp-long .hp-wl { flex-wrap: wrap; }
@@ -142,7 +146,9 @@ const CSS = `
 .hp-etc .hp-l1 { color: #555; }
 .hp-tr { font-size: 9pt; color: #333; background: #f3f3f3; border-radius: 1mm; line-height: 1.6; }
 /* 逐語訳（2026-10-25 ユーザー指示）：語の訳の区切りに点線、補った語（ ）は薄く。原文の行には点線を入れない（ユーザー指示） */
-.hp-seg + .hp-seg { border-inline-start: 0.8pt dotted #777; padding-inline-start: .3em; margin-inline-start: .3em; }
+.hp-seg + .hp-seg { border-inline-start: 1px solid transparent; padding-inline-start: .3em; margin-inline-start: .3em; }
+html.hp-tate .hp-seg + .hp-seg { background-image: repeating-linear-gradient(to right, #666 0 1.5px, transparent 1.5px 3px); background-size: 100% 1px; background-position: 0 0; }
+html.hp-yoko .hp-seg + .hp-seg { background-image: repeating-linear-gradient(to bottom, #666 0 1.5px, transparent 1.5px 3px); background-size: 1px 100%; background-position: 0 0; }
 .hp-hokan { color: #8a8a8a; }
 .hp-foot { font-family: "Noto Sans JP", sans-serif; font-size: 7pt; color: #777; }
 
@@ -167,7 +173,7 @@ html.hp-tate .hp-legend i { margin-block-end: 1mm; }
 html.hp-tate .hp-sent { padding-block: 2.2mm 2.6mm; border-block-end: .4pt solid #bbb; }
 html.hp-tate .hp-no { text-combine-upright: all; }
 html.hp-tate .hp-orig { margin-block-end: 1.2mm; }
-html.hp-tate .hp-cell { padding-inline: .9mm; border-inline-end: .5pt dashed #999; }
+html.hp-tate .hp-cell { padding-inline: .9mm; border-inline-end: 1px solid transparent; background-image: repeating-linear-gradient(to right, #888 0 3px, transparent 3px 5px); background-size: 100% 1px; background-position: 0 100%; }
 html.hp-tate .hp-w { padding-inline: .3mm; border-block-end: 1.6pt solid transparent; }
 html.hp-tate .hp-lab { margin-block-start: .4mm; }
 html.hp-tate .hp-tr { padding: 2mm 1.2mm; margin-block-start: 1.8mm; }
@@ -182,7 +188,7 @@ html.hp-yoko .hp-legend i { margin-right: 1mm; vertical-align: -0.4mm; }
 html.hp-yoko .hp-sent { padding: 2.2mm 0 2.6mm; border-bottom: .4pt solid #bbb; }
 html.hp-yoko .hp-no { margin-top: 1mm; }
 html.hp-yoko .hp-orig { margin-bottom: 1.2mm; }
-html.hp-yoko .hp-cell { padding: 0 .9mm; border-right: .5pt dashed #999; }
+html.hp-yoko .hp-cell { padding: 0 .9mm; border-right: 1px solid transparent; background-image: repeating-linear-gradient(to bottom, #888 0 3px, transparent 3px 5px); background-size: 1px 100%; background-position: 100% 0; }
 html.hp-yoko .hp-w { padding: 0 .3mm; border-bottom: 1.6pt solid transparent; }
 html.hp-yoko .hp-lab { margin-top: .4mm; }
 html.hp-yoko .hp-koou { margin-top: 1.4mm; }
