@@ -80,6 +80,13 @@ for (const f of files) {
       if (inSeg.length === 1 && inSeg[0].tk.grammarTag?.pos === '接続助詞') {
         const bare = t.replace(/（[^（）]*）/g, '').replace(/[、。，．」』\s　]+$/, '');
         if (/が$/.test(bare) && (/^(ど|ども)$/.test(inSeg[0].tk.text) || /^逆接/.test(inSeg[0].tk.grammarTag.meaning || ''))) ng(`${id} ${sid}: 逆接の「${o}」を「が」と訳している→「${t}」（「けれど」「のに」）`);
+        // 接続助詞「に・を・が・ど・ども」は、品詞分解の札（逆接・順接・単純・添加）と訳をそろえる（2026-12-17 ユーザー指示）
+        if (/^(に|を|が|ど|ども)$/.test(inSeg[0].tk.text)) {
+          const fuda = inSeg[0].tk.grammarTag.meaning || '';
+          const want = /(けれど|けれども|[^うえ]のに)$/.test(bare) || /^のに$/.test(bare) ? /逆/ : /ので$/.test(bare) ? /順/ : null;
+          if (!fuda) ng(`${id} ${sid}: 接続助詞「${o}」に札（逆接・順接・単純・添加）が無い`);
+          else if (want && !want.test(fuda)) ng(`${id} ${sid}: 接続助詞「${o}」の札「${fuda}」と訳「${t}」が合わない`);
+        }
       }
       const open = (t.match(/（/g) || []).length, close = (t.match(/）/g) || []).length;
       if (open !== close) ng(`${id} ${sid}: 訳の（ ）がそろわない「${t}」`);

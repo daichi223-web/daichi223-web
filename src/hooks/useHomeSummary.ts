@@ -10,6 +10,7 @@ import {
   type HomeSummary,
 } from "@/lib/ranking";
 import { isGuest } from "@/lib/guest";
+import { writeShukke } from "@/lib/shugyo";
 
 type State = "loading" | "ready" | "none" | "error";
 
@@ -31,6 +32,8 @@ export function useHomeSummary(): {
   const load = useCallback(() => {
     fetchHomeSummary()
       .then((s) => {
+        // 出家・還俗（先生が還俗させたときも）をホームの位階に反映する
+        if (s?.kind === "student") writeShukke(s.shukke);
         if (!alive.current) return;
         setSummary(s);
         setState(s ? "ready" : "none");

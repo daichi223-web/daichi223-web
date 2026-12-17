@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { shugyoStepOf } from "@/lib/shugyo";
 
 // 教員画面「ランキング」タブ（2026-12-09）。ランキング（出世争い）に参加した生徒の一覧と、ふさわしくないニックネームの非表示。
-// API = /api/teacher の listRankingMembers・setRankingHidden（api/_teacher_ranking.ts）。設計 = docs/ranking-design.md
+// API = /api/teacher の listRankingMembers・setRankingHidden（api/_teacher_ranking.ts）。
+// 出家した生徒（visible=false）は「出家」で絞り込め、修行の段を出す（2026-12-17 ユーザー指示）。還俗は本人だけができる（先生は戻さない）。設計 = docs/ranking-design.md
 
 type Row = {
   pid: string;
@@ -25,11 +27,14 @@ type CallAPI = (path: string, body?: unknown) => Promise<any>;
 
 /** 生徒の画面に出ている名前（ニックネームが無ければ「匿名 N」） */
 const shownName = (r: Row) => r.nickname ?? `匿名 ${r.anonNo ?? "?"}`;
-type Filter = "all" | "shown" | "hidden";
+type Filter = "all" | "shown" | "shukke" | "hidden";
+/** 本人が出家した（先生の非表示とは別） */
+const isShukke = (r: Row) => !r.visible;
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "all", label: "すべて" },
   { value: "shown", label: "出ている" },
+  { value: "shukke", label: "出家" },
   { value: "hidden", label: "先生が非表示" },
 ];
 
@@ -74,6 +79,7 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
     const k = q.trim().toLowerCase();
     return (rows ?? []).filter((r) => {
       if (filter === "shown" && (r.hiddenByTeacher || !r.visible)) return false;
+      if (filter === "shukke" && !isShukke(r)) return false;
       if (filter === "hidden" && !r.hiddenByTeacher) return false;
       return !k || shownName(r).toLowerCase().includes(k) || who(r).toLowerCase().includes(k);
     });
@@ -85,6 +91,7 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
       <p className="text-xs text-slate-500 mb-3">
         みんなの頑張り（今週・今月・累計の正解数と出世争い）に並んでいる生徒です。登録した生徒は全員が「匿名 N」で並び、ニックネームを入れた生徒は名前を出して参加しています。生徒どうしには 名前（ニックネームか匿名 N）・位・点数・正解数だけが見えます。
         ふさわしくないニックネームは「非表示にする」で、ほかの生徒の画面から外せます（本人の画面には残り、外されたことが表示されます）。
+        「出家」は、生徒が自分でみんなの頑張りから外れ、修行の段を進んでいる人です。還俗（みんなの頑張りに戻る）は本人が自分の画面で行います。
       </p>
 
       <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -113,7 +120,11 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
       {err && <p className="text-sm text-red-600 mb-2">{err}</p>}
       {rows === null && <p className="text-sm text-slate-500">読み込み中…</p>}
       {rows && shown.length === 0 && !err && <p className="text-sm text-slate-500">該当する生徒はいません。</p>}
-      {rows && rows.length > 0 && <p className="text-xs text-slate-500 mb-1">参加 {rows.length}人（表示 {shown.length}人）</p>}
+      {rows && rows.length > 0 && (
+        <p className="text-xs text-slate-500 mb-1">
+          参加 {rows.length}人（出家 {rows.filter(isShukke).length}人・表示 {shown.length}人）
+        </p>
+      )}
 
       {shown.length > 0 && (
         <div className="overflow-x-auto">
@@ -136,8 +147,17 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
                     {r.nickname ? <span className="text-slate-800">{r.nickname}</span> : <span className="text-slate-400">{shownName(r)}（ニックネームなし）</span>}
                   </td>
                   <td className="py-1.5 pr-3 whitespace-nowrap text-slate-700">
-                    {r.rank}
-                    {r.post && <span className="text-slate-500">・{r.post}</span>}
+                    {isShukke(r) ? (
+                      <>
+                        {shugyoStepOf(r.score).name}
+                        <span className="text-slate-500">（修行の段）</span>
+                      </>
+                    ) : (
+                      <>
+                        {r.rank}
+                        {r.post && <span className="text-slate-500">・{r.post}</span>}
+                      </>
+                    )}
                   </td>
                   <td className="py-1.5 pr-3 text-right tabular-nums text-slate-700">{r.score}</td>
                   <td className="py-1.5 pr-3 whitespace-nowrap text-xs">
@@ -146,8 +166,9 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
                     ) : r.visible ? (
                       <span className="text-green-700">出ている</span>
                     ) : (
-                      <span className="text-slate-500">本人が「出ない」</span>
+                      <span className="text-purple-700">出家（修行中）</span>
                     )}
+                    {r.hiddenByTeacher && isShukke(r) && <span className="block text-purple-700">出家（修行中）</span>}
                   </td>
                   <td className="py-1.5 whitespace-nowrap">
                     <button

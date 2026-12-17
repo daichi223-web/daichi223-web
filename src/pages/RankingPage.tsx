@@ -365,6 +365,10 @@ function ShugyoView({ score, reload }: { score: number; reload: () => Promise<vo
   );
 }
 
+/** 間違えて出家・還俗しないように、どの入口からでも確かめる（2026-12-17 ユーザー指示） */
+const CONFIRM_SHUKKE = '出家しますか？\nみんなの頑張りと記録から外れ、ホームの位階は修行の段に変わります。いつでも還俗して戻れます。';
+const CONFIRM_GENZOKU = '還俗しますか？\nみんなの頑張りに戻り、ホームの修行の段は位階に戻ります。いつでもまた出家できます。';
+
 /** 出家する（ランキングから外れて修行の道へ。2026-12-09 ユーザー指示「出家するボタンをランキングのところに」） */
 function ShukkeButton({ reload }: { reload: () => Promise<void> }) {
   const [busy, setBusy] = useState(false);
@@ -377,7 +381,7 @@ function ShukkeButton({ reload }: { reload: () => Promise<void> }) {
         type="button"
         disabled={busy}
         onClick={async () => {
-          if (!window.confirm('出家しますか？\nみんなの頑張りと記録から外れ、ホームの位階は修行の段に変わります。いつでも還俗して戻れます。')) return;
+          if (!window.confirm(CONFIRM_SHUKKE)) return;
           setBusy(true);
           setErr(null);
           try {
@@ -408,6 +412,7 @@ function ReturnButton({ reload }: { reload: () => Promise<void> }) {
         type="button"
         disabled={busy}
         onClick={async () => {
+          if (!window.confirm(CONFIRM_GENZOKU)) return;
           setBusy(true);
           setErr(null);
           try {
@@ -916,7 +921,10 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
                   key={String(v)}
                   type="button"
                   disabled={busy || me.visible === v}
-                  onClick={() => void save({ visible: v })}
+                  onClick={() => {
+                    if (!window.confirm(v ? CONFIRM_GENZOKU : CONFIRM_SHUKKE)) return;
+                    void save({ visible: v });
+                  }}
                   aria-pressed={me.visible === v}
                   className="flex-1 px-3 py-1.5 rounded-xl border-2 text-[12px] font-bold"
                   style={{
