@@ -34,9 +34,14 @@ export default function AccountPage() {
   const [cls, setCls] = useState('');
   const [number, setNumber] = useState('');
   const [cohort, setCohortChoice] = useState(getCohort());
-  // 先生の学校（2026-12-18 ユーザー指示）。先生は配布 URL を通らずに来るので本人が選ぶ。
-  // ?cohort= の指定が無いときは空にして必ず選ばせる（既定の浦和高校のまま登録されるのを防ぐ）
-  const [teacherCohort, setTeacherCohort] = useState(() => (getCohort() === DEFAULT_COHORT ? '' : getCohort()));
+  // 本人が選ぶ学校（2026-12-18 ユーザー指示）。?cohort= の指定が無いときは空にして必ず選ばせる
+  // （既定の浦和高校のまま登録されるのを防ぐ）。先生はいつも、生徒は指定が無いときに選ぶ。
+  // ホーム画面に置いたアプリは Safari と保存領域が別で、配布 URL の ?cohort= が引き継がれない
+  const [schoolPinned] = useState(() => getCohort() !== DEFAULT_COHORT);
+  const [schoolChoice, setSchoolChoice] = useState(() => {
+    const c = getCohort();
+    return c !== DEFAULT_COHORT && c in SCHOOLS ? c : '';
+  });
   const [schoolOpen, setSchoolOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -77,10 +82,11 @@ export default function AccountPage() {
   const teacherMode = isTeacherEmail(email) || profile?.role === 'teacher' || isTeacherEmail(status?.email ?? '');
 
   const profileInput = (): { grade: number | null; class: number | null; number: number | null; cohort: string } | string => {
+    const school = teacherMode || registered || !schoolPinned ? schoolChoice : cohort;
+    if (!school) return '学校を選んでください。';
     if (teacherMode) {
-      if (!(teacherCohort in SCHOOLS)) return '学校を選んでください。';
       // 学校だけを変えるときに、前の登録の学年などを消さない
-      return { grade: profile?.grade ?? null, class: profile?.class ?? null, number: profile?.number ?? null, cohort: teacherCohort };
+      return { grade: profile?.grade ?? null, class: profile?.class ?? null, number: profile?.number ?? null, cohort: school };
     }
     const g = grade ? parseInt(grade, 10) : null;
     const c = parseInt(cls, 10);
@@ -88,7 +94,7 @@ export default function AccountPage() {
     if (g !== null && (!Number.isInteger(g) || g < 1 || g > 3)) return '学年は 1〜3 で入力してください。';
     if (!Number.isInteger(c) || c < 1 || c > 20) return '組を数字で入力してください。';
     if (!Number.isInteger(n) || n < 1 || n > 60) return '出席番号を数字で入力してください。';
-    return { grade: g, class: c, number: n, cohort };
+    return { grade: g, class: c, number: n, cohort: school };
   };
 
   /** 匿名 → メール＋パスワードを付け、続けて学年・組・番号を暗号化保存 */
@@ -280,8 +286,8 @@ export default function AccountPage() {
               <span className="font-black">すでに登録した人は、下の「登録済みのメールでログイン」へ。</span>
             </p>
             <form onSubmit={(e) => { e.preventDefault(); if (!busy) void onRegister(); }} className="flex flex-col gap-2">
-              {teacherMode
-                ? <TeacherSchoolField value={teacherCohort} onChange={setTeacherCohort} />
+              {teacherMode || !schoolPinned
+                ? <SchoolChoiceField value={schoolChoice} onChange={setSchoolChoice} />
                 : <SchoolField cohort={cohort} known={knownCohort} onChange={setCohortChoice} />}
               <input
                 type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)}
@@ -306,8 +312,8 @@ export default function AccountPage() {
           <section className="bg-rw-paper border border-rw-rule rounded-2xl p-4 mb-4">
             <h2 className="text-sm font-black text-rw-ink mb-1">{teacherMode ? '登録を完了する' : '学年・組・番号を登録する'}</h2>
             <form onSubmit={(e) => { e.preventDefault(); if (!busy) void onSaveProfile(); }} className="flex flex-col gap-2">
-              {teacherMode
-                ? <TeacherSchoolField value={teacherCohort} onChange={setTeacherCohort} />
+              {teacherMode || !schoolPinned
+                ? <SchoolChoiceField value={schoolChoice} onChange={setSchoolChoice} />
                 : <SchoolField cohort={cohort} known={knownCohort} onChange={setCohortChoice} />}
               {teacherMode
                 ? <p className="text-[11.5px] text-rw-ink-soft font-semibold">先生用のメールです。組・出席番号の入力は要りません。</p>
@@ -372,7 +378,7 @@ export default function AccountPage() {
                   setGrade(profile?.grade ? String(profile.grade) : '');
                   setCls(profile?.class ? String(profile.class) : '');
                   setNumber(profile?.number ? String(profile.number) : '');
-                  if (profile?.cohort) setCohortChoice(profile.cohort);
+                  setSchoolChoice(profile?.cohort ?? '');
                   setRedoOpen(true);
                 }}
                 className="w-full rounded-xl py-2.5 text-[14px] font-black border border-rw-ink text-rw-ink"
@@ -384,10 +390,15 @@ export default function AccountPage() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (busy) return;
-                  void onSaveProfile('学年・組・番号を登録し直しました。').then((ok) => { if (ok) setRedoOpen(false); });
+                  void onSaveProfile('学年・組・番号を登録し直しました。').then((ok) => {
+                    if (!ok) return;
+                    clearSchoolCaches();
+                    setRedoOpen(false);
+                  });
                 }}
                 className="flex flex-col gap-2"
               >
+                <SchoolChoiceField value={schoolChoice} onChange={setSchoolChoice} />
                 <ClassFields grade={grade} cls={cls} number={number} setGrade={setGrade} setCls={setCls} setNumber={setNumber} />
                 <div className="flex gap-2">
                   <button type="submit" disabled={busy} className="flex-1 rounded-xl py-2.5 text-[14px] font-black text-rw-paper disabled:opacity-60" style={{ background: 'var(--rw-accent)' }}>
@@ -412,7 +423,7 @@ export default function AccountPage() {
             {!schoolOpen ? (
               <button
                 type="button"
-                onClick={() => { setTeacherCohort(profile?.cohort ?? ''); setSchoolOpen(true); }}
+                onClick={() => { setSchoolChoice(profile?.cohort ?? ''); setSchoolOpen(true); }}
                 className="w-full rounded-xl py-2.5 text-[14px] font-black border border-rw-ink text-rw-ink"
               >
                 学校を変える
@@ -424,14 +435,13 @@ export default function AccountPage() {
                   if (busy) return;
                   void onSaveProfile('学校を変えました。').then((ok) => {
                     if (!ok) return;
-                    // ホームの「都」とランキングの控えは前の学校のものなので消す（次に開いたとき読み直す）
-                    try { for (const k of [STORAGE_KEYS.rankingHomeSummary, STORAGE_KEYS.rankingBoardCache]) localStorage.removeItem(k); } catch { /* noop */ }
+                    clearSchoolCaches();
                     setSchoolOpen(false);
                   });
                 }}
                 className="flex flex-col gap-2"
               >
-                <TeacherSchoolField value={teacherCohort} onChange={setTeacherCohort} />
+                <SchoolChoiceField value={schoolChoice} onChange={setSchoolChoice} />
                 <div className="flex gap-2">
                   <button type="submit" disabled={busy} className="flex-1 rounded-xl py-2.5 text-[14px] font-black text-rw-paper disabled:opacity-60" style={{ background: 'var(--rw-accent)' }}>
                     {busy ? '処理中…' : '保存する'}
@@ -495,13 +505,21 @@ function SchoolField({ cohort, known, onChange }: { cohort: string; known: boole
   );
 }
 
-/** 先生の学校：いつも選べる。決まっていなければ「選んでください」から始める */
-function TeacherSchoolField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** ホームの「都」とランキングの控えは前の学校・学年のものなので消す（次に開いたとき読み直す） */
+function clearSchoolCaches(): void {
+  try {
+    for (const k of [STORAGE_KEYS.rankingHomeSummary, STORAGE_KEYS.rankingBoardCache]) localStorage.removeItem(k);
+  } catch { /* noop */ }
+}
+
+/** 学校を本人が選ぶ欄。決まっていなければ「選んでください」から始める（SCHOOLS に無い登録済みの値はそのまま残す） */
+function SchoolChoiceField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <label className="flex items-center justify-between gap-3 rounded-xl border border-rw-rule bg-rw-bg px-3.5 py-2.5 text-sm">
       <span className="text-rw-ink-soft font-semibold">学校</span>
-      <select value={value in SCHOOLS ? value : ''} onChange={(e) => onChange(e.target.value)} required className="bg-transparent font-black text-rw-ink outline-none">
+      <select value={value} onChange={(e) => onChange(e.target.value)} required className="bg-transparent font-black text-rw-ink outline-none">
         <option value="" disabled>選んでください</option>
+        {value && !(value in SCHOOLS) && <option value={value}>{value}</option>}
         {Object.entries(SCHOOLS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>
     </label>
