@@ -368,7 +368,8 @@ export const SITES: readonly Site[] = [
   },
   {
     cap: "平安京",
-    id: "shinden",
+    // 2026-12-18 に「貴族の邸宅」から、東三条殿の段階へ移した
+    id: "higashisanjo",
     name: "東三条殿",
     r: [24.1, 8.1, 24.95, 10],
     wall: true,
@@ -383,12 +384,62 @@ export const SITES: readonly Site[] = [
     ],
     trees: 2,
   },
+  // 2026-12-18 教材に出る寺社・邸宅（位置は E:/A2A/_work/kobun-machi/jisha-research.md の「地図の座標への直し方」）。
+  // 仁和寺・北野天満宮は京の北西の外。仁和寺の点 (−3.0, −5.7) は地図の北の角に近い
+  {
+    cap: "平安京",
+    id: "ninnaji",
+    name: "仁和寺",
+    r: [-3.9, -6.4, -2.1, -5.0],
+    wall: true,
+    parts: [
+      [-2.85, -5.45, H(0.8, 0.45, {})],
+      [-3.45, -6.0, H(0.6, 0.35, { wz: 10, rh: 12 })],
+    ],
+    trees: 3,
+  },
+  {
+    cap: "平安京",
+    id: "kitano",
+    name: "北野天満宮",
+    r: [10.4, -4.7, 11.6, -3.5],
+    wall: true,
+    yard: C.kusa,
+    parts: [[11, -4.2, H(0.7, 0.45, { wz: 10, rh: 13, pz: 3, post: C.shu, ...HIWA })]],
+    trees: 4,
+  },
   {
     cap: "平安京",
     id: "aoi",
     name: "賀茂祭",
     r: [22, -2.6, 30, -1.7],
     fest: true,
+  },
+  // 土御門殿は左京一条四坊十五・十六町（x 31〜32、y 0〜2）。法成寺はその東、東京極大路と鴨川の間の二町四方（x 32〜34、y 0〜2）
+  {
+    cap: "平安京",
+    id: "tsuchimikado",
+    name: "土御門殿",
+    r: [31.1, 0.2, 31.85, 1.95],
+    wall: true,
+    yard: C.kusa,
+    pond: [31.2, 1.15, 31.75, 1.85],
+    parts: [[31.47, 0.6, H(0.5, 0.38, { wz: 9, rh: 12, pz: 3, post: C.ki, ...HIWA })]],
+    trees: 2,
+  },
+  {
+    cap: "平安京",
+    id: "hojoji",
+    name: "法成寺",
+    r: [32.25, 0.15, 33.95, 1.95],
+    wall: true,
+    yard: C.kusa,
+    pond: [32.45, 1.0, 33.75, 1.7],
+    parts: [
+      [33.35, 0.55, H(1.1, 0.45, {})],
+      [32.6, 0.5, H(0.4, 0.3, { wz: 9, rh: 10, pz: 2 })],
+    ],
+    trees: 3,
   },
   {
     cap: "平安京",
@@ -450,7 +501,7 @@ export const CAPS: Record<KyotoCapital, Cap> = {
   },
   平安京: {
     first: 14,
-    last: 27,
+    last: 32,
     areas: [[0, -2, 32, 36]],
     canal: [
       [22, -2, 36],

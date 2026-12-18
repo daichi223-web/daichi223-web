@@ -103,8 +103,39 @@ describe("京都の今", () => {
 
 describe("平安京の量（2026-12-15 ユーザー「平安京ができあがる基準が低いと思う」）", () => {
   it("花の都は1人平均5,000問・登録者の半分が2,000問。唐招提寺までの量は変えない", () => {
-    expect(KYOTO_STAGES[26]).toMatchObject({ id: "hana", avg: 5000, share: 0.5, each: 2000 });
+    expect(KYOTO_STAGES[31]).toMatchObject({ id: "hana", avg: 5000, share: 0.5, each: 2000 });
     expect(KYOTO_STAGES[10]).toMatchObject({ id: "toshodaiji", avg: 260, share: 0.5, each: 150 });
+  });
+});
+
+describe("教材に出る寺社・邸宅の段階（2026-12-18）", () => {
+  const ids = KYOTO_STAGES.map((s) => s.id);
+  it("貴族の邸宅のあとに東三条殿・仁和寺・北野天満宮、賀茂祭のあとに土御門殿・法成寺、そのあと平等院", () => {
+    expect(ids.slice(ids.indexOf("shinden"), ids.indexOf("byodoin") + 1)).toEqual([
+      "shinden", "higashisanjo", "ninnaji", "kitano", "aoi", "tsuchimikado", "hojoji", "byodoin",
+    ]);
+    expect(KYOTO_STAGES.length).toBe(32);
+  });
+  it("年の分かるものは年の順（仁和寺 888・北野天満宮 947・法成寺 1022・平等院鳳凰堂 1053・法勝寺の塔 1083・蓮華王院 1164）", () => {
+    const year: [string, number][] = [["ninnaji", 888], ["kitano", 947], ["hojoji", 1022], ["byodoin", 1053], ["hosshoji", 1083], ["sanjusangendo", 1164]];
+    for (let i = 1; i < year.length; i++) {
+      expect(year[i][1]).toBeGreaterThan(year[i - 1][1]);
+      expect(ids.indexOf(year[i][0]), year[i][0]).toBeGreaterThan(ids.indexOf(year[i - 1][0]));
+    }
+  });
+  it("今までの段階の量は変えていない。足した段階の each は今ある値だけ", () => {
+    const want: [string, number, number][] = [
+      ["dairi", 2250, 950], ["shinden", 2600, 1100], ["aoi", 3000, 1250], ["byodoin", 3500, 1400], ["hosshoji", 4000, 1600], ["sanjusangendo", 4500, 1800],
+    ];
+    for (const [id, avg, each] of want) expect(KYOTO_STAGES.find((s) => s.id === id), id).toMatchObject({ avg, each });
+    for (const id of ["higashisanjo", "ninnaji", "kitano", "tsuchimikado", "hojoji"]) {
+      const s = KYOTO_STAGES.find((x) => x.id === id)!;
+      expect([1100, 1250, 1400], id).toContain(s.each);
+      expect(s.capital).toBe("平安京");
+    }
+  });
+  it("造営の年が未照合の東三条殿・土御門殿は、完成の一言に年を書かない", () => {
+    for (const id of ["higashisanjo", "tsuchimikado"]) expect(KYOTO_STAGES.find((s) => s.id === id)!.done, id).not.toMatch(/[0-9０-９]/);
   });
 });
 
@@ -201,7 +232,7 @@ describe("平城宮の中（奈文研 平城第503次調査の資料 図1を測�
 
 describe("都のあゆみ", () => {
   it("完成した段階の数ごとの都。始まる前は平城京、13段階まで平城京、14段階から平安京", () => {
-    expect([0, 1, 13, 14, 27].map(kyotoBefore)).toEqual(["平城京", "平城京", "平城京", "平安京", "平安京"]);
+    expect([0, 1, 13, 14, 32].map(kyotoBefore)).toEqual(["平城京", "平城京", "平城京", "平安京", "平安京"]);
   });
 });
 
@@ -260,6 +291,8 @@ describe("都の地図の進み", () => {
       ["平城京 大極殿", 16.03, 2.22], ["平城京 唐招提寺", 9.41, 17.3], ["平城京 興福寺", 41.35, 11.27], ["平城京 東大寺", 47.37, 6.59],
       ["平安京 東寺", 19.32, 35.17], ["平安京 西寺", 12.95, 34.86], ["平安京 神泉苑", 19.66, 10.01], ["平安京 高陽院", 23.56, 5.27],
       ["平安京 東三条殿", 24.72, 9.49], ["平安京 法勝寺（白河）", 45.57, 8.32], ["平安京 蓮華王院", 35.04, 28.93],
+      // 2026-12-18（E:/A2A/_work/kobun-machi/jisha-research.md）。仁和寺・北野天満宮は境内の代表点、土御門殿・法成寺は条坊の範囲の中央
+      ["平安京 仁和寺", -3.0, -5.7], ["平安京 北野天満宮", 11.0, -4.1], ["平安京 土御門殿", 31.5, 1.0], ["平安京 法成寺", 33.0, 1.0],
     ];
     for (const [name, x, y] of at) {
       const s = SITES.find((v) => `${v.cap} ${v.name}` === name);
@@ -267,6 +300,14 @@ describe("都の地図の進み", () => {
       const [a, b, c, d] = s!.r;
       expect(x >= a && x <= c && y >= b && y <= d, name).toBe(true);
     }
+  });
+  it("土御門殿は東京極大路の西の京内、法成寺はその東の京外で、碑（32.7, 2.1）は法成寺の南西の角のそば", () => {
+    const r = (n: string) => SITES.find((s) => s.cap === "平安京" && s.name === n)!.r;
+    const [t, h] = [r("土御門殿"), r("法成寺")];
+    expect(t[0] >= 31 && t[2] <= 32 && t[1] >= 0 && t[3] <= 2).toBe(true);
+    expect(h[0] >= 32 && h[2] <= 34.3 && h[1] >= 0 && h[3] <= 2).toBe(true);
+    expect(Math.hypot(h[0] - 32.7, h[3] - 2.1)).toBeLessThan(0.6);
+    expect(r("東三条殿")).toEqual(SITES.find((s) => s.id === "higashisanjo")!.r);
   });
   it("名所どうしは重ならず、鴨川に掛からない", () => {
     for (const cap of ["平城京", "平安京"] as const) {
@@ -355,7 +396,15 @@ describe("完成の知らせを見終えた段階", () => {
     expect([readKyotoSeen(2026), readKyotoSeen(2025)]).toEqual([7, 0]);
     // 段階を足す前の控え（段階の数）は、同じ段階まで見終えたものとして読む：7＝東大寺の大仏 → 今の10
     localStorage.setItem("kobun.kyoto.seen", '{"2026":7,"2025":0,"2024":22}');
-    expect([2026, 2025, 2024].map(readKyotoSeen)).toEqual([10, 0, 27]);
+    expect([2026, 2025, 2024].map(readKyotoSeen)).toEqual([10, 0, 32]);
+    // 2026-12-18 に5段階を足したあとも、前の形（段階の数）と今の形（最後の段階の id）が同じ段階を指す
+    // 17＝貴族の邸宅 → 22、18＝賀茂祭 → 26、19＝平等院 → 29
+    localStorage.setItem("kobun.kyoto.seen", '{"2026":17,"2025":18,"2024":19}');
+    expect([2026, 2025, 2024].map(readKyotoSeen)).toEqual([22, 26, 29]);
+    localStorage.setItem("kobun.kyoto.seen", '{"2026":"shinden","2025":"aoi","2024":"byodoin","2023":"kitano","2022":"toshodaiji"}');
+    expect([2026, 2025, 2024, 2023, 2022].map(readKyotoSeen)).toEqual([22, 26, 29, 25, 11]);
+    writeKyotoSeen(2021, 28);
+    expect(JSON.parse(localStorage.getItem("kobun.kyoto.seen")!)["2021"]).toBe("hojoji");
     localStorage.setItem("kobun.kyoto.seen", "{broken");
     expect(readKyotoSeen(2026)).toBeNull();
     vi.unstubAllGlobals();
