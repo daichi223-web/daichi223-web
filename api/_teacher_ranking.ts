@@ -6,8 +6,8 @@
 // 生徒は 学校コード＋年・組・番号（api/_usageIdentity.ts）とニックネームで見せる。メールアドレス・user_id は返さない。
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
-import { requireStaff } from "./_requireStaff.js";
-import { loadIdentities, type Ident } from "./_usageIdentity.js";
+import { requireScope } from "./_staffAccess.js";
+import { loadIdentities, limitToSchool, type Ident } from "./_usageIdentity.js";
 import { validateHidden } from "./_rankingInput.js";
 import { STAGES, rankFullName } from "../src/lib/nobleData.js";
 import { anonNumbers } from "../src/lib/rankingRules.js";
@@ -40,15 +40,19 @@ const COLS = "user_id, pid, nickname, visible, hidden_by_teacher, school, grade,
 
 export async function listRankingMembers(req: VercelRequest, res: VercelResponse) {
   try {
-    await requireStaff(req);
+    const { school } = await requireScope(req);
+    const readPage = (cols: string, from: number) => {
+      const q = supabaseAdmin.from("ranking_members").select(cols);
+      return (school === null ? q : q.eq("school", school)).order("user_id", { ascending: true }).range(from, from + 999);
+    };
     const members: Row[] = [];
     // 修行の列（031）が本番にまだ無いときも一覧は出す
     let cols = `${COLS}, shugyo, shugyo_at`;
     for (let from = 0; ; from += 1000) {
-      let { data, error } = await supabaseAdmin.from("ranking_members").select(cols).order("user_id", { ascending: true }).range(from, from + 999);
+      let { data, error } = await readPage(cols, from);
       if (error && cols !== COLS && /shugyo/.test(error.message)) {
         cols = COLS;
-        ({ data, error } = await supabaseAdmin.from("ranking_members").select(cols).order("user_id", { ascending: true }).range(from, from + 999));
+        ({ data, error } = await readPage(cols, from));
       }
       if (error) return res.status(500).json({ error: error.message });
       members.push(...((data ?? []) as unknown as Row[]));
@@ -57,7 +61,7 @@ export async function listRankingMembers(req: VercelRequest, res: VercelResponse
 
     let identity = new Map<string, Ident>();
     try {
-      identity = (await loadIdentities()).identity;
+      identity = limitToSchool(await loadIdentities(), school).identity;
     } catch {
       // 組・番号が引けなくても一覧は返す（学校・学年は表に持っている）
     }
@@ -110,14 +114,17 @@ export async function listRankingMembers(req: VercelRequest, res: VercelResponse
 export async function setRankingHidden(req: VercelRequest, res: VercelResponse) {
   try {
     if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
-    await requireStaff(req);
+    const { school } = await requireScope(req);
     const v = validateHidden(req.body);
     if (!v.ok) return res.status(400).json({ error: v.error });
-    const { error } = await supabaseAdmin
+    const q = supabaseAdmin
       .from("ranking_members")
       .update({ hidden_by_teacher: v.value.hidden, updated_at: new Date().toISOString() })
       .eq("pid", v.value.pid);
+    // 学校の先生は、自分の学校の生徒だけ（ほかの学校の pid は「見つからない」と同じ返事）
+    const { data, error } = await (school === null ? q : q.eq("school", school)).select("pid");
     if (error) return res.status(500).json({ error: error.message });
+    if (school !== null && !data?.length) return res.status(404).json({ error: "この生徒は見つかりません" });
     return res.status(200).json({ ok: true });
   } catch (e) {
     return fail(res, e);

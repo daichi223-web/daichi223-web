@@ -8,8 +8,8 @@
 // 誤答分析の既存の表（candidates＝answers 表から「候補を集計」で作る）とは別で、そちらは変えない。
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
-import { requireStaff } from "./_requireStaff.js";
-import { loadIdentities, buildRoster, dayParam, jstStartIso, parseUsageFilter, pickUsers } from "./_usageIdentity.js";
+import { requireScope } from "./_staffAccess.js";
+import { loadIdentities, limitToSchool, buildRoster, dayParam, jstStartIso, parseUsageFilter, pickUsers } from "./_usageIdentity.js";
 import { groupWritingWrongs, type WritingWrongRow } from "./_writingAnswers.js";
 
 /** よくある誤答は、間違えた人の多い順にここまで返す */
@@ -17,7 +17,7 @@ const MAX_WRONGS = 300;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
-    await requireStaff(req);
+    const { school } = await requireScope(req);
     if ((req.method || "GET").toUpperCase() !== "GET") {
       return res.status(405).json({ error: "GET only" });
     }
@@ -25,7 +25,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const to = dayParam(req.query.to);
     const filter = parseUsageFilter(req.query as Record<string, unknown>);
 
-    const ids = await loadIdentities();
+    const ids = limitToSchool(await loadIdentities(), school);
     const picked = pickUsers(ids.identity, filter);
     res.setHeader("Cache-Control", "no-store");
 
@@ -39,9 +39,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const grouped = groupWritingWrongs(data.wrongs ?? []);
     const wrongs = grouped.slice(0, MAX_WRONGS);
 
-    // 教員がすでに正解の辞書で決めた言い方（overrides）に印を付ける
+    // 教員がすでに正解の辞書で決めた言い方（overrides）に印を付ける。辞書は全校共通なので、学校の先生には出さない
     const decided = new Map<string, string>();
-    const qids = [...new Set(wrongs.map((w) => w.id))];
+    const qids = school === null ? [...new Set(wrongs.map((w) => w.id))] : [];
     for (let i = 0; i < qids.length; i += 200) {
       const q = await supabaseAdmin
         .from("overrides")

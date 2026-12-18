@@ -8,7 +8,7 @@
  * 読み取りは anon（RLS: active = true のみ）。書き込みは /api/teacher。
  */
 import { supabase } from './supabase';
-import { getCohort, DEFAULT_COHORT } from './cohort';
+import { getCohort } from './cohort';
 
 export type QuizRange = {
   cohort: string;
@@ -43,7 +43,7 @@ function toRange(r: Row): QuizRange {
 }
 
 /**
- * 今の小テスト範囲。自分の cohort を優先し、無ければ default。
+ * 今の小テスト範囲。自分の学校（cohort）の設定だけを見る（ほかの学校の範囲は出さない）。
  * 表が無い・未設定・エラーはすべて null（ホームに何も出さない）。
  */
 export async function getActiveQuizRange(): Promise<QuizRange | null> {
@@ -51,20 +51,17 @@ export async function getActiveQuizRange(): Promise<QuizRange | null> {
   const now = Date.now();
   if (cache && cache.key === cohort && now - cache.fetchedAt < TTL_MS) return cache.value;
 
-  const cohorts = cohort === DEFAULT_COHORT ? [DEFAULT_COHORT] : [cohort, DEFAULT_COHORT];
   try {
     const { data, error } = await supabase
       .from('quiz_ranges')
       .select('cohort, label, range_from, range_to, due_date, note')
       .eq('active', true)
-      .in('cohort', cohorts);
+      .eq('cohort', cohort);
     if (error || !data || data.length === 0) {
       cache = { key: cohort, value: null, fetchedAt: now };
       return null;
     }
-    const rows = data as Row[];
-    const mine = rows.find((r) => r.cohort === cohort) ?? rows.find((r) => r.cohort === DEFAULT_COHORT);
-    const value = mine ? toRange(mine) : null;
+    const value = toRange((data as Row[])[0]);
     cache = { key: cohort, value, fetchedAt: now };
     return value;
   } catch {

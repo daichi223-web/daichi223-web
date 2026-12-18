@@ -1,5 +1,22 @@
-import { describe, it, expect } from 'vitest';
-import { daysUntil, quizRangeHeadline, type QuizRange } from '../lib/quizRange';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+
+const db = vi.hoisted(() => ({ cohort: 'default', rows: [] as { cohort: string; active: boolean }[] }));
+vi.mock('../lib/cohort', () => ({ getCohort: () => db.cohort, DEFAULT_COHORT: 'default' }));
+vi.mock('../lib/supabase', () => ({
+  supabase: {
+    from: () => {
+      let rows: Record<string, unknown>[] = db.rows;
+      const q = {
+        select: () => q,
+        eq: (k: string, v: unknown) => ((rows = rows.filter((r) => r[k] === v)), q),
+        then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: rows, error: null }).then(ok),
+      };
+      return q;
+    },
+  },
+}));
+
+import { daysUntil, getActiveQuizRange, invalidateQuizRangeCache, quizRangeHeadline, type QuizRange } from '../lib/quizRange';
 
 const now = new Date(2026, 8, 6); // 2026-09-06 ローカル
 const range = (over: Partial<QuizRange> = {}): QuizRange => ({
@@ -36,5 +53,23 @@ describe('quizRangeHeadline', () => {
   });
   it('過ぎた範囲は出さない', () => {
     expect(quizRangeHeadline(range({ dueDate: '2026-09-05' }), now)).toBeNull();
+  });
+});
+
+describe('getActiveQuizRange', () => {
+  beforeEach(() => {
+    invalidateQuizRangeCache();
+    db.rows = [{ cohort: 'default', active: true }];
+  });
+  it('浦和高校の範囲は、浦和西の生徒に出ない', async () => {
+    db.cohort = 'nishi';
+    expect(await getActiveQuizRange()).toBeNull();
+    invalidateQuizRangeCache();
+    db.rows = [{ cohort: 'default', active: true }, { cohort: 'nishi', active: true }];
+    expect((await getActiveQuizRange())?.cohort).toBe('nishi');
+  });
+  it('浦和高校の生徒には、今までどおり出る', async () => {
+    db.cohort = 'default';
+    expect((await getActiveQuizRange())?.cohort).toBe('default');
   });
 });

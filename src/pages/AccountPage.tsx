@@ -8,6 +8,7 @@ import {
 import { fetchProfile, registerProfile, type Profile } from '@/lib/profile';
 import { DEFAULT_COHORT, getCohort } from '@/lib/cohort';
 import { DOMAIN_HINT, SCHOOLS, isTeacherEmail, schoolLabel } from '@/lib/schools';
+import StaffAccessSection from '@/components/StaffAccessSection';
 import { STORAGE_KEYS } from '@/lib/storageKeys';
 
 // 登録（学校メール＋パスワード＋学年・組・番号）。health-check と同じ方式。
@@ -253,6 +254,8 @@ export default function AccountPage() {
             </p>
           )}
         </section>
+
+        {status && <StaffAccessSection email={status.isAnonymous ? null : status.email} />}
 
         {message && <Notice tone="ok">{message}</Notice>}
         {error && <Notice tone="err">{error}</Notice>}

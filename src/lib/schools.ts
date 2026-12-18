@@ -6,6 +6,9 @@
 
 export const ALLOWED_DOMAINS = ['st.spec.ed.jp', 'spec.ed.jp'];
 
+/** 学校の指定が無いときの cohort（浦和高校）。ここで公開した教材は全校に出る */
+export const DEFAULT_SCHOOL = 'default';
+
 /** cohort → 学校の表示名。新しい学校を足すときはここに1行追加 */
 export const SCHOOLS: Record<string, string> = {
   default: '浦和高校',

@@ -58,6 +58,13 @@ export async function loadIdentities() {
   };
 }
 
+/** 学校の先生には、自分の学校の登録者だけを渡す（school が null なら全校のまま）。選ぶ・数える・名前を出す前に必ず通す */
+export function limitToSchool(ids: Awaited<ReturnType<typeof loadIdentities>>, school: string | null) {
+  if (school === null) return ids;
+  const identity = new Map([...ids.identity].filter(([, x]) => x.school === school));
+  return { ...ids, identity, profileIds: [...identity.keys()], schools: ids.schools.filter((s) => s === school) };
+}
+
 /** 匿名 ID → index。users[index] は先頭 8 桁（衝突時は延長）＋登録済みなら学校コード・年・組・番号 */
 export function makeUserIndex(identity: Map<string, Ident>) {
   const uidx = new Map<string, number>();

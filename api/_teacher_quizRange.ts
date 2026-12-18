@@ -1,4 +1,4 @@
-// 小テスト範囲の取得・設定（教員のみ）。
+// 小テスト範囲の取得・設定（教員のみ。学校の先生は自分の学校だけ）。
 //
 //   GET  /api/teacher?action=getQuizRange&cohort=default
 //        -> { row: { cohort, label, range_from, range_to, due_date, note, active, updated_at } | null }
@@ -9,22 +9,27 @@
 // 生徒側は anon で quiz_ranges を直接 select する（RLS: active = true のみ）。
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
-import { requireStaff } from "./_requireStaff.js";
+import { requireScope, type StaffScope } from "./_staffAccess.js";
 
 const COLUMNS = "cohort, label, range_from, range_to, due_date, note, active, updated_by, updated_at";
 
-function cohortOf(req: VercelRequest): string {
+/** 学校の先生は自分の学校だけ。ほかの学校を指定されたら断る */
+function cohortOf(req: VercelRequest, scope: StaffScope): string {
   const q = typeof req.query.cohort === "string" ? req.query.cohort : undefined;
   const b = (req.body as { cohort?: unknown } | undefined)?.cohort;
-  const raw = (typeof b === "string" ? b : undefined) ?? q ?? "default";
+  const asked = (typeof b === "string" ? b : undefined) ?? q;
+  if (scope.cohort !== null) {
+    if (asked !== undefined && asked !== scope.cohort) throw new Error("PERMISSION_DENIED");
+    return scope.cohort;
+  }
+  const raw = asked ?? "default";
   const trimmed = raw.trim();
   return trimmed === "" ? "default" : trimmed.slice(0, 60);
 }
 
 export async function getQuizRange(req: VercelRequest, res: VercelResponse) {
   try {
-    await requireStaff(req);
-    const cohort = cohortOf(req);
+    const cohort = cohortOf(req, await requireScope(req));
     const { data, error } = await supabaseAdmin
       .from("quiz_ranges")
       .select(COLUMNS)
@@ -42,8 +47,9 @@ export async function getQuizRange(req: VercelRequest, res: VercelResponse) {
 export async function setQuizRange(req: VercelRequest, res: VercelResponse) {
   try {
     if (req.method !== "POST") return res.status(405).json({ error: "Method Not Allowed" });
-    const { actor } = await requireStaff(req);
-    const cohort = cohortOf(req);
+    const scope = await requireScope(req);
+    const { actor } = scope;
+    const cohort = cohortOf(req, scope);
     const body = (req.body ?? {}) as {
       label?: unknown;
       from?: unknown;

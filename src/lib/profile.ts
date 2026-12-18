@@ -16,7 +16,7 @@ export type Profile = {
 
 const CACHE_KEY = 'kobun:profile';
 
-async function accessToken(): Promise<string> {
+export async function accessToken(): Promise<string> {
   let { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) {
     const { data } = await supabase.auth.refreshSession();

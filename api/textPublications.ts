@@ -5,13 +5,14 @@
 // POST /api/textPublications  action=logout            body: { action: "logout" }
 //      -> Set-Cookie で両 cookie を失効させる
 //
-// login / logout は認証不要。それ以外は requireStaff を通過。
+// login / logout は認証不要。それ以外は requireScope を通過（学校の先生は、自分の学校の公開を変えられ、全校共通の default は見るだけ）。
 // Vercel Hobby の Serverless Functions 12 本上限対策で同居させている。
 
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
-import { requireStaff } from "./_requireStaff.js";
+import { requireScope } from "./_staffAccess.js";
+import { DEFAULT_SCHOOL } from "../src/lib/schools.js";
 
 function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
@@ -92,7 +93,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (action === "logout") return handleLogout(req, res);
     }
 
-    const { actor } = await requireStaff(req);
+    const { actor, cohort: own } = await requireScope(req);
 
     if (req.method === "GET") {
       // ?cohort=2A-2026 で絞り込み。指定なしは全 cohort 返却 (UI で振り分ける)。
@@ -101,6 +102,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         .from("text_publications")
         .select("slug, cohort, published, title, note, updated_at, updated_by")
         .order("updated_at", { ascending: false });
+      if (own !== null) {
+        const readable = [own, DEFAULT_SCHOOL];
+        if (cohortFilter && !readable.includes(cohortFilter)) throw new Error("PERMISSION_DENIED");
+        q = q.in("cohort", readable);
+      }
       if (cohortFilter) q = q.eq("cohort", cohortFilter);
       const { data, error } = await q;
       if (error) throw error;
@@ -118,7 +124,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (!slug || typeof published !== "boolean") {
         return res.status(400).json({ error: "slug and published required" });
       }
-      const cohortName = (cohort && cohort.trim()) || "default";
+      const cohortName = (cohort && cohort.trim()) || own || DEFAULT_SCHOOL;
+      if (own !== null && cohortName !== own) throw new Error("PERMISSION_DENIED");
       const { error } = await supabaseAdmin.from("text_publications").upsert(
         {
           slug,

@@ -12,9 +12,10 @@
 // 集計結果だけを返す。生徒ごとの行の user_id は「学校コード＋年・組・番号」（users の index）に置き換える。
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
-import { requireStaff } from "./_requireStaff.js";
+import { requireScope } from "./_staffAccess.js";
 import {
   loadIdentities,
+  limitToSchool,
   makeUserIndex,
   dayParam,
   jstStartIso,
@@ -25,7 +26,7 @@ import {
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
-    await requireStaff(req);
+    const { school } = await requireScope(req);
     if ((req.method || "GET").toUpperCase() !== "GET") {
       return res.status(405).json({ error: "GET only" });
     }
@@ -33,7 +34,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const to = dayParam(req.query.to);
     const filter = parseUsageFilter(req.query as Record<string, unknown>);
 
-    const ids = await loadIdentities();
+    const ids = limitToSchool(await loadIdentities(), school);
     const picked = pickUsers(ids.identity, filter);
     const args = {
       p_from: from ? jstStartIso(from) : null,

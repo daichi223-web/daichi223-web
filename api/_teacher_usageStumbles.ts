@@ -18,15 +18,15 @@
 //     （解いた人の重複なしの数は DB 関数に無いので出さない）。
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
-import { requireStaff } from "./_requireStaff.js";
-import { loadIdentities, makeUserIndex, dayParam, jstStartIso, parseUsageFilter, pickUsers } from "./_usageIdentity.js";
+import { requireScope } from "./_staffAccess.js";
+import { loadIdentities, limitToSchool, makeUserIndex, dayParam, jstStartIso, parseUsageFilter, pickUsers } from "./_usageIdentity.js";
 import { WORD_KIND_FORMATS, parseWordKind, parseWordRange, wordNo } from "./_wordRange.js";
 
 const TYPES = new Set(["word", "drill", "topic"]);
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
-    await requireStaff(req);
+    const { school } = await requireScope(req);
     if ((req.method || "GET").toUpperCase() !== "GET") {
       return res.status(405).json({ error: "GET only" });
     }
@@ -36,7 +36,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const type = typeof req.query.type === "string" ? req.query.type : "";
     const id = typeof req.query.id === "string" ? req.query.id.slice(0, 200) : "";
 
-    const ids = await loadIdentities();
+    const ids = limitToSchool(await loadIdentities(), school);
     const picked = pickUsers(ids.identity, filter);
     const period = { p_from: from ? jstStartIso(from) : null, p_to: to ? jstStartIso(to, 1) : null, p_users: picked };
     res.setHeader("Cache-Control", "no-store");

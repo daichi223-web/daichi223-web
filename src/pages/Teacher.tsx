@@ -3,6 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import FeedbackTab from "../components/teacher/FeedbackTab";
 import RankingTab from "../components/teacher/RankingTab";
+import StaffTab from "../components/teacher/StaffTab";
+import { fetchStaffCohort, staffHeaders } from "../lib/staffAccess";
+import { schoolCode, schoolLabel } from "../lib/schools";
 import { dataParser } from "../utils/dataParser";
 import bundledTextsIndex from "../data/textsIndex.json";
 import bundledKobunQ from "../data/kobunQ.v2.slim.json";
@@ -55,20 +58,25 @@ function readCookie(key: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
+// ほかの学校の先生として開いている間は true。共通のログインは使わず、自分のアカウントのトークンだけを付ける
+let schoolView = false;
+
 async function callAPI(path: string, body?: any) {
   const method = body ? "POST" : "GET";
   const headers: Record<string, string> = {};
   if (body) headers["Content-Type"] = "application/json";
 
+  if (schoolView) Object.assign(headers, await staffHeaders());
+
   // 状態変更系は CSRF token を付与（cookie 経路時のみ必要、レガシー経路では無視される）
-  if (method !== "GET") {
+  if (!schoolView && method !== "GET") {
     const csrf = readCookie("admin_csrf");
     if (csrf) headers["x-csrf-token"] = csrf;
   }
 
   // 既存 localStorage セッション（レガシー）が残っていれば header 経由でも認証を通す。
   // Cookie が発行されていればそちらが優先される（credentials: 'include'）。
-  const legacyTok = getToken();
+  const legacyTok = schoolView ? null : getToken();
   if (legacyTok) headers["x-admin-token"] = legacyTok;
 
   const res = await fetch(path, {
@@ -81,9 +89,109 @@ async function callAPI(path: string, body?: any) {
   return res.json();
 }
 
+/**
+ * /teacher の入口。共通の ID・パスワードで入っている人は全校の画面（OwnerTeacher）、
+ * 招待されたほかの学校の先生は自分の学校の画面（SchoolTeacher）。/account の「管理画面を開く」は ?staff=1 を付けて来る。
+ */
 export default function Teacher() {
+  const [asStaff] = useState(() => new URLSearchParams(window.location.search).get("staff") === "1");
+  const [view, setView] = useState<"checking" | "owner" | "denied" | { cohort: string }>(() => (!asStaff && getToken() ? "owner" : "checking"));
+  useEffect(() => {
+    if (view !== "checking") return;
+    let stale = false;
+    void fetchStaffCohort()
+      .catch(() => null)
+      .then((cohort) => {
+        if (!stale) setView(cohort ? { cohort } : asStaff ? "denied" : "owner");
+      });
+    return () => {
+      stale = true;
+    };
+  }, [view, asStaff]);
+
+  if (view === "checking") return <div className="p-8 text-center text-slate-600">読み込み中...</div>;
+  if (view === "denied")
+    return (
+      <div className="p-8 max-w-xl mx-auto text-center text-slate-700 space-y-4">
+        <p>このアカウントでは管理画面を開けません。</p>
+        <Link to="/account" className="text-blue-700 underline">アカウントの画面へ</Link>
+      </div>
+    );
+  if (view !== "owner") return <SchoolTeacher cohort={view.cohort} />;
+  return <OwnerTeacher />;
+}
+
+const SCHOOL_TABS = [
+  ["usage", "利用状況"],
+  ["analytics", "誤答分析"],
+  ["texts", "教材公開"],
+  ["quizrange", "小テスト範囲"],
+  ["ranking", "みんなの頑張り"],
+  ["noble", "段位プレビュー"],
+] as const;
+
+/** ほかの学校の先生の管理画面。サーバーも、その学校の分しか返さない・受け付けない（api/_staffAccess.ts） */
+function SchoolTeacher({ cohort }: { cohort: string }) {
+  const [tab, setTab] = useState<(typeof SCHOOL_TABS)[number][0]>("usage");
+  const [words, setWords] = useState<any[]>([]);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    schoolView = true;
+    setReady(true);
+    void dataParser.loadData().then(() => setWords(dataParser.getAllWords()), () => {});
+    return () => {
+      schoolView = false;
+    };
+  }, []);
+  if (!ready) return null;
+
+  return (
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto">
+      <div className="static sm:sticky sm:top-0 bg-white z-10 pb-4">
+        <div className="mb-2">
+          <Link
+            to="/"
+            className="inline-flex items-center min-h-[44px] px-3 sm:px-4 text-sm sm:text-base font-medium rounded-lg border border-rw-rule bg-rw-paper text-rw-ink hover:border-rw-ink-soft transition no-underline"
+          >
+            ← 生徒画面へ
+          </Link>
+        </div>
+        <h2 className="text-base sm:text-2xl font-bold text-slate-800 mb-3 sm:mb-6">{schoolLabel(cohort)}の管理画面</h2>
+        <div className="flex border-b border-slate-200 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+          {SCHOOL_TABS.map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setTab(id)}
+              className={`shrink-0 whitespace-nowrap px-2 sm:px-4 py-2 text-sm sm:text-base font-medium transition ${
+                tab === id ? "text-blue-600 border-b-2 border-blue-600" : "text-slate-600 hover:text-slate-800"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {tab === "usage" && <UsageView own={cohort} />}
+      {tab === "analytics" && <WritingMistakesByGroup getQuestionDisplay={(qid) => questionDisplay(words, qid)} own={cohort} />}
+      {tab === "texts" && <TextsManageView own={cohort} />}
+      {tab === "quizrange" && <QuizRangeView own={cohort} />}
+      {tab === "ranking" && <RankingTab callAPI={callAPI} />}
+      {tab === "noble" && <NoblePreviewView />}
+    </div>
+  );
+}
+
+/** 見出し語（意味が2つ以上ある語は「〇〇 (意味2)」） */
+function questionDisplay(words: any[], qid: string): string {
+  const word = words.find((w) => w.qid === qid);
+  if (!word) return qid;
+  const same = words.filter((w) => w.lemma === word.lemma);
+  return same.length === 1 ? word.lemma : `${word.lemma} (意味${same.findIndex((w) => w.qid === qid) + 1})`;
+}
+
+function OwnerTeacher() {
   const [token, setToken] = useState<string | null>(() => getToken());
-  const [activeTab, setActiveTab] = useState<"answers" | "candidates" | "analytics" | "texts" | "noble" | "quizrange" | "usage" | "guest" | "feedback" | "ranking">("usage");
+  const [activeTab, setActiveTab] = useState<"answers" | "candidates" | "analytics" | "texts" | "noble" | "quizrange" | "usage" | "guest" | "feedback" | "ranking" | "staff">("usage");
   const [rows, setRows] = useState<any[]>([]);
   const [candidates, setCandidates] = useState<any[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -178,23 +286,7 @@ export default function Teacher() {
   };
 
   // 問題表示用のヘルパー関数（見出し語 + 意味）
-  const getQuestionDisplay = (qid: string) => {
-    const word = getWordByQid(qid);
-    if (!word) return qid;
-
-    // 見出し語を取得
-    const lemma = word.lemma;
-
-    // 同じ見出し語の単語を探して意味番号を取得
-    const sameWords = allWordsData.filter(w => w.lemma === lemma);
-    if (sameWords.length === 1) {
-      // 単一の意味の場合は意味番号不要
-      return lemma;
-    }
-
-    const index = sameWords.findIndex(w => w.qid === qid);
-    return `${lemma} (意味${index + 1})`;
-  };
+  const getQuestionDisplay = (qid: string) => questionDisplay(allWordsData, qid);
 
   // 回答表示用のヘルパー関数（選択肢の場合は意味テキストを表示）
   const getAnswerDisplay = (answerRaw: string, qid: string) => {
@@ -498,6 +590,16 @@ export default function Teacher() {
           <span className="sm:hidden">利用</span>
           <span className="hidden sm:inline">📈 利用状況</span>
         </button>
+        <button
+          onClick={() => setActiveTab("staff")}
+          className={`shrink-0 whitespace-nowrap px-2 sm:px-4 py-2 text-sm sm:text-base font-medium transition ${
+            activeTab === "staff"
+              ? "text-blue-600 border-b-2 border-blue-600"
+              : "text-slate-600 hover:text-slate-800"
+          }`}
+        >
+          <span>先生</span>
+        </button>
       </div>
       </div>
 
@@ -772,6 +874,8 @@ export default function Teacher() {
       {activeTab === "feedback" && <FeedbackTab callAPI={callAPI} />}
       {activeTab === "ranking" && <RankingTab callAPI={callAPI} />}
 
+      {activeTab === "staff" && <StaffTab callAPI={callAPI} />}
+
       {activeTab === "noble" && <NoblePreviewView />}
 
       {activeTab === "usage" && <UsageView />}
@@ -1013,8 +1117,9 @@ function GuestAccessView() {
 
 // 小テスト範囲: 教員が1回設定すると、その cohort の生徒ホーム最上段に出る。
 // 生徒側の「範囲を自分で指定」はそのまま残る（指定の手間を消すだけ）。
-function QuizRangeView() {
-  const [cohort, setCohort] = useState("default");
+// own … ほかの学校の先生が開いたときの、その学校（cohort）。学校は選べない
+function QuizRangeView({ own }: { own?: string } = {}) {
+  const [cohort, setCohort] = useState(own ?? "default");
   const [label, setLabel] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -1096,7 +1201,7 @@ function QuizRangeView() {
       </p>
 
       <div className="grid grid-cols-2 gap-4">
-        <label className="block col-span-2">
+        {!own && <label className="block col-span-2">
           <span className="text-sm font-bold text-slate-700">コホート</span>
           <input
             value={cohort}
@@ -1104,8 +1209,8 @@ function QuizRangeView() {
             placeholder="default"
             className="mt-1 w-full border border-slate-300 rounded px-3 py-2"
           />
-          <span className="text-xs text-slate-500">default = 全員。クラス別に配るなら 2A-2026 など</span>
-        </label>
+          <span className="text-xs text-slate-500">default = 浦和高校、nishi = 浦和西高校</span>
+        </label>}
 
         <label className="block col-span-2">
           <span className="text-sm font-bold text-slate-700">名前</span>
@@ -1388,15 +1493,16 @@ function CohortUrlList({ cohorts }: { cohorts: string[] }) {
           );
         })}
       </div>
-      <div className="text-[11px] text-slate-500 mt-2">
+      {!schoolView && <div className="text-[11px] text-slate-500 mt-2">
         生徒がこの URL を踏むとブラウザに cohort 情報が保存され、以後はその cohort の公開教材だけが見えます。
         <code className="bg-white px-1 rounded">default</code> は全員共通の URL。
-      </div>
+      </div>}
     </div>
   );
 }
 
-function TextsManageView() {
+// own … ほかの学校の先生が開いたときの、その学校（cohort）。全校共通（default）で公開中の教材は、変えられない印で出す
+function TextsManageView({ own }: { own?: string } = {}) {
   const [index, setIndex] = useState<TextEntry[]>([]);
   const [publishedMap, setPublishedMap] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState<string | null>(null);
@@ -1405,7 +1511,8 @@ function TextsManageView() {
   const [genreFilter, setGenreFilter] = useState<string>("");
   const [eraFilter, setEraFilter] = useState<string>("");
   // 編集対象の cohort (学年・学校・クラス別教材セット)
-  const [cohort, setCohort] = useState<string>("default");
+  const [cohort, setCohort] = useState<string>(own ?? "default");
+  const [shared, setShared] = useState<Set<string>>(new Set());
   // すでに使われている cohort 一覧 (DB から取得した distinct)
   const [cohortOptions, setCohortOptions] = useState<string[]>(["default"]);
 
@@ -1433,6 +1540,11 @@ function TextsManageView() {
   useEffect(() => {
     (async () => {
       try {
+        if (own) {
+          const common = await callAPI("/api/textPublications?cohort=default");
+          setShared(new Set((common.rows || []).filter((r: any) => r.published).map((r: any) => r.slug)));
+          return;
+        }
         const pubs = await callAPI("/api/textPublications");
         const set = new Set<string>(["default"]);
         for (const row of pubs.rows || []) {
@@ -1443,7 +1555,7 @@ function TextsManageView() {
         /* noop */
       }
     })();
-  }, []);
+  }, [own]);
 
   const togglePublish = async (t: TextEntry, nextPublished: boolean) => {
     setBusy(t.slug);
@@ -1463,7 +1575,7 @@ function TextsManageView() {
   };
 
   const bulkSet = async (filterFn: (t: TextEntry) => boolean, publish: boolean) => {
-    if (!confirm(`対象 ${index.filter(filterFn).length} 件を cohort=${cohort} に${publish ? "公開" : "非公開"}にします`)) return;
+    if (!confirm(`対象 ${index.filter(filterFn).length} 件を${own ? schoolLabel(own) : ` cohort=${cohort} `}に${publish ? "公開" : "非公開"}にします`)) return;
     for (const t of index.filter(filterFn)) {
       setBusy(t.slug);
       try {
@@ -1496,6 +1608,8 @@ function TextsManageView() {
     setCohort(trimmed);
   };
 
+  const isPublished = (slug: string) => shared.has(slug) || !!publishedMap[slug];
+
   const filtered = index.filter((t) => {
     if (queryFilter) {
       const q = queryFilter.toLowerCase();
@@ -1508,25 +1622,33 @@ function TextsManageView() {
     }
     if (genreFilter && t.genre !== genreFilter) return false;
     if (eraFilter && t.era !== eraFilter) return false;
-    const pub = !!publishedMap[t.slug];
+    const pub = isPublished(t.slug);
     if (showOnly === "published" && !pub) return false;
     if (showOnly === "unpublished" && pub) return false;
     return true;
   });
 
-  const publishedCount = Object.values(publishedMap).filter(Boolean).length;
+  const publishedCount = own
+    ? index.filter((t) => isPublished(t.slug)).length
+    : Object.values(publishedMap).filter(Boolean).length;
+  const changeable = filtered.filter((t) => !shared.has(t.slug));
 
   const genreOptions = Array.from(new Set(index.map((t) => t.genre).filter(Boolean))).sort();
   const eraOptions = Array.from(new Set(index.map((t) => t.era).filter(Boolean) as string[])).sort();
   const hasFilter = !!(queryFilter || genreFilter || eraFilter || showOnly !== "all");
   const bulkFilteredLabel = hasFilter
-    ? `絞込 ${filtered.length} 件`
-    : `全 ${index.length} 件`;
+    ? `絞込 ${changeable.length} 件`
+    : `全 ${changeable.length} 件`;
 
   return (
     <div className="space-y-4">
       <div className="bg-white rounded-lg shadow p-4">
         <h3 className="font-bold text-slate-800 mb-2">📚 教材公開管理</h3>
+        {own ? (
+          <p className="text-sm text-slate-600 mb-3">
+            公開にした教材が、{schoolLabel(own)}の生徒に出ます。「共通」の教材は全校に公開されていて、ここでは変えられません。
+          </p>
+        ) : (<>
         <p className="text-sm text-slate-600 mb-3">
           デフォルトは<strong>非公開</strong>。公開したい教材のみ ON にすると、
           選択中の cohort の生徒に表示されます。
@@ -1557,9 +1679,10 @@ function TextsManageView() {
 
         {/* 診断パネル: 生徒側の見え方をトラブルシュートする */}
         <DiagnosticPanel cohort={cohort} />
+        </>)}
 
         {/* 全 cohort の生徒 URL コピー一覧 */}
-        <CohortUrlList cohorts={cohortOptions} />
+        <CohortUrlList cohorts={own ? [own] : cohortOptions} />
         <div className="grid grid-cols-3 gap-3 mb-3">
           <div className="bg-blue-50 rounded p-3">
             <div className="text-2xl font-bold text-blue-700">{index.length}</div>
@@ -1621,20 +1744,20 @@ function TextsManageView() {
           </span>
           <button
             onClick={() => {
-              const slugs = new Set(filtered.map((t) => t.slug));
+              const slugs = new Set(changeable.map((t) => t.slug));
               bulkSet((t) => slugs.has(t.slug), true);
             }}
-            disabled={filtered.length === 0}
+            disabled={changeable.length === 0}
             className="px-3 py-1 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 text-white text-xs rounded font-bold"
           >
             {hasFilter ? "絞込分を公開" : "全て公開"}
           </button>
           <button
             onClick={() => {
-              const slugs = new Set(filtered.map((t) => t.slug));
+              const slugs = new Set(changeable.map((t) => t.slug));
               bulkSet((t) => slugs.has(t.slug), false);
             }}
-            disabled={filtered.length === 0}
+            disabled={changeable.length === 0}
             className="px-3 py-1 bg-amber-500 hover:bg-amber-600 disabled:opacity-40 text-white text-xs rounded font-bold"
           >
             {hasFilter ? "絞込分を非公開" : "全て非公開"}
@@ -1679,7 +1802,9 @@ function TextsManageView() {
                   <td className="px-3 py-2 text-slate-500">{t.era || "-"}</td>
                   <td className="px-3 py-2 text-slate-500">{t.genre || "-"}</td>
                   <td className="px-3 py-2 text-center">
-                    <button
+                    {shared.has(t.slug) ? (
+                      <span className="text-xs font-bold text-emerald-700 whitespace-nowrap">共通</span>
+                    ) : <button
                       onClick={() => togglePublish(t, !pub)}
                       disabled={busy === t.slug}
                       className={`px-3 py-1 rounded text-xs font-bold transition ${
@@ -1689,7 +1814,7 @@ function TextsManageView() {
                       } ${busy === t.slug ? "opacity-50" : ""}`}
                     >
                       {busy === t.slug ? "..." : pub ? "公開中" : "非公開"}
-                    </button>
+                    </button>}
                   </td>
                 </tr>
               );
@@ -1707,7 +1832,7 @@ function TextsManageView() {
 // 誤答分析「学校・学年ごとの記述の誤答」（2026-11-27）。元 = /api/teacher?action=usageWritingAnswers
 //   learning_events の ctx.answer（記述の答えの文）を、利用状況タブと同じ絞り込み（期間・学校・年・組）で数える。
 //   答えの文を記録し始める前の回答は入らない。下の「候補を集計」の表（answers 表・全体）とは別。
-function WritingMistakesByGroup({ getQuestionDisplay }: { getQuestionDisplay: (qid: string) => string }) {
+function WritingMistakesByGroup({ getQuestionDisplay, own }: { getQuestionDisplay: (qid: string) => string; own?: string }) {
   const [from, setFrom] = useState<string>(jstDayShift(-29));
   const [to, setTo] = useState<string>(jstDayShift(0));
   const [school, setSchool] = useState<string>("");
@@ -1837,7 +1962,6 @@ function WritingMistakesByGroup({ getQuestionDisplay }: { getQuestionDisplay: (q
       <p className="text-xs text-slate-500">
         単語クイズの記述（意味を書く・文脈から意味を書く）で、最後の判定（自動判定、保留なら生徒の自己判定）が誤りだった答えを、登録済みの生徒について数えています。
         答えの文を記録し始めた後の回答だけが入ります（それより前の記述は、誰の答えかが残っていないので学校・学年で分けられません）。「もう一度」の再出題は数えません。
-        下の「サマリ」以降の表は、これまでどおり全体を「候補を集計」でまとめたものです。
       </p>
       {data && data.piiDecrypted === false && (
         <p className="text-xs text-amber-700">プロフィールを復号できないため、年・組で絞れません（学校だけで集計しています）。</p>
@@ -1861,7 +1985,7 @@ function WritingMistakesByGroup({ getQuestionDisplay }: { getQuestionDisplay: (q
                     <th className="px-3 py-2 text-left">誤答内容</th>
                     <th className="px-3 py-2 text-right">間違えた人</th>
                     <th className="px-3 py-2 text-right">回数</th>
-                    <th className="px-3 py-2 text-left">正解の辞書</th>
+                    {!own && <th className="px-3 py-2 text-left">正解の辞書</th>}
                   </tr>
                 </thead>
                 <tbody>
@@ -1873,7 +1997,7 @@ function WritingMistakesByGroup({ getQuestionDisplay }: { getQuestionDisplay: (q
                       <td className="px-3 py-2 text-slate-700">{w.sample || w.answerNorm}</td>
                       <td className="px-3 py-2 text-right font-bold text-red-600 tabular-nums">{w.users}</td>
                       <td className="px-3 py-2 text-right tabular-nums">{w.n}</td>
-                      <td className="px-3 py-2 text-slate-500">{w.override ? OVERRIDE_LABEL[w.override] ?? w.override : "—"}</td>
+                      {!own && <td className="px-3 py-2 text-slate-500">{w.override ? OVERRIDE_LABEL[w.override] ?? w.override : "—"}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -2287,7 +2411,7 @@ const U_TDN = "px-2 py-1.5 text-right tabular-nums whitespace-nowrap";
 const U_BTN = "px-4 py-2 sm:px-3 sm:py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 const U_SEL = "border border-slate-300 rounded px-2 py-1 bg-white";
 
-function UsageView() {
+function UsageView({ own }: { own?: string } = {}) {
   const [from, setFrom] = useState<string>(jstDayShift(-29));
   const [to, setTo] = useState<string>(jstDayShift(0));
   const [school, setSchool] = useState<string>("");
@@ -2447,7 +2571,7 @@ function UsageView() {
         </div>
         <p className="text-xs text-slate-500">
           登録済みの生徒の記録を、選んだ期間の分だけ集計しています（記録の開始は {LOG_START}。それより前や期間の外の回答は、誤答の計算に入れていません）。
-          個人の表示は学校コード（KU=県立浦和・UW=浦和西）と年-組-番号だけです。
+          個人の表示は学校コード（{own ? `${schoolCode(own)}=${schoolLabel(own)}` : "KU=県立浦和・UW=浦和西"}）と年-組-番号だけです。
         </p>
         {data && data.piiDecrypted === false && (
           <p className="text-xs text-amber-700">プロフィールを復号できないため、年・組・番号を表示できません（学校だけで集計しています）。</p>
@@ -2491,18 +2615,18 @@ function UsageView() {
           <UsagePeopleSection data={data} topicTitles={topicTitles} showClasses={!cls} part="students" />
 
           <UsageStumblesSection stumbles={stumbles} query={loadedQuery} topicTitles={topicTitles} />
-          <UsageWordExport query={loadedQuery} />
+          <UsageWordExport query={loadedQuery} cohort={own ?? "default"} />
           <UsagePeopleSection data={data} topicTitles={topicTitles} showClasses={!cls} part="classes" />
           <UsageTextsSection data={data} />
         </>
       )}
 
-      <section className="border-t border-slate-200 pt-3">
+      {!own && <section className="border-t border-slate-200 pt-3">
         <button onClick={() => setShowOld((v) => !v)} className="text-slate-600 underline">
           {showOld ? "▾" : "▸"} 以前の累計表示（登録前の記録を含む・別集計）
         </button>
         {showOld && <UsageCumulativeView />}
-      </section>
+      </section>}
     </div>
   );
 }
@@ -2904,10 +3028,10 @@ function UsageStumblesSection({ stumbles, query, topicTitles }: { stumbles: any;
 // ---- 単語の誤答を書き出す（期間・対象は上の絞り込み、単語の番号範囲はここで選ぶ） ----------------
 //
 // API = usageStumbles&export=words（下限なし）。CSV（BOM 付き UTF-8）と印刷用の表（→ PDF に保存）。
-// 生徒個人の行は入れない。範囲の初期値は「小テスト範囲」タブの設定（cohort=default、有効なときだけ）。
+// 生徒個人の行は入れない。範囲の初期値は「小テスト範囲」タブの設定（その学校の設定。有効なときだけ）。
 const U_NUM = "w-20 border border-slate-300 rounded px-2 py-1 bg-white tabular-nums";
 
-function UsageWordExport({ query }: { query: string }) {
+function UsageWordExport({ query, cohort }: { query: string; cohort: string }) {
   const [shown, setShown] = useState(false);
   const [rFrom, setRFrom] = useState("");
   const [rTo, setRTo] = useState("");
@@ -2924,7 +3048,7 @@ function UsageWordExport({ query }: { query: string }) {
   useEffect(() => {
     if (!shown || quizRange) return;
     let cancelled = false;
-    void callAPI(`/api/teacher?action=getQuizRange&cohort=default`)
+    void callAPI(`/api/teacher?action=getQuizRange&cohort=${encodeURIComponent(cohort)}`)
       .then((d) => {
         const row = d?.row;
         if (cancelled || !row || row.active === false || !row.range_from || !row.range_to) return;
