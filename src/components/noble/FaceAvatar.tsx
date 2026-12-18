@@ -8,7 +8,7 @@ import { myJoseiArt } from '@/lib/stageFace';
 // 丸い顔アイコン。
 // - stageN / tone：位階の肖像から顔だけを切り出した小さい画像（128px、public/portraits/face/。scripts/build-portrait-faces.py）を、
 //   そのまま丸に入れる（位置合わせの CSS は要らない）。無い・読めないときは従来どおり w1200 の肖像から portraitFaces の表で切る。
-//   stageN を渡すのは自分の顔だけなので、宮仕えの道の人には、画風によらず女性版の顔を出す（后妃なら后妃の顔）。
+//   stageN を渡すのは自分の顔だけなので、宮仕えの道の人には女性版の顔を出す（后妃なら后妃の顔）。
 // - src：先生の絵（public/teachers、正方形）を objectFit cover で等倍に入れる。
 // 外側は overflow hidden の円。img は transform を使わず left/top で置く（WebKit で角が丸く切れない対策）。
 
@@ -51,7 +51,7 @@ export function FaceAvatar(props: Props): JSX.Element {
   const src =
     'src' in props
       ? props.src
-      : (thumb ?? (joseiArt ? joseiPortraitSrc(joseiArt, 1200) : portraitForStage(props.stageN, props.tone).src));
+      : (thumb ?? (joseiArt ? joseiPortraitSrc(joseiArt, 1200, props.tone) : portraitForStage(props.stageN, props.tone).src));
 
   return (
     <span className={className} style={outer}>

@@ -12,7 +12,8 @@ CSS で顔の位置に合わせていた。ここで、その CSS が丸の中�
 
 入力 : public/portraits/<prefix>stage-NN-w1200.webp（build-portraits.py の生成物。画風 prefix は '' / yuru- / pop- / miyabi-）
 出力 : public/portraits/face/<tone>-NN.webp（128x128）。既にあればスキップ（作り直すときは --force）。既存の画像は触らない。
-宮仕えの道（女性版）の24枚は、同じ TS の JOSEI_PORTRAIT_FACES から josei-<名前>.webp を作る（入力 josei-yuru-…-w1200.webp）。
+宮仕えの道（女性版）の24枚×4画風は、同じ TS の JOSEI_PORTRAIT_FACES から作る（入力 josei-<画風>-…-w1200.webp）。
+名前は josei-<画風>-<名前>.webp。ゆるりだけは josei-<名前>.webp。
 
   python -X utf8 scripts/build-portrait-faces.py [--force] [--redo=josei-10 …（その名前だけ作り直す）]
 """
@@ -47,12 +48,15 @@ def load_faces():
 
 
 def load_josei():
-    """JOSEI_PORTRAIT_FACES を TS から読む（名前 -> (cx, cy, d)）。"""
+    """JOSEI_PORTRAIT_FACES を TS から読む（画風 -> 名前 -> (cx, cy, d)）。"""
     text = open(TS, encoding="utf-8").read()
     body = text[text.index("export const JOSEI_PORTRAIT_FACES"):]
     body = body[:body.index("\n};")]
-    rows = re.findall(r"^\s{2}'?(\w+)'?: \{\s*cx:\s*([\d.]+),\s*cy:\s*([\d.]+),\s*d:\s*([\d.]+)\s*\}", body, re.M)
-    return {k: tuple(map(float, v)) for k, *v in rows}
+    faces = {}
+    for m in re.finditer(r"^\s{2}(\w+): \{\n(.*?)^\s{2}\},", body, re.S | re.M):
+        rows = re.findall(r"^\s{4}'?(\w+)'?: \{\s*cx:\s*([\d.]+),\s*cy:\s*([\d.]+),\s*d:\s*([\d.]+)\s*\}", m.group(2), re.M)
+        faces[m.group(1)] = {k: tuple(map(float, v)) for k, *v in rows}
+    return faces
 
 
 def crop_rect(w, h, cx, cy, d):
@@ -81,13 +85,15 @@ def main():
     faces = load_faces()
     assert set(faces) == set(PREFIX), faces.keys()
     josei = load_josei()
-    assert len(josei) == 24, josei.keys()
+    assert set(josei) == set(PREFIX) and all(len(v) == 24 for v in josei.values()), {t: len(v) for t, v in josei.items()}
     os.makedirs(OUT_DIR, exist_ok=True)
     jobs = []  # (できる絵の名前, もとの肖像, 顔の位置)
     for tone, rows in faces.items():
         assert len(rows) == 21, (tone, len(rows))
         jobs += [(f"{tone}-{i:02d}", f"{PREFIX[tone]}stage-{i:02d}", face) for i, face in enumerate(rows, 1)]
-    jobs += [(f"josei-{k}", f"josei-yuru-{'stage-' if k.isdigit() else ''}{k}", face) for k, face in josei.items()]
+    for tone, rows in josei.items():
+        head = "josei-" if tone == "yuru" else f"josei-{tone}-"
+        jobs += [(f"{head}{k}", f"josei-{tone}-{'stage-' if k.isdigit() else ''}{k}", face) for k, face in rows.items()]
     skipped = 0
     sizes = []
     for name, portrait, face in jobs:

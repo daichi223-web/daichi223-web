@@ -225,8 +225,8 @@ export function portraitArtTone(tone: PortraitTone): Exclude<PortraitTone, 'miya
   return tone === 'miyabi' && !MIYABI_PORTRAITS_READY ? 'sharp' : tone;
 }
 
-// 宮仕えの道（sugata.ts）の肖像＝21段と后妃3つの24枚（2026-12-18）。public/portraits/josei-yuru-stage-NN・-koui・-nyogo・-chugu の -w1200/-w480.webp。
-// 画風は「ゆるり」だけなので、どの画風を選んでいてもこの絵を出す（計画の決定 C）。false にすると殿上の道の絵に戻る。
+// 宮仕えの道（sugata.ts）の肖像＝21段と后妃3つの24枚を、4つの画風ぶん（2026-12-18）。
+// public/portraits/josei-<画風>-stage-NN・-koui・-nyogo・-chugu の -w1200/-w480.webp（画風は yuru・pop・sharp・miyabi）。false にすると殿上の道の絵に戻る。
 // 差し替え = scripts/build-josei-portraits.py、丸い顔の位置 = portraitFaces.ts の JOSEI_PORTRAIT_FACES。
 export const JOSEI_PORTRAITS_READY: boolean = true;
 
@@ -238,8 +238,8 @@ export function joseiArtKey(n: number, post?: string): string {
   return String(Number.isInteger(n) && n >= 1 && n <= STAGES.length ? n : 1).padStart(2, '0');
 }
 
-export function joseiPortraitSrc(key: string, width: 1200 | 480): string {
-  return `/portraits/josei-yuru-${/^\d/.test(key) ? `stage-${key}` : key}-w${width}.webp`;
+export function joseiPortraitSrc(key: string, width: 1200 | 480, tone: PortraitTone): string {
+  return `/portraits/josei-${tone}-${/^\d/.test(key) ? `stage-${key}` : key}-w${width}.webp`;
 }
 
 /** post（名乗っている職）は宮仕えの道だけで使う。后妃ならその后妃の絵にする */
@@ -247,7 +247,7 @@ export function portraitForStage(n: number, portraitTone: PortraitTone = 'sharp'
   const portrait = PORTRAITS.find((p) => n >= p.fromN && n <= p.toN) ?? PORTRAITS[0];
   if (sugata === 'miyazukae' && JOSEI_PORTRAITS_READY) {
     const key = joseiArtKey(n, post);
-    return { ...portrait, src: joseiPortraitSrc(key, 1200), thumb: joseiPortraitSrc(key, 480) };
+    return { ...portrait, src: joseiPortraitSrc(key, 1200, portraitTone), thumb: joseiPortraitSrc(key, 480, portraitTone) };
   }
   portraitTone = portraitArtTone(portraitTone);
   if (portraitTone === 'sharp') return portrait;

@@ -30,9 +30,7 @@ export function PortraitTonePicker({ className = '' }: { className?: string }) {
         ))}
       </div>
       <p className="mt-1 text-[10px] text-rw-ink-soft leading-snug">
-        {joseiArt
-          ? '答え合わせの先生の絵が変わります。宮仕えの道の肖像は、どれを選んでも ゆるり の絵です。'
-          : 'あなたの肖像と、答え合わせの先生の絵が変わります。'}
+        あなたの肖像と、答え合わせの先生の絵が変わります。
         {!joseiArt && portraitTone === 'miyabi' && !MIYABI_PORTRAITS_READY && '（みやびの肖像は準備中。いまは しっとり の絵で出ます）'}
       </p>
     </div>

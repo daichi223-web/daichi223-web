@@ -483,6 +483,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
 function ZukanModal({ currentStageN, onClose }: { currentStageN: number; onClose: () => void }) {
   const faceOf = useStageFace();
   const josei = useSugata()[0] === 'miyazukae';
+  const [portraitTone] = usePortraitTone();
   return (
     <div
       onClick={onClose}
@@ -517,7 +518,7 @@ function ZukanModal({ currentStageN, onClose }: { currentStageN: number; onClose
         <div className="flex flex-col gap-2.5">
           {PORTRAITS.map((band, i) => {
             const face = josei ? faceOf(STAGES[band.fromN - 1]) : null;
-            const p = face ? { ...portraitForStage(band.fromN, 'sharp', 'miyazukae', face.post), label: face.portraitLabel, note: face.portraitNote } : band;
+            const p = face ? { ...portraitForStage(band.fromN, portraitTone, 'miyazukae', face.post), label: face.portraitLabel, note: face.portraitNote } : band;
             const containsCurrent = currentStageN >= p.fromN && currentStageN <= p.toN;
             const isPast = currentStageN > p.toN;
             const unlocked = currentStageN >= p.fromN;
