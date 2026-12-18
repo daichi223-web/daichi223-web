@@ -225,19 +225,29 @@ export function portraitArtTone(tone: PortraitTone): Exclude<PortraitTone, 'miya
   return tone === 'miyabi' && !MIYABI_PORTRAITS_READY ? 'sharp' : tone;
 }
 
-// 宮仕えの道（sugata.ts）の肖像21枚がそろったら true にし、public/portraits/josei-yuru-stage-NN-w1200/-w480.webp を置く。
-// 丸い顔のアイコン（FaceAvatar・portraitFaces.ts・public/portraits/face/）も、そのとき姿で切り替える。それまでは今の絵で出す。
-// はじめは「ゆるり」だけ作るので、どの画風でもゆるりの絵を出す（計画の決定 C）。
-export const JOSEI_PORTRAITS_READY: boolean = false;
+// 宮仕えの道（sugata.ts）の肖像＝21段と后妃3つの24枚（2026-12-18）。public/portraits/josei-yuru-stage-NN・-koui・-nyogo・-chugu の -w1200/-w480.webp。
+// 画風は「ゆるり」だけなので、どの画風を選んでいてもこの絵を出す（計画の決定 C）。false にすると殿上の道の絵に戻る。
+// 差し替え = scripts/build-josei-portraits.py、丸い顔の位置 = portraitFaces.ts の JOSEI_PORTRAIT_FACES。
+export const JOSEI_PORTRAITS_READY: boolean = true;
 
-export function portraitForStage(n: number, portraitTone: PortraitTone = 'sharp', sugata: Sugata = 'tenjo'): PortraitBand {
+const KOUHI_ART: Readonly<Record<string, string>> = { 更衣: 'koui', 女御: 'nyogo', 中宮: 'chugu' };
+
+/** 宮仕えの道の絵の名前。后妃は段によらず 'koui'・'nyogo'・'chugu'、女官は '01'〜'21'（範囲外は '01'） */
+export function joseiArtKey(n: number, post?: string): string {
+  if (post && Object.prototype.hasOwnProperty.call(KOUHI_ART, post)) return KOUHI_ART[post];
+  return String(Number.isInteger(n) && n >= 1 && n <= STAGES.length ? n : 1).padStart(2, '0');
+}
+
+export function joseiPortraitSrc(key: string, width: 1200 | 480): string {
+  return `/portraits/josei-yuru-${/^\d/.test(key) ? `stage-${key}` : key}-w${width}.webp`;
+}
+
+/** post（名乗っている職）は宮仕えの道だけで使う。后妃ならその后妃の絵にする */
+export function portraitForStage(n: number, portraitTone: PortraitTone = 'sharp', sugata: Sugata = 'tenjo', post?: string): PortraitBand {
   const portrait = PORTRAITS.find((p) => n >= p.fromN && n <= p.toN) ?? PORTRAITS[0];
   if (sugata === 'miyazukae' && JOSEI_PORTRAITS_READY) {
-    return {
-      ...portrait,
-      src: portrait.src.replace('/portraits/stage-', '/portraits/josei-yuru-stage-'),
-      thumb: portrait.thumb.replace('/portraits/stage-', '/portraits/josei-yuru-stage-'),
-    };
+    const key = joseiArtKey(n, post);
+    return { ...portrait, src: joseiPortraitSrc(key, 1200), thumb: joseiPortraitSrc(key, 480) };
   }
   portraitTone = portraitArtTone(portraitTone);
   if (portraitTone === 'sharp') return portrait;

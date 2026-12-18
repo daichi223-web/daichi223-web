@@ -119,14 +119,45 @@ export const PORTRAIT_FACES: Record<PortraitTone, FaceFocus[]> = {
   ],
 };
 
-/** 第 n 階の顔の位置。範囲外（0 以下・22 以上・整数でない）は index 0 */
-export function faceFor(tone: PortraitTone, n: number): FaceFocus {
+/** 第 n 階の顔の位置。範囲外（0 以下・22 以上・整数でない）は index 0。joseiArt（宮仕えの道の絵の名前）があれば、その絵の位置 */
+export function faceFor(tone: PortraitTone, n: number, joseiArt?: string | null): FaceFocus {
+  if (joseiArt && JOSEI_PORTRAIT_FACES[joseiArt]) return JOSEI_PORTRAIT_FACES[joseiArt];
   // 肖像の絵として実際に出す画風（みやびの肖像が無い設定のときは sharp の絵なので、顔の位置も sharp）
   const drawn = tone === 'miyabi' && !MIYABI_PORTRAITS_READY ? 'sharp' : tone;
   const list = PORTRAIT_FACES[drawn] ?? PORTRAIT_FACES.sharp;
   const index = Number.isInteger(n) && n >= 1 && n <= list.length ? n - 1 : 0;
   return list[index];
 }
+
+// 宮仕えの道（女性版）の24枚の顔の位置。名前は nobleData.ts の joseiArtKey。画風は「ゆるり」だけなので、PORTRAIT_FACES とは別に持つ。
+// 2026-12-18 にもとの絵（1456×1092）の顔のまわりを 2% の格子で拡大して目で測った。cx＝鼻、cy＝目の高さ＋(あご−目)÷4、
+// d＝(あご − 頭の上端) × 高さ / 幅。髪上げの髻（第4〜7・16〜21階）は d に含める。釵子の先は含めない。
+export const JOSEI_PORTRAIT_FACES: Readonly<Record<string, FaceFocus>> = {
+  '01': { cx: 48.0, cy: 27.7, d: 16.4 }, // 第1階 無位
+  '02': { cx: 48.0, cy: 28.6, d: 17.5 }, // 第2階 八位
+  '03': { cx: 46.6, cy: 28.8, d: 16.6 }, // 第3階 七位
+  '04': { cx: 46.4, cy: 29.3, d: 18.2 }, // 第4階 従六下
+  '05': { cx: 46.7, cy: 33.5, d: 20.1 }, // 第5階 従六上
+  '06': { cx: 47.0, cy: 29.2, d: 20.9 }, // 第6階 正六下
+  '07': { cx: 46.3, cy: 29.9, d: 19.6 }, // 第7階 正六上
+  '08': { cx: 46.5, cy: 29.2, d: 16.7 }, // 第8階 従五下
+  '09': { cx: 46.5, cy: 29.3, d: 16.8 }, // 第9階 従五上
+  '10': { cx: 46.4, cy: 28.9, d: 16.4 }, // 第10階 正五下
+  '11': { cx: 46.5, cy: 29.0, d: 16.7 }, // 第11階 正五上
+  '12': { cx: 47.9, cy: 29.1, d: 16.7 }, // 第12階 従四下
+  '13': { cx: 46.6, cy: 29.5, d: 16.4 }, // 第13階 従四上
+  '14': { cx: 47.3, cy: 29.0, d: 17.2 }, // 第14階 正四下
+  '15': { cx: 46.5, cy: 29.0, d: 16.9 }, // 第15階 正四上
+  '16': { cx: 46.5, cy: 29.2, d: 19.3 }, // 第16階 従三
+  '17': { cx: 49.3, cy: 29.4, d: 18.5 }, // 第17階 正三
+  '18': { cx: 47.5, cy: 29.5, d: 19.0 }, // 第18階 従二
+  '19': { cx: 46.9, cy: 29.7, d: 19.6 }, // 第19階 正二
+  '20': { cx: 46.6, cy: 29.9, d: 19.9 }, // 第20階 従一
+  '21': { cx: 46.8, cy: 29.7, d: 17.6 }, // 第21階 正一
+  koui: { cx: 50.1, cy: 33.8, d: 17.8 }, // 更衣
+  nyogo: { cx: 50.7, cy: 31.9, d: 18.3 }, // 女御
+  chugu: { cx: 49.9, cy: 27.9, d: 15.5 }, // 中宮
+};
 
 /**
  * 正方形 boxPx の枠（overflow hidden・border-radius 50%）に <img> を absolute で置く計算。
@@ -157,15 +188,17 @@ export function faceImgStyle(
  * 顔だけ切り出した小さい丸アイコン用の画像（128px 四方の webp）。
  * 生成 = scripts/build-portrait-faces.py（この表を読み、faceImgStyle と同じ範囲を切る）。置き場所 public/portraits/face/<画風>-NN.webp。
  * 第 n 階が 1〜21 の整数でないときは null（呼ぶ側は大きい肖像＋faceImgStyle で出す）。
+ * joseiArt（宮仕えの道の絵の名前。stageFace.ts の myJoseiArt）があれば、画風によらず face/josei-<名前>.webp。
  */
-export function faceThumbSrc(tone: PortraitTone, n: number): string | null {
+export function faceThumbSrc(tone: PortraitTone, n: number, joseiArt?: string | null): string | null {
   if (!Number.isInteger(n) || n < 1 || n > STAGE_COUNT) return null;
+  if (joseiArt) return `/portraits/face/josei-${joseiArt}.webp`;
   return `/portraits/face/${portraitArtTone(tone)}-${String(n).padStart(2, '0')}.webp`;
 }
 
 /** クイズに入る前に自分の顔の画像を先に取っておく（答え合わせの会話で遅れて出ないように）。失敗しても何も起きない */
-export function preloadFace(tone: PortraitTone, n: number): void {
-  const src = faceThumbSrc(tone, n);
+export function preloadFace(tone: PortraitTone, n: number, joseiArt?: string | null): void {
+  const src = faceThumbSrc(tone, n, joseiArt);
   if (!src || typeof Image === 'undefined') return;
   try {
     const img = new Image();

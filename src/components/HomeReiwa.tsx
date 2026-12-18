@@ -100,8 +100,8 @@ export default function HomeReiwa({
   // 装束ステータス (Today's Quest 内で表示する位階情報) を導出。
   const nobleStage = !masteryLoading ? effectiveStage(rankScore) : null;
   const nobleNext = nobleStage ? nextStage(rankScore, nobleStage.n) : null;
-  const noblePortrait = nobleStage ? portraitForStage(nobleStage.n, portraitTone, sugata) : null;
   const nobleFace = nobleStage ? faceOf(nobleStage) : null;
+  const noblePortrait = nobleStage ? portraitForStage(nobleStage.n, portraitTone, sugata, nobleFace?.post) : null;
   const nobleProgress = nobleNext ? nobleNext.progress : 100;
   // 出家している（ランキングで出家した）なら、位階の代わりに修行の段を出す（2026-12-09 ユーザー指示「修行の段もホームに」）
   const shukke = useShukke();

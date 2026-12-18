@@ -44,7 +44,7 @@ export default function NobleStatusBar({
   const [sugata] = useSugata();
   const face = useStageFace()(stage);
   const next = nextStage(score, stage.n);
-  const portrait = portraitForStage(stage.n, portraitTone, sugata);
+  const portrait = portraitForStage(stage.n, portraitTone, sugata, face.post);
   const tone = TIER_TONE[stage.era];
   const progress = next ? next.progress : 100;
   // 出家している（ランキングで出家した）なら、位階の代わりに修行の段を出す（2026-12-09 ユーザー指示）

@@ -1,4 +1,4 @@
-import { TIER_TONE, PART_LABEL, portraitForStage, rankFullName, type PartKey, type Stage, type StageDisplay } from './nobleData';
+import { JOSEI_PORTRAITS_READY, STAGES, TIER_TONE, PART_LABEL, joseiArtKey, portraitForStage, rankFullName, type PartKey, type Stage, type StageDisplay } from './nobleData';
 import { displayPost, usePostChanges } from './kanshoku';
 import { joseiDisplay, joseiStage } from './kanshokuJosei';
 import { JOSEI_PART_LABEL } from './kanshokuJoseiData';
@@ -31,6 +31,12 @@ export function stageFace(stage: Stage, sugata: Sugata = readSugata()): StageFac
   }
   const p = portraitForStage(stage.n);
   return { sugata, era: stage.era, post, display: stage.display, partLabel: PART_LABEL, tone, portraitLabel: p.label, portraitNote: p.note };
+}
+
+/** 自分の肖像・丸い顔に使う、宮仕えの道の絵の名前（nobleData.ts の joseiArtKey）。殿上の道なら null */
+export function myJoseiArt(n: number): string | null {
+  if (!JOSEI_PORTRAITS_READY || readSugata() !== 'miyazukae') return null;
+  return joseiArtKey(n, displayPost(STAGES[n - 1] ?? STAGES[0], 'miyazukae'));
 }
 
 /** 姿を替えたとき・官職を選び直したときに描き直しながら、段の名前を引く */

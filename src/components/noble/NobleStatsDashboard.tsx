@@ -70,8 +70,8 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
   const [pickerOpen, setPickerOpen] = useState(false);
   const closePicker = useCallback(() => setPickerOpen(false), []);
   const next = nextStage(score, stage.n);
-  const portrait = portraitForStage(stage.n, portraitTone, sugata);
   const face = faceOf(stage);
+  const portrait = portraitForStage(stage.n, portraitTone, sugata, face.post);
   const tone = TIER_TONE[stage.era];
   const progress = next ? next.progress : 100;
   const bandSize = portrait.toN - portrait.fromN + 1;
@@ -503,7 +503,7 @@ function ZukanModal({ currentStageN, onClose }: { currentStageN: number; onClose
               絵姿図鑑
             </div>
             <div className="text-[9px] text-rw-ink-soft tracking-widest mt-1">
-              全 八 幅 ・ 二十一階の絵姿
+              全 二十一 幅 ・ 二十一階の絵姿
             </div>
           </div>
           <button
@@ -517,7 +517,7 @@ function ZukanModal({ currentStageN, onClose }: { currentStageN: number; onClose
         <div className="flex flex-col gap-2.5">
           {PORTRAITS.map((band, i) => {
             const face = josei ? faceOf(STAGES[band.fromN - 1]) : null;
-            const p = face ? { ...portraitForStage(band.fromN, 'sharp', 'miyazukae'), label: face.portraitLabel, note: face.portraitNote } : band;
+            const p = face ? { ...portraitForStage(band.fromN, 'sharp', 'miyazukae', face.post), label: face.portraitLabel, note: face.portraitNote } : band;
             const containsCurrent = currentStageN >= p.fromN && currentStageN <= p.toN;
             const isPast = currentStageN > p.toN;
             const unlocked = currentStageN >= p.fromN;

@@ -5,7 +5,7 @@ import { KANSHOKU_STAGE_POSTS, NYOBO } from '../lib/kanshokuData';
 import { JOSEI_KOUHI_DISPLAY, JOSEI_NOTES, JOSEI_POSTS, JOSEI_SOURCES, JOSEI_STAGES } from '../lib/kanshokuJoseiData';
 import { JOSEI_KEITO, isKouhi, joseiCell, joseiOptions, joseiPostAt, joseiPostNames } from '../lib/kanshokuJosei';
 import { STAGES, portraitForStage } from '../lib/nobleData';
-import { stageFace } from '../lib/stageFace';
+import { myJoseiArt, stageFace } from '../lib/stageFace';
 import { SUGATA_KEY, readSugata, readSugataChoice, writeSugata } from '../lib/sugata';
 
 const ALL_JOSEI = Object.keys(JOSEI_POSTS);
@@ -67,6 +67,9 @@ describe('宮仕えの道の表', () => {
     expect([...listed].sort()).toEqual([...ALL_JOSEI].sort());
     expect(JOSEI_NOTES.some((n) => n.text.includes('ゲームの都合'))).toBe(true);
     expect(JOSEI_NOTES.some((n) => n.text.includes('飛んで上がる'))).toBe(true);
+    // 絵についての注（小袿の絵・装束の Lv）は1つずつ
+    expect(JOSEI_NOTES.filter((n) => n.needsArt)).toHaveLength(2);
+    expect(JOSEI_NOTES.filter((n) => n.text.includes('Lv'))).toHaveLength(1);
   });
 });
 
@@ -140,7 +143,15 @@ describe('姿の設定と、選んだ官職の控え', () => {
     expect(isKouhi(stageFace(STAGES[20]).post)).toBe(true);
   });
 
-  it('女性の肖像がそろうまでは、同じ画風の今の絵で出す', () => {
-    expect(portraitForStage(8, 'yuru', 'miyazukae').src).toBe(portraitForStage(8, 'yuru').src);
+  it('自分の肖像と丸い顔の絵の名前は、姿と、名乗っている職で替わる', () => {
+    expect(myJoseiArt(8)).toBeNull();
+    writeSugata('miyazukae');
+    expect(myJoseiArt(8)).toBe('08');
+    writeChosenPost(8, '更衣');
+    expect([8, 13, 14, 21].map(myJoseiArt)).toEqual(['koui', 'koui', 'nyogo', 'chugu']);
+    expect(myJoseiArt(1)).toBe('01');
+    expect(myJoseiArt(0)).toBe('01');
+    writeSugata('tenjo');
+    expect(myJoseiArt(8)).toBeNull();
   });
 });

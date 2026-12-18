@@ -12,8 +12,9 @@ CSS で顔の位置に合わせていた。ここで、その CSS が丸の中�
 
 入力 : public/portraits/<prefix>stage-NN-w1200.webp（build-portraits.py の生成物。画風 prefix は '' / yuru- / pop- / miyabi-）
 出力 : public/portraits/face/<tone>-NN.webp（128x128）。既にあればスキップ（作り直すときは --force）。既存の画像は触らない。
+宮仕えの道（女性版）の24枚は、同じ TS の JOSEI_PORTRAIT_FACES から josei-<名前>.webp を作る（入力 josei-yuru-…-w1200.webp）。
 
-  python -X utf8 scripts/build-portrait-faces.py [--force]
+  python -X utf8 scripts/build-portrait-faces.py [--force] [--redo=josei-10 …（その名前だけ作り直す）]
 """
 import os
 import re
@@ -45,50 +46,58 @@ def load_faces():
     return faces
 
 
+def load_josei():
+    """JOSEI_PORTRAIT_FACES を TS から読む（名前 -> (cx, cy, d)）。"""
+    text = open(TS, encoding="utf-8").read()
+    body = text[text.index("export const JOSEI_PORTRAIT_FACES"):]
+    body = body[:body.index("\n};")]
+    rows = re.findall(r"^\s{2}'?(\w+)'?: \{\s*cx:\s*([\d.]+),\s*cy:\s*([\d.]+),\s*d:\s*([\d.]+)\s*\}", body, re.M)
+    return {k: tuple(map(float, v)) for k, *v in rows}
+
+
 def crop_rect(w, h, cx, cy, d):
     side = w * d / 100 / FILL
     nx, ny = w * cx / 100, h * cy / 100
     return nx - side / 2, ny - side * NOSE_AT, side
 
 
+def save_face(src, dst, cx, cy, d):
+    with Image.open(src) as im:
+        im = im.convert("RGBA")
+        x0, y0, side = crop_rect(im.width, im.height, cx, cy, d)
+        # 範囲外は透明で補う。BICUBIC の変形で小数の位置もそのまま扱う
+        scale = 1.0
+        if side > OUT_PX * 1.5:  # 縮小が大きいときは先に縮めて折り返しを避ける
+            scale = OUT_PX * 1.5 / side
+            im = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
+        k = side * scale / OUT_PX
+        out = im.transform((OUT_PX, OUT_PX), Image.AFFINE, (k, 0, x0 * scale, 0, k, y0 * scale), resample=Image.BICUBIC)
+        out.save(dst, "WEBP", quality=QUALITY, method=6)
+
+
 def main():
     force = "--force" in sys.argv
+    redo = {a[len("--redo="):] for a in sys.argv if a.startswith("--redo=")}
     faces = load_faces()
     assert set(faces) == set(PREFIX), faces.keys()
+    josei = load_josei()
+    assert len(josei) == 24, josei.keys()
     os.makedirs(OUT_DIR, exist_ok=True)
-    made = skipped = 0
-    sizes = []
+    jobs = []  # (できる絵の名前, もとの肖像, 顔の位置)
     for tone, rows in faces.items():
         assert len(rows) == 21, (tone, len(rows))
-        for i, (cx, cy, d) in enumerate(rows, 1):
-            dst = os.path.join(OUT_DIR, f"{tone}-{i:02d}.webp")
-            if os.path.exists(dst) and not force:
-                skipped += 1
-                continue
-            src = os.path.join(IN_DIR, f"{PREFIX[tone]}stage-{i:02d}-w1200.webp")
-            with Image.open(src) as im:
-                im = im.convert("RGBA")
-                x0, y0, side = crop_rect(im.width, im.height, cx, cy, d)
-                # 範囲外は透明で補う。BICUBIC の変形で小数の位置もそのまま扱う
-                out = im.transform(
-                    (OUT_PX, OUT_PX),
-                    Image.AFFINE,
-                    (side / OUT_PX, 0, x0, 0, side / OUT_PX, y0),
-                    resample=Image.BICUBIC,
-                )
-                if side > OUT_PX * 1.5:  # 縮小が大きいときは先に縮めて折り返しを避ける
-                    scale = OUT_PX * 1.5 / side
-                    big = im.resize((round(im.width * scale), round(im.height * scale)), Image.LANCZOS)
-                    out = big.transform(
-                        (OUT_PX, OUT_PX),
-                        Image.AFFINE,
-                        (side * scale / OUT_PX, 0, x0 * scale, 0, side * scale / OUT_PX, y0 * scale),
-                        resample=Image.BICUBIC,
-                    )
-                out.save(dst, "WEBP", quality=QUALITY, method=6)
-            sizes.append(os.path.getsize(dst))
-            made += 1
-    print(f"generated {made}, skipped {skipped}")
+        jobs += [(f"{tone}-{i:02d}", f"{PREFIX[tone]}stage-{i:02d}", face) for i, face in enumerate(rows, 1)]
+    jobs += [(f"josei-{k}", f"josei-yuru-{'stage-' if k.isdigit() else ''}{k}", face) for k, face in josei.items()]
+    skipped = 0
+    sizes = []
+    for name, portrait, face in jobs:
+        dst = os.path.join(OUT_DIR, f"{name}.webp")
+        if os.path.exists(dst) and not force and name not in redo:
+            skipped += 1
+            continue
+        save_face(os.path.join(IN_DIR, f"{portrait}-w1200.webp"), dst, *face)
+        sizes.append(os.path.getsize(dst))
+    print(f"generated {len(sizes)}, skipped {skipped}")
     if sizes:
         print(f"bytes avg {sum(sizes)//len(sizes)} max {max(sizes)}")
 

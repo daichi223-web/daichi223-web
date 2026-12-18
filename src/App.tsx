@@ -24,6 +24,7 @@ import { trapsOf } from './lib/quiz/modernTraps';
 import { preloadFace } from './lib/portraitFaces';
 import { readPortraitTone } from './lib/portraitTone';
 import { readMyStage } from './lib/myStage';
+import { myJoseiArt } from './lib/stageFace';
 import {
   EMPTY_SNAPSHOT,
   loadLearningSnapshot,
@@ -500,7 +501,8 @@ function App() {
     // 出題に使うファイルを先に読み始める（出題を作るときに待たない。lib/quiz/wordQuizData）
     preloadWordQuizFiles();
     // 答え合わせに出る自分の顔（小さい画像）も先に取っておく
-    preloadFace(readPortraitTone(), readMyStage().n);
+    const myN = readMyStage().n;
+    preloadFace(readPortraitTone(), myN, myJoseiArt(myN));
   }, []);
 
   // Initial quiz setup when data loads or settings change

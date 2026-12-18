@@ -4,7 +4,7 @@
 // 使い方: node scripts/build-kanshoku-josei.mjs --write ／ --check（食い違えば終了コード1）。正本の場所は環境変数 JOSEI_JSON でも渡せる
 //
 // 画面に出さないもの：読みが未照合の職の読み・確認用の読み（kana_sanko）・段に置いた理由のメモ（mark_note。研究メモの言い方）・
-// 研究メモの出典・絵の Lv だけの注。
+// 研究メモの出典・注の中の「先生の決定で」（決めた経緯の言い方）。
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,10 +69,9 @@ const kouhiDisplay = Object.fromEntries(
   ]),
 );
 const partLevels = Object.fromEntries(PARTS.map((k) => [k, d.part_levels[k].map((x) => ({ name: x.name, full: x.full, mark: x.mark }))]));
-// 絵の Lv だけの注は出さない。小袿の絵の注は、肖像がそろってから出す（needsArt）
+// 絵についての注（小袿の絵・装束の Lv）は、肖像がそろってから出す（needsArt）
 const notes = d.notes
-  .filter((n) => !/Lv/.test(n.text))
-  .map((n) => ({ text: clean(n.text), ...(/^后妃を選んだときの絵/.test(n.text) ? { needsArt: true } : {}) }));
+  .map((n) => ({ text: clean(n.text.replace('先生の決定で', '')), ...(/^后妃を選んだときの絵|Lv/.test(n.text) ? { needsArt: true } : {}) }));
 const eras = d.eras.recommended.map((e) => ({ name: e.name, from: e.from, to: e.to, text: clean(e.basis) }));
 
 const j = (v) => JSON.stringify(v);

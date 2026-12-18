@@ -1,5 +1,6 @@
 import { usePortraitTone, PORTRAIT_TONES, PORTRAIT_TONE_LABEL } from '@/lib/portraitTone';
-import { MIYABI_PORTRAITS_READY } from '@/lib/nobleData';
+import { JOSEI_PORTRAITS_READY, MIYABI_PORTRAITS_READY } from '@/lib/nobleData';
+import { useSugata } from '@/lib/sugata';
 
 // 絵の雰囲気（テーマ画面の「あなたのキャラ」）を選ぶピル。自分の肖像と答え合わせの先生の絵の両方に効く。
 // 2026-11-02 に学習履歴（NobleStatsDashboard）からテーマ画面（ReiwaThemePicker）へ移した（ユーザー指示「全部テーマに集める」）。
@@ -7,6 +8,7 @@ import { MIYABI_PORTRAITS_READY } from '@/lib/nobleData';
 
 export function PortraitTonePicker({ className = '' }: { className?: string }) {
   const [portraitTone, setPortraitTone] = usePortraitTone();
+  const joseiArt = useSugata()[0] === 'miyazukae' && JOSEI_PORTRAITS_READY;
   return (
     <div className={className}>
       <div className="flex gap-2 flex-wrap" role="group" aria-label="絵の雰囲気">
@@ -28,8 +30,10 @@ export function PortraitTonePicker({ className = '' }: { className?: string }) {
         ))}
       </div>
       <p className="mt-1 text-[10px] text-rw-ink-soft leading-snug">
-        あなたの肖像と、答え合わせの先生の絵が変わります。
-        {portraitTone === 'miyabi' && !MIYABI_PORTRAITS_READY && '（みやびの肖像は準備中。いまは しっとり の絵で出ます）'}
+        {joseiArt
+          ? '答え合わせの先生の絵が変わります。宮仕えの道の肖像は、どれを選んでも ゆるり の絵です。'
+          : 'あなたの肖像と、答え合わせの先生の絵が変わります。'}
+        {!joseiArt && portraitTone === 'miyabi' && !MIYABI_PORTRAITS_READY && '（みやびの肖像は準備中。いまは しっとり の絵で出ます）'}
       </p>
     </div>
   );
