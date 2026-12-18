@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   type PartLevels,
@@ -20,7 +20,7 @@ import { maybeSyncRankingProgress } from '@/lib/ranking';
 import { useShukke } from '@/lib/shugyo';
 import RoadmapModal from './RoadmapModal';
 import HistoryDrawer from './HistoryDrawer';
-import { KanshokuPicker, PostName } from './KanshokuPicker';
+import { PostName } from './KanshokuPicker';
 import { usePortraitTone } from '@/lib/portraitTone';
 import { useStageFace } from '@/lib/stageFace';
 import { useSugata } from '@/lib/sugata';
@@ -67,8 +67,6 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
   };
 
   const stage = effectiveStage(score);
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const closePicker = useCallback(() => setPickerOpen(false), []);
   const next = nextStage(score, stage.n);
   const face = faceOf(stage);
   const portrait = portraitForStage(stage.n, portraitTone, sugata, face.post);
@@ -108,12 +106,12 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
             onClick={onOpenLook}
             className="w-full text-left px-3 py-2 rounded-xl border-2 border-rw-rule text-[11px] font-bold text-rw-ink-soft hover:bg-rw-primary-soft/30 transition"
           >
-            🎨 肖像の雰囲気・答え合わせの先生・背景を変える（テーマ）
+            🎨 姿・官職・絵の雰囲気・先生・背景を変える（テーマ）
           </button>
         </div>
       )}
 
-      {/* 名乗る官職を選ぶ（2026-11-17 ユーザー指示。kanshoku.ts）。掛軸を畳んでいても見えるよう、ここに置く。出家した人は官職を名乗らないので出さない */}
+      {/* 今名乗っている官職。選ぶのはテーマ画面の「あなたのキャラ」（2026-12-18 ユーザー指示で移した。KanshokuRow.tsx）。出家した人は官職を名乗らないので出さない */}
       {!shukke && (
       <div className="px-4 py-2.5 border-b border-rw-rule flex items-center gap-2">
         <span className="flex-1 min-w-0 text-[12px] text-rw-ink truncate">
@@ -122,14 +120,6 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
           <span className="mx-1 text-rw-ink-soft">・</span>
           <span className="font-bold"><PostName stage={stage} /></span>
         </span>
-        <button
-          type="button"
-          onClick={() => setPickerOpen(true)}
-          className="shrink-0 text-[11px] font-bold px-3 py-1 rounded-full border-2"
-          style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}
-        >
-          官職を選ぶ
-        </button>
         <Link
           to={`/kanni#kanni-${stage.n}`}
           className="shrink-0 text-[11px] font-bold px-3 py-1 rounded-full border-2"
@@ -137,7 +127,6 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
         >
           位階表
         </Link>
-        <KanshokuPicker stage={stage} open={pickerOpen} onClose={closePicker} />
       </div>
       )}
 

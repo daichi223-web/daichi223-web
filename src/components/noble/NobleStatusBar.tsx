@@ -71,7 +71,7 @@ export default function NobleStatusBar({
         className={`shrink-0 relative overflow-hidden rounded-lg${onPortraitClick ? ' cursor-pointer' : ''}`}
         role={onPortraitClick ? 'button' : undefined}
         tabIndex={onPortraitClick ? 0 : undefined}
-        aria-label={onPortraitClick ? '肖像の雰囲気・答え合わせの先生・背景を変える' : undefined}
+        aria-label={onPortraitClick ? '姿・官職・絵の雰囲気・先生・背景を変える' : undefined}
         title={onPortraitClick ? 'タップで見た目を変える' : undefined}
         onClick={onPortraitClick}
         onKeyDown={onPortraitClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPortraitClick(); } } : undefined}

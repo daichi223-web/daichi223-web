@@ -379,7 +379,7 @@ export default function StatsPage() {
               linkToStats={false}
               onPortraitClick={() => setShowLook(true)}
             />
-            <ReiwaThemePicker open={showLook} onClose={() => setShowLook(false)} />
+            <ReiwaThemePicker open={showLook} focus="chara" onClose={() => setShowLook(false)} />
 
             {/* ② 簡易表示 — 2 カード (挑戦単語 / 今日の復習)。累計正答率は単独セクションへ */}
             <section className="grid grid-cols-2 gap-2 mb-2">

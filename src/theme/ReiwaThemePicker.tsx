@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { QuizLookSettings } from '../components/quiz/QuizLookSettings';
 import { PortraitTonePicker } from '../components/noble/PortraitTonePicker';
 import { SugataPicker } from '../components/noble/SugataPicker';
+import { KanshokuRow } from '../components/noble/KanshokuRow';
 import { useReiwaTheme } from './ThemeContext';
 import { REIWA_PRESETS, REIWA_QUICK_PRESETS, ReiwaPalettePreset, ReiwaQuickPreset } from './reiwa';
 
@@ -11,8 +12,8 @@ import { REIWA_PRESETS, REIWA_QUICK_PRESETS, ReiwaPalettePreset, ReiwaQuickPrese
 type Props = {
   open: boolean;
   onClose: () => void;
-  /** 開いたときにその欄まで送る（'teacher' = 単語クイズの答え合わせ＝先生を選ぶ欄。ホームの先生の絵をタップしたとき） */
-  focus?: 'teacher' | null;
+  /** 開いたときにその欄まで送る（'teacher' = 単語クイズの答え合わせ＝先生を選ぶ欄。ホームの先生の絵をタップしたとき。'chara' = あなたのキャラ＝姿・官職・絵の雰囲気。学習履歴から開いたとき） */
+  focus?: 'teacher' | 'chara' | null;
 };
 
 export default function ReiwaThemePicker({ open, onClose, focus = null }: Props) {
@@ -29,11 +30,13 @@ export default function ReiwaThemePicker({ open, onClose, focus = null }: Props)
 
   const [tab, setTab] = useState<'presets' | 'custom'>(themeId === '__custom' ? 'custom' : 'presets');
   const teacherRef = useRef<HTMLDivElement>(null);
+  const charaRef = useRef<HTMLDivElement>(null);
 
   // 先生を選ぶ欄から開いたときは、その欄まで送る（2026-11-13 ユーザー指示「ホームの先生の画像をタップで選択にいけるように」）
   useEffect(() => {
-    if (!open || focus !== 'teacher') return;
-    const id = window.setTimeout(() => teacherRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+    if (!open || !focus) return;
+    const target = focus === 'teacher' ? teacherRef : charaRef;
+    const id = window.setTimeout(() => target.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
     return () => window.clearTimeout(id);
   }, [open, focus]);
 
@@ -181,10 +184,11 @@ export default function ReiwaThemePicker({ open, onClose, focus = null }: Props)
         {/* 自分の肖像の画風・答え合わせの先生・背景の柄と色（2026-11-02 ユーザー指示「全部テーマに集める」。
             学習履歴の自分のキャラをタップしてもここが開く） */}
         <div className="px-5 pb-5 space-y-4">
-          <div>
+          <div ref={charaRef} style={{ scrollMarginTop: 140 }}>
             <p className="text-xs text-rw-ink-soft mb-2">あなたのキャラ</p>
             <div className="text-[10px] font-bold text-rw-ink-soft mb-1">姿</div>
             <SugataPicker className="mb-3" />
+            <KanshokuRow className="mb-3" />
             <div className="text-[10px] font-bold text-rw-ink-soft mb-1">絵の雰囲気</div>
             <PortraitTonePicker />
           </div>
