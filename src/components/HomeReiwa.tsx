@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getAccountStatus, type AccountStatus } from '@/lib/auth';
 import { AUTH_REQUIRED } from '@/lib/authFlags';
 import { Link, useNavigate } from 'react-router-dom';
@@ -6,6 +6,7 @@ import { getVocabEntries, type VocabEntry } from '@/lib/kobun/progress';
 import { readStreak } from '@/lib/streak';
 import { useFieldMastery } from '@/lib/fieldMastery';
 import {
+  STAGES,
   effectiveStage,
   nextStage,
   portraitForStage,
@@ -15,6 +16,7 @@ import { recordPromotion } from '@/lib/promotionHistory';
 import { maybeSyncRankingProgress, maybeSyncShugyo, syncPastBonds } from '@/lib/ranking';
 import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, shugyoProgress, useGyo, useShukke } from '@/lib/shugyo';
 import { celebrationFrom } from '@/lib/teacherPromotions';
+import { kouhiIntroOf, type KouhiIntro } from '@/lib/teacherPromotionsJosei';
 import { usePortraitTone } from '@/lib/portraitTone';
 import { useStageFace } from '@/lib/stageFace';
 import { useSugata } from '@/lib/sugata';
@@ -111,13 +113,27 @@ export default function HomeReiwa({
   // 到達した階位を localStorage に記録 (昇進履歴用)。
   // 新しく上がっていたら、先生のあいさつを昇進のお祝いにする（2026-11-13 ユーザー指示「位階に応じて」）。
   // はじめての記録（第1階を含む＝この端末で初めて）では祝わない。何段か一気に上がったときは一番上の段で祝う
+  const reachedTop = useRef(false);
   const [promotion, setPromotion] = useState<{ n: number; rank: string } | null>(null);
   useEffect(() => {
     if (!nobleStage) return;
     const c = celebrationFrom(recordPromotion(nobleStage.n));
     // 出家中は位階の昇進を祝わない（記録はする）
-    if (c && !shukke) setPromotion(c);
+    if (c && !shukke) {
+      setPromotion(c);
+      reachedTop.current = c.n === 21;
+    }
   }, [nobleStage?.n]);
+
+  // 宮仕えの道で后妃になったら（位が上がって・自分で選んで）、その后妃では1度だけお祝いを言う。極位に上がった回は極位のお祝いを先にし、次に来たときに言う
+  const joseiPost = sugata === 'miyazukae' && nobleFace ? nobleFace.post : null;
+  const [kouhiNews, setKouhiNews] = useState<{ post: string; intro: KouhiIntro } | null>(null);
+  useEffect(() => {
+    if (!joseiPost || !nobleStage || shukke || reachedTop.current) return;
+    const below = STAGES[nobleStage.n - 2];
+    const intro = kouhiIntroOf(joseiPost, below ? faceOf(below).post : null);
+    if (intro) setKouhiNews({ post: joseiPost, intro });
+  }, [joseiPost, shukke]);
 
   // 位階の点数をランキングへ送る（登録した生徒は自動で参加。参加できない端末は12時間送らない。段が変わればすぐ・ほかは5分に1回まで。lib/ranking.ts）。見た目は変えない
   // 先生との親しさ（口調の段）に、これまでの学習の日数を入れる（端末ごとに1回）。次にあいさつを出すときから変わる
@@ -191,7 +207,7 @@ export default function HomeReiwa({
 
       {/* 先生の季節・行事のあいさつ（2026-11-13。台詞の口調と同じ切り替え TEACHER_VOICE_ENABLED で出す。今は false＝出ない） */}
       {TEACHER_VOICE_ENABLED && (
-        <TeacherGreeting quizDueDate={quizRange?.dueDate ?? null} promotion={promotion} className="mb-3" onAvatarClick={onOpenTeacherPicker ?? onOpenThemePicker} />
+        <TeacherGreeting quizDueDate={quizRange?.dueDate ?? null} promotion={promotion} joseiPost={joseiPost} kouhiIntro={kouhiNews && kouhiNews.post === joseiPost ? kouhiNews.intro : null} className="mb-3" onAvatarClick={onOpenTeacherPicker ?? onOpenThemePicker} />
       )}
 
       {/* Today's Quest — 左に装束 / 右にクイズ CTA の 2 カラム配置 */}

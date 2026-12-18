@@ -65,6 +65,11 @@ export function politePromotion(teacher: TeacherId, stage: number, seed: string)
   return isPoliteStage(teacher, stage) ? pickVariant(POLITE_PROMOTIONS, `promo:${teacher}:${seed}`) : null;
 }
 
+/** 敬語の段で、后妃になったときのお祝い。敬語の段でなければ null */
+export function politeKouhiIntro(teacher: TeacherId, stage: number, post: string): string | null {
+  return isPoliteStage(teacher, stage) ? `${post}になられました。お祝い申し上げます。` : null;
+}
+
 /**
  * ホームの一言。null なら今までの季節・行事のあいさつを使う。
  * 敬語の段は小テストの知らせも敬語で言う。段5〜7は、季節のあいさつと1回おきにする（小テストが近い日は今までの知らせ）。

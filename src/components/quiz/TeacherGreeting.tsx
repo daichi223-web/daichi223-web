@@ -6,8 +6,9 @@ import { useChatTeacher } from '../../lib/chatTeacher';
 import { usePortraitTone } from '../../lib/portraitTone';
 import { pickGreeting } from '../../lib/teacherGreetings';
 import { pickPromotion, rankFullName } from '../../lib/teacherPromotions';
+import { KOUHI_INTRO_LABEL, furiganaParts, markKouhiSaid, pickKouhiIntro, pickPromotionJosei, type KouhiIntro } from '../../lib/teacherPromotionsJosei';
 import { bondStage, markStageSaid, stageIsNew } from '../../lib/teacherBond';
-import { politePromotion, stageUpLine, toneGreeting } from '../../lib/teacherTone';
+import { politeKouhiIntro, politePromotion, stageUpLine, toneGreeting } from '../../lib/teacherTone';
 import { useToneReady } from '../../lib/teacherToneStore';
 import { daysUntil } from '../../lib/quizRange';
 
@@ -31,9 +32,13 @@ type Props = {
   onAvatarClick?: () => void;
   /** 昇進した直後なら、新しい階位（季節のあいさつの代わりにお祝いを言う。lib/teacherPromotions.ts） */
   promotion?: { n: number; rank: string } | null;
+  /** 宮仕えの道の人の、今名乗っている職（殿上の道なら null）。お祝いを女性版の台詞にする */
+  joseiPost?: string | null;
+  /** 后妃になってはじめてホームに来たときの場面（昇進のお祝いより先に言う） */
+  kouhiIntro?: KouhiIntro | null;
 };
 
-export function TeacherGreeting({ quizDueDate = null, className = '', onAvatarClick, promotion = null }: Props) {
+export function TeacherGreeting({ quizDueDate = null, className = '', onAvatarClick, promotion = null, joseiPost = null, kouhiIntro = null }: Props) {
   const [teacher] = useChatTeacher();
   const [tone] = usePortraitTone();
   // 画面に出るたびに種を1つ進め、そのときの「直前の一言」を避ける対象として持つ（どちらも出たときに1回だけ決まる）
@@ -47,11 +52,15 @@ export function TeacherGreeting({ quizDueDate = null, className = '', onAvatarCl
   // 同じ訪問の中（描き直し）では同じ一言。先生を変えたら同じ種で選び直す
   const promoLine = useMemo(
     () =>
-      promotion
+      joseiPost && kouhiIntro
+        ? politeKouhiIntro(teacher, stage, joseiPost) ?? pickKouhiIntro(teacher, kouhiIntro)
+        : promotion
         ? politePromotion(teacher, stage, `visit${visit}`)?.replace(/\{位\}/g, rankFullName(promotion.rank)) ??
-          pickPromotion({ teacher, n: promotion.n, rank: promotion.rank, seed: `visit${visit}` })
+          (joseiPost
+            ? pickPromotionJosei({ teacher, n: promotion.n, rank: promotion.rank, post: joseiPost, seed: `visit${visit}` })
+            : pickPromotion({ teacher, n: promotion.n, rank: promotion.rank, seed: `visit${visit}` }))
         : null,
-    [teacher, stage, promotion, visit, ready],
+    [teacher, stage, promotion, joseiPost, kouhiIntro, visit, ready],
   );
   const greetingLine = useMemo(
     () =>
@@ -61,6 +70,10 @@ export function TeacherGreeting({ quizDueDate = null, className = '', onAvatarCl
   );
   // 昇進のお祝い → 段が上がったときの一言 → ふだんのあいさつ の順（お祝いの台詞の無い先生はあいさつ）
   const line = promoLine ?? upLine ?? greetingLine;
+  // 言えたときだけ控える（台詞の無い先生のときは、先生を替えたあとで言う）
+  useEffect(() => {
+    if (ready && promoLine && joseiPost && kouhiIntro) markKouhiSaid(joseiPost);
+  }, [ready, promoLine, joseiPost, kouhiIntro]);
   useEffect(() => {
     if (promoLine || !ready) return;
     if (upLine) markStageSaid(teacher, stage);
@@ -92,10 +105,25 @@ export function TeacherGreeting({ quizDueDate = null, className = '', onAvatarCl
           )
         }
       >
-        {ready && promoLine && promotion && (
-          <span className="block text-[10px] font-black text-rw-accent mb-0.5">昇進 ― {rankFullName(promotion.rank)}</span>
+        {ready && promoLine && (promotion || kouhiIntro) && (
+          <span className="block text-[10px] font-black text-rw-accent mb-0.5">
+            {[promotion && `昇進 ― ${rankFullName(promotion.rank)}`, joseiPost && kouhiIntro && KOUHI_INTRO_LABEL[kouhiIntro]].filter(Boolean).join('・')}
+          </span>
         )}
-        <span className={ready ? '' : 'invisible'}>{line}</span>
+        <span className={ready ? '' : 'invisible'}>
+          {promoLine && joseiPost
+            ? furiganaParts(promoLine).map((p, i) =>
+                p.kana ? (
+                  <ruby key={i}>
+                    {p.text}
+                    <rt className="text-[8px]">{p.kana}</rt>
+                  </ruby>
+                ) : (
+                  p.text
+                ),
+              )
+            : line}
+        </span>
       </ChatRow>
     </div>
   );

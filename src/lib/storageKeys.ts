@@ -38,6 +38,7 @@ export const STORAGE_KEYS = {
   noblShowKakejiku: 'kobun.noble.showKakejiku', // 装束 (掛軸) ヒーローの開閉状態
   chosenPost: 'kobun.noble.chosenPost',        // 段ごとに選んだ官職 (JSON {段: 名前}。kanshoku.ts)
   chosenPostJosei: 'kobun.noble.chosenPostJosei', // 宮仕えの道で段ごとに選んだ女官の職・后妃 (JSON {段: 名前}。kanshoku.ts)
+  kouhiSaid: 'kobun.noble.kouhiSaid',          // 宮仕えの道でお祝いを言った后妃の名 (JSON 配列。teacherPromotionsJosei.ts)
   sugata: 'kobun.noble.sugata',                // 姿 (tenjo=殿上の道/miyazukae=宮仕えの道。選ぶまでは無し。lib/sugata.ts)
   portraitTone: 'kobun.noble.portraitTone',   // 絵の雰囲気 (yuru=ゆるり/pop=いろどり/sharp=しっとり/miyabi=みやび。自分の肖像と先生の絵)
   chatTeacher: 'kobun.chat.teacher',           // 単語クイズの答え合わせの先生 (sei/murasaki/michizane/tsurayuki/teika/komachi/izumi/koshikibu/ukyo/narihira)
