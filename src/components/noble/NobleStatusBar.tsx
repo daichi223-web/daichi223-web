@@ -11,6 +11,8 @@ import {
 import { recordPromotion } from '@/lib/promotionHistory';
 import { maybeSyncRankingProgress } from '@/lib/ranking';
 import { usePortraitTone } from '@/lib/portraitTone';
+import { useStageFace } from '@/lib/stageFace';
+import { useSugata } from '@/lib/sugata';
 import { PostName } from './KanshokuPicker';
 
 // ホーム/学習履歴の最上部に置く統合ステータスバー。
@@ -39,8 +41,10 @@ export default function NobleStatusBar({
 }: Props) {
   const stage = effectiveStage(score);
   const [portraitTone] = usePortraitTone();
+  const [sugata] = useSugata();
+  const face = useStageFace()(stage);
   const next = nextStage(score, stage.n);
-  const portrait = portraitForStage(stage.n, portraitTone);
+  const portrait = portraitForStage(stage.n, portraitTone, sugata);
   const tone = TIER_TONE[stage.era];
   const progress = next ? next.progress : 100;
   // 出家している（ランキングで出家した）なら、位階の代わりに修行の段を出す（2026-12-09 ユーザー指示）
@@ -55,7 +59,8 @@ export default function NobleStatusBar({
   // 位階の点数をランキングへ送る（登録した生徒は自動で参加。lib/ranking.ts）
   useEffect(() => {
     maybeSyncRankingProgress(score);
-  }, [score]);
+    // 姿を替えたときは官職の名が変わるので、点数が同じでも送る
+  }, [score, sugata]);
 
   const Inner = (
     <div
@@ -89,7 +94,7 @@ export default function NobleStatusBar({
         <img
           src={portrait.thumb}
           decoding="async"
-          alt={portrait.label}
+          alt={face.portraitLabel}
           draggable={false}
           style={{
             position: 'absolute',
@@ -119,7 +124,7 @@ export default function NobleStatusBar({
               className="text-[9px] font-black tracking-wider"
               style={{ color: tone.fg }}
             >
-              {shugyo ? '出家・修行中' : stage.era}
+              {shugyo ? '出家・修行中' : face.era}
             </span>
             <span className="text-[9px] font-mono text-rw-ink-soft">
               {shugyo ? `${shugyo.step.n}/${SHUGYO_STEPS.length}` : `第${stage.n}階`}

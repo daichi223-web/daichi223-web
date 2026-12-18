@@ -5,6 +5,8 @@ import { CAREER_ROUTES, CAREER_TERMS, NYOBO } from '@/lib/kanshokuData';
 import { KEITO, cellPosts, keitoSpan } from '@/lib/kanniKeito';
 import { PROVINCES, SHINNO_NINKOKU, kaisetsuFor, type ProvinceGrade } from '@/lib/kanshoku';
 import { readMyStage } from '@/lib/myStage';
+import { useSugata } from '@/lib/sugata';
+import { KanniTableJosei } from '@/components/noble/KanniTableJosei';
 
 /**
  * 位階表（/kanni。2026-11-18 ユーザー指示「位階表つくっても見られるようにできる？」）。
@@ -21,7 +23,13 @@ const SPANS: Record<string, { min: number; max: number } | null> = Object.fromEn
   KEITO.map((k) => [k.id, keitoSpan(k.id, STAGES.map((s) => s.n))]),
 );
 
+/** 宮仕えの道を選んでいる人には、女官と后妃の表を出す */
 export default function KanniTable() {
+  const [sugata] = useSugata();
+  return sugata === 'miyazukae' ? <KanniTableJosei /> : <KanniTableTenjo />;
+}
+
+function KanniTableTenjo() {
   const myN = useMemo(() => readMyStage().n, []);
   const [focus, setFocus] = useState<string | null>(null);
   const [routeId, setRouteId] = useState<string | null>(null);

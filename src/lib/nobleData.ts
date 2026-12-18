@@ -1,5 +1,6 @@
 // 貴族版「装束×位階」データモデル。handoff/kizoku/data.js を TS 化。
 import type { PortraitTone } from './portraitTone';
+import type { Sugata } from './sugata';
 // 21 ステージ × 5 部位 (頭/袍/裾/持物/帯) で平安官人の出世を表現する。
 // 昇進は 330 語の★の合計点 (STAGE_MIN_SCORE) で決まる。5 部位の Lv は章ごとの進み具合の表示。
 
@@ -224,8 +225,20 @@ export function portraitArtTone(tone: PortraitTone): Exclude<PortraitTone, 'miya
   return tone === 'miyabi' && !MIYABI_PORTRAITS_READY ? 'sharp' : tone;
 }
 
-export function portraitForStage(n: number, portraitTone: PortraitTone = 'sharp'): PortraitBand {
+// 宮仕えの道（sugata.ts）の肖像21枚がそろったら true にし、public/portraits/josei-yuru-stage-NN-w1200/-w480.webp を置く。
+// 丸い顔のアイコン（FaceAvatar・portraitFaces.ts・public/portraits/face/）も、そのとき姿で切り替える。それまでは今の絵で出す。
+// はじめは「ゆるり」だけ作るので、どの画風でもゆるりの絵を出す（計画の決定 C）。
+export const JOSEI_PORTRAITS_READY: boolean = false;
+
+export function portraitForStage(n: number, portraitTone: PortraitTone = 'sharp', sugata: Sugata = 'tenjo'): PortraitBand {
   const portrait = PORTRAITS.find((p) => n >= p.fromN && n <= p.toN) ?? PORTRAITS[0];
+  if (sugata === 'miyazukae' && JOSEI_PORTRAITS_READY) {
+    return {
+      ...portrait,
+      src: portrait.src.replace('/portraits/stage-', '/portraits/josei-yuru-stage-'),
+      thumb: portrait.thumb.replace('/portraits/stage-', '/portraits/josei-yuru-stage-'),
+    };
+  }
   portraitTone = portraitArtTone(portraitTone);
   if (portraitTone === 'sharp') return portrait;
   if (portraitTone === 'miyabi') {

@@ -3,11 +3,15 @@
 // * ニックネームの検査は src/lib/rankingRules.ts（画面と同じ決まり）
 // * 段はサーバーで effectiveStage(score) から出し直す（src/lib/nobleData.ts。端末の段は信じない）
 // * 官職は「その段で名乗れるもの」だけ通す（kanshokuData.ts の表＋STAGES の既定＋受領の「国名＋守／介」の形）。外れたら既定
+// * 宮仕えの道（女性版）の職と后妃の名も、その段のものなら通す（kanshokuJosei.ts）。姿は端末ごとの設定で、DB には持たない：
+//   端末が姿を選んでいなければ（sugata が無い・古い画面）、控えの官職の名から姿を読み取って保つ
 
 import { STAGES, effectiveStage } from "../src/lib/nobleData.js";
 import { KANSHOKU_STAGE_POSTS, ZURYO_POSTS } from "../src/lib/kanshokuData.js";
 import { checkNickname, HISTORY_FROM_MS, RANK_SCORE_MAX } from "../src/lib/rankingRules.js";
 import { isAhead } from "../src/lib/gyoAhead.js";
+import { isJoseiPost, isJoseiPostOfStage, joseiPostAt, type ChosenMap } from "../src/lib/kanshokuJosei.js";
+import type { Sugata } from "../src/lib/sugata.js";
 
 export type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -48,15 +52,19 @@ export function defaultPostOf(n: number): string {
 
 const ZURYO_RE = /^[一-鿿]{2}(守|介)$/u;
 
-/** 第 n 階で名乗れる官職か */
+/** 第 n 階で名乗れる官職か（宮仕えの道の職・后妃の名も） */
 export function isPostOfStage(n: number, post: string): boolean {
   const s = STAGES[n - 1];
   if (!s) return false;
+  if (isJoseiPost(post)) return isJoseiPostOfStage(n, post);
   if (s.post.split("・").includes(post)) return true;
   if ((KANSHOKU_STAGE_POSTS[n] ?? []).some((p) => p.name === post)) return true;
   const m = ZURYO_RE.exec(post);
   return !!m && ZURYO_POSTS.some((z) => z.n === n && z.post === m[1]);
 }
+
+/** 官職の名が、その姿のものか（名前は2つの道で重ならない） */
+const isOfSugata = (post: string, sugata: Sugata): boolean => isJoseiPost(post) === (sugata === "miyazukae");
 
 /** 届いた官職がその段で名乗れるものならそのまま、だめなら既定 */
 export function postFor(n: number, post: unknown): string {
@@ -66,7 +74,8 @@ export function postFor(n: number, post: unknown): string {
 // ---- progress ----------------------------------------------------------------------
 
 export type HistoryItem = { n: number; post: string | null; atMs: number | null };
-export type ProgressInput = { score: number; post: string | null; history: HistoryItem[] | null };
+/** sugata＝端末で選んだ姿。選んでいない端末・古い画面は null */
+export type ProgressInput = { score: number; post: string | null; history: HistoryItem[] | null; sugata: Sugata | null };
 
 const HISTORY_MAX = 40;
 
@@ -98,28 +107,62 @@ export function validateProgress(raw: unknown, nowMs: number): Result<ProgressIn
       });
     }
   }
-  return { ok: true, value: { score, post, history } };
+  const sugata = b.sugata === "tenjo" || b.sugata === "miyazukae" ? b.sugata : null;
+  return { ok: true, value: { score, post, history, sugata } };
 }
 
 /**
  * 送られた点数から、持つべき点数・段・官職を決める。
  *   点数 = min(送られた点数, 上限) と今までの点数の大きい方（最高値を保つ）
  *   段   = effectiveStage(点数)
- *   官職 = 送られた官職がその段で名乗れるならそれ、だめなら今までの官職（同じ段のとき）、それもだめなら既定
+ *   姿   = 端末で選んだ姿。選んでいなければ、送られた官職か今までの官職が宮仕えの道の名なら宮仕えの道、ほかは殿上の道
+ *   官職 = 送られた官職がその段・その姿で名乗れるならそれ、だめなら今までの官職（同じ段のとき）、それもだめなら既定
+ *          （宮仕えの道で今まで后妃だった人の既定は后妃）
  */
 export function planProgress(
   stored: { score: number; stageN: number; post: string | null },
-  sent: { score: number; post: string | null },
+  sent: { score: number; post: string | null; sugata?: Sugata | null },
   cap: number,
-): { score: number; stageN: number; post: string; capped: boolean } {
+): { score: number; stageN: number; post: string; capped: boolean; sugata: Sugata } {
   const capped = sent.score > cap;
   const score = Math.max(stored.score, Math.min(sent.score, Math.max(0, cap)));
   const stageN = effectiveStage(score).n;
+  const sugata: Sugata = sent.sugata ?? (isJoseiPost(sent.post) || isJoseiPost(stored.post) ? "miyazukae" : "tenjo");
+  const usable = (p: string | null): p is string => !!p && isPostOfStage(stageN, p) && isOfSugata(p, sugata);
   let post: string;
-  if (sent.post && isPostOfStage(stageN, sent.post)) post = sent.post;
-  else if (stored.stageN === stageN && stored.post && isPostOfStage(stageN, stored.post)) post = stored.post;
+  if (usable(sent.post)) post = sent.post;
+  else if (stored.stageN === stageN && usable(stored.post)) post = stored.post;
+  else if (sugata === "miyazukae") post = joseiPostAt(stageN, stored.post && stored.stageN < stageN ? { [stored.stageN]: stored.post } : {});
   else post = defaultPostOf(stageN);
-  return { score, stageN, post, capped };
+  return { score, stageN, post, capped, sugata };
+}
+
+/** 段ごとの官職を、その姿で決める：端末の記録の官職（その段・その姿で名乗れるもの）→ 既定 */
+function historyPosts(history: HistoryItem[] | null, sugata: Sugata): (n: number) => string {
+  const own: ChosenMap = {};
+  for (const h of history ?? []) if (h.post && isPostOfStage(h.n, h.post) && isOfSugata(h.post, sugata)) own[h.n] ??= h.post;
+  return (n) => own[n] ?? (sugata === "miyazukae" ? joseiPostAt(n, own) : defaultPostOf(n));
+}
+
+/**
+ * 姿を替えたとき、前の段の記録のうち、もう一方の姿の名のままの行の官職を決める（時刻と段は変えない）。
+ * いまの段の行は planProgress の官職に合わせるので、ここには入れない。戻り値：官職 → 段の一覧
+ */
+export function planReposts(
+  done: readonly { stage_n: number; post: string | null }[],
+  stageN: number,
+  sugata: Sugata,
+  history: HistoryItem[] | null,
+): Map<string, number[]> {
+  const postOf = historyPosts(history, sugata);
+  const out = new Map<string, number[]>();
+  for (const r of done) {
+    // 官職の無い行は、画面では殿上の道の既定で出る
+    if (r.stage_n === stageN || isOfSugata(r.post ?? "", sugata)) continue;
+    const post = postOf(r.stage_n);
+    out.set(post, [...(out.get(post) ?? []), r.stage_n]);
+  }
+  return out;
 }
 
 /**
@@ -133,6 +176,7 @@ export function planPromotions(
   currentPost: string,
   history: HistoryItem[] | null,
   nowMs: number,
+  sugata: Sugata = "tenjo",
 ): { stage_n: number; post: string; at: string }[] {
   const fromHistory = new Map<number, HistoryItem>();
   for (const h of history ?? []) {
@@ -140,6 +184,7 @@ export function planPromotions(
     // 同じ段が何度もあれば早い方
     if (!prev || (h.atMs != null && (prev.atMs == null || h.atMs < prev.atMs))) fromHistory.set(h.n, h);
   }
+  const postOf = historyPosts(history, sugata);
   const rows: { stage_n: number; post: string; at: string }[] = [];
   let laterMin = nowMs; // これより上の段の時刻の最小
   for (let n = stageN; n >= 1; n--) {
@@ -151,7 +196,8 @@ export function planPromotions(
     const h = fromHistory.get(n);
     const at = h?.atMs != null ? Math.min(h.atMs, laterMin) : laterMin;
     laterMin = Math.min(laterMin, at);
-    const post = h?.post && isPostOfStage(n, h.post) ? h.post : n === stageN ? currentPost : defaultPostOf(n);
+    const own = h?.post && isPostOfStage(n, h.post) && isOfSugata(h.post, sugata);
+    const post = n === stageN && !own ? currentPost : postOf(n);
     rows.push({ stage_n: n, post, at: new Date(at).toISOString() });
   }
   return rows.reverse();

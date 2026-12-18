@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { STAGES, rankFullName, robeColorOf } from '@/lib/nobleData';
+import { joseiStage } from '@/lib/kanshokuJosei';
+import { useStageFace } from '@/lib/stageFace';
 
 // 出世絵巻 — 21 階全図。現在の階位にスクロール、過去はくすませて表示。
 type Props = {
@@ -10,6 +12,7 @@ type Props = {
 
 export default function RoadmapModal({ currentN, onClose }: Props) {
   const scrollRef = useRef<HTMLDivElement>(null);
+  const faceOf = useStageFace();
 
   useEffect(() => {
     requestAnimationFrame(() => {
@@ -65,6 +68,8 @@ export default function RoadmapModal({ currentN, onClose }: Props) {
           {[...STAGES].reverse().map((s) => {
             const isCurrent = s.n === currentN;
             const isPast = s.n < currentN;
+            const face = faceOf(s);
+            const josei = face.sugata === 'miyazukae';
             return (
               <div
                 key={s.n}
@@ -128,7 +133,7 @@ export default function RoadmapModal({ currentN, onClose }: Props) {
                             : 'var(--rw-ink-soft)',
                       }}
                     >
-                      {s.era}
+                      {face.era}
                     </span>
                     {s.milestone && (
                       <span className="text-[9px] tracking-wider" style={{ color: '#b08841' }}>
@@ -137,33 +142,38 @@ export default function RoadmapModal({ currentN, onClose }: Props) {
                     )}
                     {s.apex && <span className="text-[9px]">👑</span>}
                   </div>
-                  <div className="text-[11px] text-rw-ink-soft tracking-wide mt-0.5">{s.post}</div>
+                  <div className="text-[11px] text-rw-ink-soft tracking-wide mt-0.5">{josei ? joseiStage(s.n).posts.map((p) => p.name).join('・') : s.post}</div>
+                  {josei && joseiStage(s.n).kouhi.length > 0 && (
+                    <div className="text-[11px] text-rw-ink-soft tracking-wide">后妃：{joseiStage(s.n).kouhi.map((p) => p.name).join('・')}</div>
+                  )}
                   <div className="mt-1 text-[9px] text-rw-ink-soft leading-tight">
-                    <span className="text-rw-ink font-bold">{s.display.head}</span>
+                    <span className="text-rw-ink font-bold">{face.display.head}</span>
                     <span className="mx-1">・</span>
-                    <span className="text-rw-ink font-bold">{s.display.robe}</span>
+                    <span className="text-rw-ink font-bold">{face.display.robe}</span>
                     <span className="mx-1">・</span>
-                    {s.display.train !== 'なし' && (
+                    {face.display.train !== 'なし' && (
                       <>
-                        <span>裾{s.display.train}</span>
+                        <span>{josei ? '' : '裾'}{face.display.train}</span>
                         <span className="mx-1">・</span>
                       </>
                     )}
-                    <span>{s.display.item}</span>
-                    {s.display.belt !== 'なし' && (
+                    <span>{face.display.item}</span>
+                    {face.display.belt !== 'なし' && (
                       <>
                         <span className="mx-1">・</span>
-                        <span>{s.display.belt}</span>
+                        <span>{face.display.belt}</span>
                       </>
                     )}
                   </div>
                 </div>
 
-                {/* 袍の色サンプル */}
-                <div
-                  className="w-2 self-stretch rounded-sm"
-                  style={{ background: robeColorOf(s.display.robe) }}
-                />
+                {/* 袍の色サンプル（女房装束には位で決まる色が無いので、宮仕えの道では出さない） */}
+                {!josei && (
+                  <div
+                    className="w-2 self-stretch rounded-sm"
+                    style={{ background: robeColorOf(s.display.robe) }}
+                  />
+                )}
               </div>
             );
           })}

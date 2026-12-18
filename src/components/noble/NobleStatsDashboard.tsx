@@ -6,7 +6,6 @@ import {
   GENRES,
   PORTRAITS,
   PART_CHARTS,
-  PART_LABEL,
   PART_MAX_LV,
   STAGES,
   effectiveStage,
@@ -23,6 +22,9 @@ import RoadmapModal from './RoadmapModal';
 import HistoryDrawer from './HistoryDrawer';
 import { KanshokuPicker, PostName } from './KanshokuPicker';
 import { usePortraitTone } from '@/lib/portraitTone';
+import { useStageFace } from '@/lib/stageFace';
+import { useSugata } from '@/lib/sugata';
+import { JOSEI_PART_LABEL, JOSEI_PART_LEVELS } from '@/lib/kanshokuJoseiData';
 
 // StatsPage の theme='noble' 区画。掛軸スタイルで水彩肖像をヒーローに、
 // 5 部位の装い詳細 + 5 ジャンル動線 + 出世絵巻/装束図鑑/履歴の3導線。
@@ -42,6 +44,8 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
   const [showRoadmap, setShowRoadmap] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [portraitTone] = usePortraitTone();
+  const [sugata] = useSugata();
+  const faceOf = useStageFace();
   const shukke = useShukke();
   // 掛軸ヒーローの開閉。デフォルト畳む (大きいため)。状態は localStorage に永続化。
   const [showKakejiku, setShowKakejiku] = useState<boolean>(() => {
@@ -66,7 +70,8 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
   const [pickerOpen, setPickerOpen] = useState(false);
   const closePicker = useCallback(() => setPickerOpen(false), []);
   const next = nextStage(score, stage.n);
-  const portrait = portraitForStage(stage.n, portraitTone);
+  const portrait = portraitForStage(stage.n, portraitTone, sugata);
+  const face = faceOf(stage);
   const tone = TIER_TONE[stage.era];
   const progress = next ? next.progress : 100;
   const bandSize = portrait.toN - portrait.fromN + 1;
@@ -79,7 +84,8 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
   // 位階の点数をランキングへ送る（登録した生徒は自動で参加。lib/ranking.ts）
   useEffect(() => {
     maybeSyncRankingProgress(score);
-  }, [score]);
+    // 姿を替えたときは官職の名が変わるので、点数が同じでも送る
+  }, [score, sugata]);
 
   return (
     <div className="bg-rw-paper border border-rw-rule rounded-2xl overflow-hidden">
@@ -187,7 +193,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
           >
             <img
               src={portrait.src}
-              alt={portrait.label}
+              alt={face.portraitLabel}
               decoding="async"
               style={{ display: 'block', width: '100%', height: 'auto', objectFit: 'cover' }}
             />
@@ -227,7 +233,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
                 padding: '4px 2px 4px 12px',
               }}
             >
-              {portrait.label}
+              {face.portraitLabel}
             </div>
           </div>
 
@@ -246,14 +252,14 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
                 )}
               </div>
               <div className="text-[10px] text-rw-ink-soft tracking-wide mt-0.5 leading-snug">
-                {portrait.note}
+                {face.portraitNote}
               </div>
             </div>
             <span
               className="text-[9px] font-black tracking-widest px-2 py-1 border whitespace-nowrap"
               style={{ color: tone.fg, borderColor: tone.fg, background: 'rgba(255,255,255,0.3)' }}
             >
-              {stage.era}
+              {face.era}
             </span>
           </div>
 
@@ -333,7 +339,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
           {(['head', 'robe', 'train', 'item', 'belt'] as PartKey[]).map((k) => {
             const lv = parts[k];
             const cap = PART_MAX_LV[k];
-            const name = stage.display[k];
+            const name = face.display[k];
             const accent = k === 'robe' ? robeColorOf(name) : 'var(--rw-ink-soft)';
             return (
               <div
@@ -345,7 +351,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
                 }}
                 title={name}
               >
-                <div className="text-[9px] tracking-widest text-rw-ink-soft">{PART_LABEL[k]}</div>
+                <div className="text-[9px] tracking-widest text-rw-ink-soft">{face.partLabel[k]}</div>
                 <div className="text-base font-black text-rw-ink leading-none mt-1">
                   {lv}
                   <span className="text-[8px] text-rw-ink-soft font-normal">/{cap}</span>
@@ -381,7 +387,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
               )}
               {rankFullName(next.stage.rank)}
               <span className="text-[10px] text-rw-ink-soft font-normal ml-1.5">
-                {next.stage.post.split('・')[0]}
+                {sugata === 'miyazukae' ? faceOf(next.stage).post : next.stage.post.split('・')[0]}
               </span>
             </div>
           </div>
@@ -394,7 +400,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
         </div>
       ) : (
         <div className="mx-4 mt-3 px-3 py-2.5 text-center font-black text-sm" style={{ color: '#b58800' }}>
-          👑 極位達成 — 太政大臣
+          👑 極位達成 — {sugata === 'miyazukae' ? face.post : '太政大臣'}
         </div>
       )}
 
@@ -465,7 +471,8 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
       </div>
 
       {showZukan && <ZukanModal currentStageN={stage.n} onClose={() => setShowZukan(false)} />}
-      {showRefs && <RefsDrawer onClose={() => setShowRefs(false)} />}
+      {showRefs && sugata === 'miyazukae' && <JoseiRefsDrawer onClose={() => setShowRefs(false)} />}
+      {showRefs && sugata !== 'miyazukae' && <RefsDrawer onClose={() => setShowRefs(false)} />}
       {showRoadmap && <RoadmapModal currentN={stage.n} onClose={() => setShowRoadmap(false)} />}
       {showHistory && <HistoryDrawer onClose={() => setShowHistory(false)} />}
     </div>
@@ -474,6 +481,8 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
 
 // ── 絵姿図鑑モーダル — 全8幅 ──
 function ZukanModal({ currentStageN, onClose }: { currentStageN: number; onClose: () => void }) {
+  const faceOf = useStageFace();
+  const josei = useSugata()[0] === 'miyazukae';
   return (
     <div
       onClick={onClose}
@@ -506,7 +515,9 @@ function ZukanModal({ currentStageN, onClose }: { currentStageN: number; onClose
         </div>
 
         <div className="flex flex-col gap-2.5">
-          {PORTRAITS.map((p, i) => {
+          {PORTRAITS.map((band, i) => {
+            const face = josei ? faceOf(STAGES[band.fromN - 1]) : null;
+            const p = face ? { ...portraitForStage(band.fromN, 'sharp', 'miyazukae'), label: face.portraitLabel, note: face.portraitNote } : band;
             const containsCurrent = currentStageN >= p.fromN && currentStageN <= p.toN;
             const isPast = currentStageN > p.toN;
             const unlocked = currentStageN >= p.fromN;
@@ -584,6 +595,54 @@ function ZukanModal({ currentStageN, onClose }: { currentStageN: number; onClose
             );
           })}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 宮仕えの道の装束の段（図は準備中なので、名前の一覧で出す） ──
+const LEVEL_MARK = { 史: '史料にある', 順: '物は史料にあるが、上下の順は絵の都合', 絵: '絵の都合' } as const;
+function JoseiRefsDrawer({ onClose }: { onClose: () => void }) {
+  const [part, setPart] = useState<PartKey>('robe');
+  return (
+    <div onClick={onClose} className="fixed inset-0 z-50 flex items-end" style={{ background: 'rgba(26,20,17,0.6)' }}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-h-[88vh] overflow-auto bg-rw-paper rounded-t-2xl px-4 pt-4 pb-6"
+        style={{ boxShadow: '0 -8px 24px rgba(0,0,0,0.3)' }}
+      >
+        <div className="flex items-center justify-between mb-3">
+          <div className="text-base font-black tracking-widest text-rw-ink" style={{ fontFamily: '"Noto Serif JP", serif' }}>装束の段</div>
+          <button onClick={onClose} className="px-3 py-1.5 text-[10px] font-bold tracking-wider border border-rw-ink-soft text-rw-ink rounded">閉じる</button>
+        </div>
+        <div className="flex gap-1 mb-2.5">
+          {(['head', 'robe', 'train', 'item', 'belt'] as PartKey[]).map((k) => (
+            <button
+              key={k}
+              onClick={() => setPart(k)}
+              aria-pressed={k === part}
+              className="flex-1 py-2 text-xs font-black tracking-wide border"
+              style={{
+                background: k === part ? 'var(--rw-ink)' : 'transparent',
+                color: k === part ? 'var(--rw-paper)' : 'var(--rw-ink-soft)',
+                borderColor: 'var(--rw-ink-soft)',
+              }}
+            >
+              {JOSEI_PART_LABEL[k]}
+            </button>
+          ))}
+        </div>
+        <ol className="divide-y divide-rw-rule">
+          {JOSEI_PART_LEVELS[part].map((x, i) => (
+            <li key={x.name} className="flex gap-3 py-2">
+              <span className="w-5 shrink-0 text-center text-sm font-black text-rw-ink-soft">{i + 1}</span>
+              <span className="min-w-0">
+                <span className="block text-[13px] font-bold text-rw-ink">{x.full}</span>
+                <span className="block text-[10.5px] text-rw-ink-soft">{LEVEL_MARK[x.mark]}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
       </div>
     </div>
   );

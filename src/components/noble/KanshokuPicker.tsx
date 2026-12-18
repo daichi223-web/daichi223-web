@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { rankFullName, type Stage } from '../../lib/nobleData';
-import { defaultPost, kaisetsuFor, postOptions, readChosenPost, useDisplayPost, writeChosenPost, type PostOption } from '../../lib/kanshoku';
+import { defaultPostFor, kaisetsuFor, postOptions, readChosenPost, useDisplayPost, writeChosenPost, type PostOption } from '../../lib/kanshoku';
+import { joseiStage } from '../../lib/kanshokuJosei';
+import { useSugata } from '../../lib/sugata';
+import { JoseiKaisetsu } from './JoseiKaisetsu';
 
 // 官職を選ぶシート（2026-11-17 ユーザー指示「位階で中国守・大国とかを選べるように」「官位も選べるように。蔵人など有名どころを」）。
 // 今の段で名乗れる官職だけを出す。受領は「大国守」などの等級を開くと国が並ぶ。選んだものは端末ごと（kanshoku.ts）。
@@ -17,6 +20,8 @@ function zuryoLabel(o: Extract<PostOption, { kind: 'zuryo' }>): string {
 }
 
 export function KanshokuPicker({ stage, open, onClose }: { stage: Stage; open: boolean; onClose: () => void }) {
+  const [sugata] = useSugata();
+  const josei = sugata === 'miyazukae';
   const [chosen, setChosen] = useState<string | null>(() => readChosenPost(stage.n));
   const [openGrade, setOpenGrade] = useState<string | null>(null);
   // 解説を出している名前（タップした官職・国・等級）。開いたときは今名乗っている官職
@@ -30,17 +35,21 @@ export function KanshokuPicker({ stage, open, onClose }: { stage: Stage; open: b
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, stage.n, onClose]);
+  }, [open, stage.n, onClose, sugata]);
 
   if (!open) return null;
-  const options = postOptions(stage.n);
+  const options = josei ? [] : postOptions(stage.n);
+  const joseiGroups = josei
+    ? [{ label: '女官', list: joseiStage(stage.n).posts }, { label: '后妃', list: joseiStage(stage.n).kouhi }].filter((g) => g.list.length > 0)
+    : [];
   const pick = (name: string | null) => {
     writeChosenPost(stage.n, name);
     setChosen(name);
     setFocus(name);
   };
-  const current = chosen ?? defaultPost(stage);
-  const view = kaisetsuFor(focus ?? current);
+  const initial = defaultPostFor(stage, sugata);
+  const current = chosen ?? initial;
+  const view = josei ? null : kaisetsuFor(focus ?? current);
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="官職を選ぶ">
@@ -49,8 +58,10 @@ export function KanshokuPicker({ stage, open, onClose }: { stage: Stage; open: b
         <div className="flex items-start gap-2">
           <div className="flex-1">
             <p className="text-[10px] font-black tracking-widest text-rw-ink-soft">第{stage.n}階 ・ {rankFullName(stage.rank)}</p>
-            <h2 className="text-base font-black text-rw-ink">名乗る官職を選ぶ</h2>
-            <p className="text-[11px] text-rw-ink-soft mt-0.5">この位の人が就いた官職です。いま：<b className="text-rw-ink">{current}</b></p>
+            <h2 className="text-base font-black text-rw-ink">名乗る{josei ? '職' : '官職'}を選ぶ</h2>
+            <p className="text-[11px] text-rw-ink-soft mt-0.5">
+              {josei ? 'この位に当たる女官の職' : 'この位の人が就いた官職です'}{josei && (joseiGroups.length > 1 ? 'と、后妃の地位です' : 'です')}。いま：<b className="text-rw-ink">{current}</b>
+            </p>
           </div>
           <button type="button" onClick={onClose} className="shrink-0 w-8 h-8 rounded-full border-2 border-rw-ink font-black" aria-label="閉じる">✕</button>
         </div>
@@ -76,9 +87,35 @@ export function KanshokuPicker({ stage, open, onClose }: { stage: Stage; open: b
           </div>
         )}
 
-        {options.length === 0 && <p className="mt-4 text-sm text-rw-ink-soft">この段で選べる官職はまだありません。</p>}
+        {josei && (
+          <div className="mt-3 rounded-xl border border-rw-rule bg-rw-bg px-3 py-2" aria-live="polite">
+            <JoseiKaisetsu name={focus ?? current} n={stage.n} />
+          </div>
+        )}
+
+        {!josei && options.length === 0 && <p className="mt-4 text-sm text-rw-ink-soft">この段で選べる官職はまだありません。</p>}
 
         <div className="mt-3 space-y-3">
+          {joseiGroups.map((g) => (
+            <div key={g.label}>
+              <p className="text-[11px] font-black text-rw-ink-soft mb-1">{g.label}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {g.list.map((o) => (
+                  <button
+                    key={o.name}
+                    type="button"
+                    onClick={() => pick(o.name)}
+                    aria-pressed={current === o.name}
+                    className="px-3 py-1.5 rounded-full border-2 text-[13px] font-bold"
+                    style={chip(current === o.name)}
+                  >
+                    {o.name}
+                  </button>
+                ))}
+              </div>
+              {g.label === '后妃' && <p className="mt-1 text-[10.5px] text-rw-ink-soft">后妃を選ぶと、次の段に上がっても后妃のままです。女官の職にはいつでも戻せます。</p>}
+            </div>
+          ))}
           {options.some((o) => o.kind === 'post') && (
             <div>
               <p className="text-[11px] font-black text-rw-ink-soft mb-1">官職</p>
@@ -151,7 +188,7 @@ export function KanshokuPicker({ stage, open, onClose }: { stage: Stage; open: b
 
         {chosen && (
           <button type="button" onClick={() => pick(null)} className="mt-4 text-[12px] font-bold text-rw-ink-soft underline underline-offset-2">
-            はじめの表示（{defaultPost(stage)}）に戻す
+            はじめの表示（{initial}）に戻す
           </button>
         )}
       </div>

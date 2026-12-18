@@ -15,7 +15,7 @@
 // * 参加は自動（2026-12-09 ユーザー指示「基本全員参加。匿名で。ニックネームを入れたら名前が変わる」）：
 //   登録した生徒は、board を開いた・progress を送った・update したときに行ができる（ensureMember）。
 //   ニックネームが無い人の nickname は「匿名 N」（N = 同じ学校・学年で参加した順。rankingRules.ts の anonNumbers）で返す
-//   POST /api/ranking { action: "progress", score, stageN, post, history?: [{ n, post, at }] }
+//   POST /api/ranking { action: "progress", score, stageN, post, sugata?: "tenjo" | "miyazukae" | null, history?: [{ n, post, at }] }
 //
 // * 本人確認は Bearer トークン（ヘッダ、または POST のボディの _accessToken）。api/feedback.ts と同じ
 // * 参加できるのは登録した生徒だけ（匿名ユーザー・profiles の無い人・学年の無い人は 403）
@@ -40,6 +40,7 @@ import {
   validateProgress,
   planProgress,
   planPromotions,
+  planReposts,
   tooSoon,
   defaultPostOf,
 } from "./_rankingInput.js";
@@ -821,7 +822,7 @@ async function progress(user: User, body: unknown, res: VercelResponse) {
   if (capErr) throw new Error(`ranking_score_cap: ${capErr.message}`);
   const cap = typeof capRaw === "number" ? capRaw : Number(capRaw ?? 0) || 0;
 
-  const plan = planProgress({ score: me.rank_score, stageN: me.stage_n, post: me.post }, { score: v.value.score, post: v.value.post }, cap);
+  const plan = planProgress({ score: me.rank_score, stageN: me.stage_n, post: me.post }, { score: v.value.score, post: v.value.post, sugata: v.value.sugata }, cap);
   const nowIso = new Date(nowMs).toISOString();
   const patch: Record<string, unknown> = {
     rank_score: plan.score,
@@ -850,7 +851,7 @@ async function progress(user: User, body: unknown, res: VercelResponse) {
   if (dErr) throw new Error(`ranking_promotions: ${dErr.message}`);
   const doneRows = (done ?? []) as { stage_n: number; at: string; post: string | null }[];
   const existing = new Map<number, number>(doneRows.map((r) => [r.stage_n, Date.parse(r.at)]));
-  const rows = planPromotions(existing, plan.stageN, plan.post, v.value.history, nowMs);
+  const rows = planPromotions(existing, plan.stageN, plan.post, v.value.history, nowMs, plan.sugata);
   if (rows.length > 0) {
     const { error: iErr } = await supabaseAdmin
       .from("ranking_promotions")
@@ -862,7 +863,19 @@ async function progress(user: User, body: unknown, res: VercelResponse) {
   if (cur && cur.post !== plan.post) {
     await supabaseAdmin.from("ranking_promotions").update({ post: plan.post }).eq("user_id", user.id).eq("stage_n", plan.stageN);
   }
-  return res.status(200).json({ ok: true, score: plan.score, stageN: plan.stageN, capped: plan.capped });
+  // 端末で姿を選んでいて記録も届いたとき（姿を替えた・はじめて送る）は、前の段の官職ももう一方の姿の名から直す（時刻は変えない）
+  if (v.value.sugata && v.value.history) {
+    const reposts = [...planReposts(doneRows, plan.stageN, plan.sugata, v.value.history)];
+    const results = await Promise.all(
+      reposts.map(([post, stages]) =>
+        supabaseAdmin.from("ranking_promotions").update({ post }).eq("user_id", user.id).in("stage_n", stages),
+      ),
+    );
+    const bad = results.find((r) => r.error);
+    if (bad?.error) throw new Error(`ranking_promotions: ${bad.error.message}`);
+  }
+  // post は、姿を選んでいない端末が宮仕えの道を引き継ぐのに使う（src/lib/ranking.ts）
+  return res.status(200).json({ ok: true, score: plan.score, stageN: plan.stageN, post: plan.post, capped: plan.capped });
 }
 
 // 修行の進み（2026-12-17 ユーザー指示「だれがどんな修行をしているかは教員側で見たい」）。出家した人の端末が、変わったときだけ送る。

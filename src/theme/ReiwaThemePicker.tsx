@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { QuizLookSettings } from '../components/quiz/QuizLookSettings';
 import { PortraitTonePicker } from '../components/noble/PortraitTonePicker';
+import { SugataPicker } from '../components/noble/SugataPicker';
 import { useReiwaTheme } from './ThemeContext';
 import { REIWA_PRESETS, REIWA_QUICK_PRESETS, ReiwaPalettePreset, ReiwaQuickPreset } from './reiwa';
 
@@ -181,7 +182,10 @@ export default function ReiwaThemePicker({ open, onClose, focus = null }: Props)
             学習履歴の自分のキャラをタップしてもここが開く） */}
         <div className="px-5 pb-5 space-y-4">
           <div>
-            <p className="text-xs text-rw-ink-soft mb-2">あなたのキャラ（絵の雰囲気）</p>
+            <p className="text-xs text-rw-ink-soft mb-2">あなたのキャラ</p>
+            <div className="text-[10px] font-bold text-rw-ink-soft mb-1">姿</div>
+            <SugataPicker className="mb-3" />
+            <div className="text-[10px] font-bold text-rw-ink-soft mb-1">絵の雰囲気</div>
             <PortraitTonePicker />
           </div>
           {/* scrollMarginTop は上の固定ヘッダの高さぶん（送ったときに見出しが隠れないように） */}

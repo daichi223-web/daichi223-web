@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
 import { STAGES, type Stage } from './nobleData';
+import { joseiDefaultAt, joseiPostAt, joseiPostNames, type ChosenMap } from './kanshokuJosei';
+import { SUGATA_EVENT, readSugata, type Sugata } from './sugata';
 import { CAREER_ROUTES, CAREER_TERMS, KANSHOKU_STAGE_POSTS, NEXT_POSTS, NYOBO, POST_KAISETSU, PROVINCE_KAISETSU, ZURYO_KAISETSU, ZURYO_POSTS } from './kanshokuData';
 
 // 位階の段ごとに、名乗る官職を選ぶ（2026-11-17 ユーザー指示「位階で中国守・小国・大国とかを選べるように」「官位も選べるように。蔵人など有名どころを」）。
 // 候補の表は kanshokuData.ts（官位令・慣例で照合した結果。根拠と出典 = F:\A2A\_work\kanshoku\）。
 // 受領（国司）は等級ごとに国を選ぶ（例：大国守 → 播磨守）。国の等級は延喜式（民部上）。
 // 選んだものは端末ごと（kobun.noble.chosenPost）。選んでいなければ STAGES の post の先頭（今までの表示）。
+// 宮仕えの道（sugata.ts）の職は別の表（kanshokuJosei.ts）・別の控え（kobun.noble.chosenPostJosei）。下の関数は、姿を渡さなければ今の姿で答える。
 
 export type ProvinceGrade = '大国' | '上国' | '中国' | '下国';
 
@@ -49,13 +52,13 @@ export function postNames(n: number): string[] {
 
 // ── 選んだ官職（端末ごと） ──
 export const CHOSEN_POST_KEY = 'kobun.noble.chosenPost';
+export const CHOSEN_POST_JOSEI_KEY = 'kobun.noble.chosenPostJosei';
 const CHANGE_EVENT = 'kobun:chosen-post-change';
+const keyOf = (sugata: Sugata) => (sugata === 'miyazukae' ? CHOSEN_POST_JOSEI_KEY : CHOSEN_POST_KEY);
 
-type ChosenMap = Partial<Record<number, string>>;
-
-function readMap(): ChosenMap {
+function readMap(sugata: Sugata): ChosenMap {
   try {
-    const raw = localStorage.getItem(CHOSEN_POST_KEY);
+    const raw = localStorage.getItem(keyOf(sugata));
     const v: unknown = raw ? JSON.parse(raw) : {};
     return v && typeof v === 'object' && !Array.isArray(v) ? (v as ChosenMap) : {};
   } catch {
@@ -64,18 +67,19 @@ function readMap(): ChosenMap {
 }
 
 /** 第 n 階で選んだ官職（候補に無いもの＝表を直したあとの古い値は捨てる） */
-export function readChosenPost(n: number): string | null {
-  const v = readMap()[n];
-  return typeof v === 'string' && postNames(n).includes(v) ? v : null;
+export function readChosenPost(n: number, sugata: Sugata = readSugata()): string | null {
+  const v = readMap(sugata)[n];
+  const names = sugata === 'miyazukae' ? joseiPostNames(n) : postNames(n);
+  return typeof v === 'string' && names.includes(v) ? v : null;
 }
 
 /** 選ぶ。null で選ぶ前（既定の表示）に戻す */
-export function writeChosenPost(n: number, name: string | null): void {
+export function writeChosenPost(n: number, name: string | null, sugata: Sugata = readSugata()): void {
   try {
-    const map = readMap();
+    const map = readMap(sugata);
     if (name === null) delete map[n];
     else map[n] = name;
-    localStorage.setItem(CHOSEN_POST_KEY, JSON.stringify(map));
+    localStorage.setItem(keyOf(sugata), JSON.stringify(map));
     window.dispatchEvent(new CustomEvent(CHANGE_EVENT));
   } catch {
     /* noop */
@@ -87,23 +91,36 @@ export function defaultPost(stage: Pick<Stage, 'post'>): string {
   return stage.post.split('・')[0];
 }
 
-/** 画面に出す官職名 */
-export function displayPost(stage: Pick<Stage, 'n' | 'post'>): string {
-  return readChosenPost(stage.n) ?? defaultPost(stage);
+/** 選ぶ前に出る官職名。宮仕えの道で、下の段で后妃を選んだ人には后妃 */
+export function defaultPostFor(stage: Pick<Stage, 'n' | 'post'>, sugata: Sugata = readSugata()): string {
+  return sugata === 'miyazukae' ? joseiDefaultAt(stage.n, readMap('miyazukae')) : defaultPost(stage);
 }
 
-/** 画面に出す官職名（選び直すとすぐ変わる） */
-export function useDisplayPost(stage: Pick<Stage, 'n' | 'post'>): string {
+/** 画面に出す官職名 */
+export function displayPost(stage: Pick<Stage, 'n' | 'post'>, sugata: Sugata = readSugata()): string {
+  if (sugata === 'miyazukae') return joseiPostAt(stage.n, readMap('miyazukae'));
+  return readChosenPost(stage.n, 'tenjo') ?? defaultPost(stage);
+}
+
+/** 官職を選び直したとき・姿を替えたときに、使っている画面を描き直す */
+export function usePostChanges(): void {
   const [, setTick] = useState(0);
   useEffect(() => {
     const bump = () => setTick((t) => t + 1);
     window.addEventListener('storage', bump);
     window.addEventListener(CHANGE_EVENT, bump);
+    window.addEventListener(SUGATA_EVENT, bump);
     return () => {
       window.removeEventListener('storage', bump);
       window.removeEventListener(CHANGE_EVENT, bump);
+      window.removeEventListener(SUGATA_EVENT, bump);
     };
   }, []);
+}
+
+/** 画面に出す官職名（選び直すとすぐ変わる） */
+export function useDisplayPost(stage: Pick<Stage, 'n' | 'post'>): string {
+  usePostChanges();
   return displayPost(stage);
 }
 

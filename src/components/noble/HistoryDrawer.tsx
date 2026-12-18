@@ -1,6 +1,8 @@
 import { readPromotionHistory, type PromotionRecord } from '@/lib/promotionHistory';
 import { useEffect, useState } from 'react';
-import { rankFullName } from '@/lib/nobleData';
+import { STAGES, rankFullName } from '@/lib/nobleData';
+import { useStageFace } from '@/lib/stageFace';
+import { useSugata } from '@/lib/sugata';
 
 // 昇進履歴ドロワー — promotionHistory.ts から実データを読み出して表示。
 // 過去にどの位階を経由してきたかを時系列で見せる。
@@ -11,6 +13,13 @@ type Props = {
 
 export default function HistoryDrawer({ onClose }: Props) {
   const [history, setHistory] = useState<PromotionRecord[]>([]);
+  // 記録そのものは変えず、宮仕えの道のときは段から職と区分の名を引いて出す
+  const faceOf = useStageFace();
+  const josei = useSugata()[0] === 'miyazukae';
+  const namesOf = (h: PromotionRecord) => {
+    const stage = josei ? STAGES[h.n - 1] : undefined;
+    return stage ? faceOf(stage) : h;
+  };
 
   useEffect(() => {
     setHistory(readPromotionHistory());
@@ -70,10 +79,10 @@ export default function HistoryDrawer({ onClose }: Props) {
                 </div>
                 <div>
                   <div className="text-xs font-bold text-rw-ink">
-                    {rankFullName(h.rank)} ・ {h.post}
+                    {rankFullName(h.rank)} ・ {namesOf(h).post}
                   </div>
                   <div className="text-[10px] text-rw-ink-soft tracking-wider mt-0.5">
-                    {h.era}
+                    {namesOf(h).era}
                   </div>
                 </div>
                 <div className="text-[10px] text-rw-ink-soft tracking-wider text-right">

@@ -9,6 +9,7 @@
 
 import { STORAGE_KEYS } from './storageKeys';
 import { STAGES, effectiveStage, rankFullName, robeColorOf } from './nobleData';
+import { readSugataChoice, writeSugata, type Sugata } from './sugata';
 import { readPromotionHistory } from './promotionHistory';
 import { weekStartJst } from './rankingRules';
 import { KYOTO_STAGES, builtFromSeen, type KyotoTally } from './kyoto';
@@ -328,7 +329,8 @@ function markIneligible(on: boolean): void {
   }
 }
 
-export type SyncState = { at: number; stageN: number; score: number; post: string; historySent: boolean };
+/** sugata＝送ったときにこの端末で選んでいた姿（まだ選んでいなければ null。前の形の控えには無い） */
+export type SyncState = { at: number; stageN: number; score: number; post: string; historySent: boolean; sugata?: Sugata | null };
 
 export function readSyncState(): SyncState | null {
   try {
@@ -368,17 +370,18 @@ export function toggleRival(rivals: readonly string[], pid: string, max = MAX_RI
 export const SYNC_INTERVAL_MS = 5 * 60e3;
 
 /**
- * 送るかどうか：初回・記録をまだ送っていない・段が上がった → すぐ。前に送った点数より低い（読み込み途中など）・何も変わっていない → 送らない
+ * 送るかどうか：初回・記録をまだ送っていない・段が上がった・姿を選び直した → すぐ。前に送った点数より低い（読み込み途中など）・何も変わっていない → 送らない
  * （サーバーは最高値を保つので、低い点数を送っても変わらない）。それ以外は5分に1回まで
  */
 export function shouldSync(
   state: SyncState | null,
-  next: { score: number; stageN: number; post: string },
+  next: { score: number; stageN: number; post: string; sugata?: Sugata | null },
   nowMs: number,
 ): boolean {
   if (!state || !state.historySent) return true;
   if (next.score < state.score) return false;
   if (next.stageN !== state.stageN) return true;
+  if ((next.sugata ?? null) !== (state.sugata ?? null)) return true;
   if (next.score === state.score && next.post === state.post) return false;
   return nowMs - state.at >= SYNC_INTERVAL_MS;
 }
@@ -387,7 +390,8 @@ let inflight = false;
 
 /**
  * 位階の点数を送る（参加できなかった印のある端末は送らない）。サーバーはまだ参加の行が無ければ作る（匿名で参加）。
- * まだ送っていなければ端末の昇進の記録（readPromotionHistory）も送る。
+ * まだ送っていないとき・姿を選び直したときは、端末の昇進の記録（readPromotionHistory）も送る（サーバーが前の段の官職も直す）。
+ * 姿を選んでいない端末は、サーバーの官職が宮仕えの道の名なら、宮仕えの道を選んだことにする（新しい端末）
  * 戻り値：'sent' | 'skip' | 'fail'。失敗しても投げない（画面を止めない）
  */
 export async function syncRankingProgress(score: number, opts: { force?: boolean } = {}): Promise<'sent' | 'skip' | 'fail'> {
@@ -396,18 +400,20 @@ export async function syncRankingProgress(score: number, opts: { force?: boolean
   inflight = true;
   try {
     const stage = effectiveStage(score);
-    const { displayPost } = await import('./kanshoku');
+    const { displayPost, writeChosenPost } = await import('./kanshoku');
+    const { isJoseiPost } = await import('./kanshokuJosei');
+    const sugata = readSugataChoice();
     const post = displayPost(stage);
     const state = readSyncState();
-    if (!opts.force && !shouldSync(state, { score, stageN: stage.n, post }, Date.now())) return 'skip';
-    const history = state?.historySent
+    if (!opts.force && !shouldSync(state, { score, stageN: stage.n, post, sugata }, Date.now())) return 'skip';
+    const history = state?.historySent && (state.sugata ?? null) === sugata
       ? undefined
       : readPromotionHistory()
           .filter((r) => r.n >= 1 && r.n <= STAGES.length)
           .map((r) => ({ n: r.n, post: displayPost(STAGES[r.n - 1]), at: new Date(r.timestamp).toISOString() }));
     let resp: Response;
     try {
-      resp = await call('POST', { action: 'progress', score, stageN: stage.n, post, ...(history ? { history } : {}) });
+      resp = await call('POST', { action: 'progress', score, stageN: stage.n, post, sugata, ...(history ? { history } : {}) });
     } catch (e) {
       // セッションが無い（未登録）
       if (e instanceof RankingError && e.status === 401) markIneligible(true);
@@ -418,7 +424,19 @@ export async function syncRankingProgress(score: number, opts: { force?: boolean
       return 'fail';
     }
     if (!resp.ok) return 'fail';
-    writeSyncState({ at: Date.now(), stageN: stage.n, score, post, historySent: true });
+    const saved = (await resp.json().catch(() => null)) as { stageN?: number; post?: string } | null;
+    // 送っているあいだに本人が姿を選んでいたら、引き継がない
+    const adopt = sugata === null && readSugataChoice() === null && isJoseiPost(saved?.post);
+    if (adopt && saved?.post) {
+      const n = saved.stageN ?? stage.n;
+      if (STAGES[n - 1] && displayPost(STAGES[n - 1], 'miyazukae') !== saved.post) writeChosenPost(n, saved.post, 'miyazukae');
+    }
+    writeSyncState({
+      at: Date.now(), stageN: stage.n, score, historySent: true,
+      post: adopt ? displayPost(stage, 'miyazukae') : post,
+      sugata: adopt ? 'miyazukae' : sugata,
+    });
+    if (adopt) writeSugata('miyazukae');
     return 'sent';
   } catch {
     return 'fail';

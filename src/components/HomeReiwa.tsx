@@ -16,6 +16,8 @@ import { maybeSyncRankingProgress, maybeSyncShugyo, syncPastBonds } from '@/lib/
 import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, shugyoProgress, useGyo, useShukke } from '@/lib/shugyo';
 import { celebrationFrom } from '@/lib/teacherPromotions';
 import { usePortraitTone } from '@/lib/portraitTone';
+import { useStageFace } from '@/lib/stageFace';
+import { useSugata } from '@/lib/sugata';
 import { quizRangeHeadline, type QuizRange } from '@/lib/quizRange';
 import { TEACHER_VOICE_ENABLED } from '@/lib/teachers';
 import { TeacherGreeting } from '@/components/quiz/TeacherGreeting';
@@ -85,6 +87,8 @@ export default function HomeReiwa({
   const [streak, setStreak] = useState(0);
   const [account, setAccount] = useState<AccountStatus | null>(null);
   const [portraitTone] = usePortraitTone();
+  const [sugata] = useSugata();
+  const faceOf = useStageFace();
   const { rankScore, totalAnswered, totalMastered, loading: masteryLoading } = useFieldMastery();
 
   useEffect(() => {
@@ -96,7 +100,8 @@ export default function HomeReiwa({
   // 装束ステータス (Today's Quest 内で表示する位階情報) を導出。
   const nobleStage = !masteryLoading ? effectiveStage(rankScore) : null;
   const nobleNext = nobleStage ? nextStage(rankScore, nobleStage.n) : null;
-  const noblePortrait = nobleStage ? portraitForStage(nobleStage.n, portraitTone) : null;
+  const noblePortrait = nobleStage ? portraitForStage(nobleStage.n, portraitTone, sugata) : null;
+  const nobleFace = nobleStage ? faceOf(nobleStage) : null;
   const nobleProgress = nobleNext ? nobleNext.progress : 100;
   // 出家している（ランキングで出家した）なら、位階の代わりに修行の段を出す（2026-12-09 ユーザー指示「修行の段もホームに」）
   const shukke = useShukke();
@@ -122,7 +127,8 @@ export default function HomeReiwa({
 
   useEffect(() => {
     if (!masteryLoading) maybeSyncRankingProgress(rankScore);
-  }, [masteryLoading, rankScore]);
+    // 姿を替えたときは官職の名が変わるので、点数が同じでも送る
+  }, [masteryLoading, rankScore, sugata]);
   // 出家している人は修行の進みも（教員の画面と、ほかの端末の続きに使う）
   useEffect(() => {
     if (shukke) void maybeSyncShugyo();
@@ -235,7 +241,7 @@ export default function HomeReiwa({
                   <img
                     src={noblePortrait.thumb}
                     decoding="async"
-                    alt={noblePortrait.label}
+                    alt={nobleFace?.portraitLabel ?? noblePortrait.label}
                     draggable={false}
                     style={{
                       position: 'absolute',
@@ -251,7 +257,7 @@ export default function HomeReiwa({
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-[9px] flex items-baseline gap-1">
-                    <span className="opacity-90 font-bold tracking-wider">{shugyo ? '修行中' : nobleStage.era}</span>
+                    <span className="opacity-90 font-bold tracking-wider">{shugyo ? '修行中' : nobleFace?.era}</span>
                     <span className="opacity-70 font-mono text-[8px]">{shugyo ? `${shugyo.step.n}/${SHUGYO_STEPS.length}` : `第${nobleStage.n}`}</span>
                   </div>
                   <div
