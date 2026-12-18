@@ -27,6 +27,8 @@ import {
 import { GATE } from "@/lib/jikoku";
 import { KYOTO_STAGES } from "@/lib/kyoto";
 import { dairiAt } from "./dairi";
+import { tokoro, type Dekigoto } from "./dekigoto";
+import { putSugata, sugataSprite } from "./dekigotoArt";
 import { OJI, OJI_NS, halfRoad, sizeOf, type Plot } from "./ie";
 import { plotRect } from "./ieArt";
 import {
@@ -51,6 +53,12 @@ const PEOPLE_SCALE = 0.42;
 /** タップとみなす動きと長さ */
 const TAP_PX = 8;
 const TAP_MS = 600;
+/** 出来事の人や物は小さいので、押せる所をこの大きさまで広げる（px） */
+const DEKI_PX = 36;
+/** どの建物よりも手前（Dekigoto の mae） */
+const MAE = 1000;
+/** 人の絵の大きさ */
+const HITO = 1.3;
 /** 敷地を外しても、この近さなら押したことにする（px） */
 const NEAR_PX = 24;
 const FRAME_MS = 30;
@@ -114,6 +122,9 @@ export class MiyakoScene {
   private tags = new Set<Label>();
   /** 土地を選んでいるとき：選べる土地と、いま選んでいる1つ */
   private pick: { can: readonly Plot[]; at: Plot } | null = null;
+  /** いま町で起きている出来事と、最後に描いた所（地図の px。手前のものほど後ろ） */
+  private deki: readonly Dekigoto[] = [];
+  private dekiAt: { id: string; r: Rect }[] = [];
   private miniBg: HTMLCanvasElement | null = null;
   private miniK = 1;
   private ro: ResizeObserver;
@@ -129,6 +140,8 @@ export class MiyakoScene {
     private onTap: (name: string | null) => void = () => {},
     /** 土地を選んでいるときに、選べる土地を押した */
     private onPlot: (p: Plot) => void = () => {},
+    /** 町で起きている出来事を押した */
+    private onDeki: (id: string) => void = () => {},
   ) {
     const ctx = cv.getContext("2d");
     if (!ctx) throw new Error("canvas を使えません");
@@ -161,6 +174,11 @@ export class MiyakoScene {
 
   setClock(c: Clock): void {
     this.clock = c;
+    this.dirty = true;
+  }
+
+  setDekigoto(list: readonly Dekigoto[]): void {
+    this.deki = list;
     this.dirty = true;
   }
 
@@ -282,7 +300,10 @@ export class MiyakoScene {
     const t = this.tap;
     this.tap = null;
     if (!t || e.type !== "pointerup" || e.timeStamp - t.t >= TAP_MS) return;
-    if (!this.pick) return this.onTap(this.nameAt(t.p));
+    if (!this.pick) {
+      const id = this.dekigotoAt(t.p);
+      return id ? this.onDeki(id) : this.onTap(this.nameAt(t.p));
+    }
     const p = this.plotAt(t.p, this.pick.can);
     if (p) this.onPlot(p);
   };
@@ -307,6 +328,20 @@ export class MiyakoScene {
       }
     }
     return best;
+  }
+  /** 画面のその点で起きている出来事（人を描かない大きさでは無し） */
+  private dekigotoAt([px, py]: Pt): string | null {
+    const { x, y, s } = this.cam;
+    for (const { id, r } of [...this.dekiAt].reverse()) {
+      const a = (r[0] - x) * s + this.vw / 2,
+        b = (r[1] - y) * s + this.cy(),
+        w = (r[2] - r[0]) * s,
+        h = (r[3] - r[1]) * s,
+        mx = Math.max(0, (DEKI_PX - w) / 2),
+        my = Math.max(0, (DEKI_PX - h) / 2);
+      if (px > a - mx && px < a + w + mx && py > b - my && py < b + h + my) return id;
+    }
+    return null;
   }
   /** 画面のその点にある名所の名（名札 → 敷地の小さい順 → 雲 → 朱雀大路 → 近くの名所） */
   nameAt([px, py]: Pt): string | null {
@@ -457,7 +492,8 @@ export class MiyakoScene {
         p[1] < b + 150,
     );
     withTarget(g, () => {
-      this.drawGround(
+      drawGround(
+        this.W,
         [
           Math.min(...xs),
           Math.min(...ys),
@@ -484,6 +520,7 @@ export class MiyakoScene {
     g.drawImage(this.layer, 0, 0);
     this.toMap(g);
 
+    this.dekiAt = [];
     // 人と牛車。奥から順に描き、手前にある家や木をその人のまわりだけ上から描き直す（家のかげに入って見える）
     if (cam.s >= PEOPLE_SCALE) {
       const { working: work, hour: h, rise, set } = this.clock;
@@ -494,7 +531,23 @@ export class MiyakoScene {
         sx: number;
         sy: number;
         dy: number;
+        id?: string;
       }[] = [];
+      for (const e of this.deki)
+        for (const [k, y] of e.yaku.entries()) {
+          if (y.akari) continue;
+          const q = tokoro(y, this.time),
+            sy = HITO * (y.s ?? 1);
+          who.push({
+            d: e.mae ? MAE + k : q[0] + q[1],
+            p: P(q[0], q[1]),
+            sp: sugataSprite(y.e, this.time),
+            sx: y.flip ? -sy : sy,
+            sy,
+            dy: y.to && !this.still ? Math.abs(Math.sin(this.time * 6 + k)) : 0,
+            id: e.id,
+          });
+        }
       for (const i of W.items) {
         const col = i.col ?? 0;
         if (i.hito && i.p && work) {
@@ -539,7 +592,7 @@ export class MiyakoScene {
         }
       }
       who.sort((a, c) => a.d - c.d);
-      for (const { d, p, sp, sx, sy, dy } of who) {
+      for (const { d, p, sp, sx, sy, dy, id } of who) {
         const [x0, x1] = [sp.b[0] * sx, sp.b[2] * sx].sort((a, c) => a - c);
         const R: Rect = [
           p[0] + x0,
@@ -548,6 +601,7 @@ export class MiyakoScene {
           p[1] - dy + sp.b[3] * sy,
         ];
         if (R[2] < l || R[0] > r || R[3] < t || R[1] > b) continue;
+        if (id) this.dekiAt.push({ id, r: R });
         g.save();
         g.translate(p[0], p[1] - dy);
         g.scale(sx, sy);
@@ -576,17 +630,21 @@ export class MiyakoScene {
     if (W.founded) for (const c of W.clouds) if (!c.t) this.drawCloud(c, view);
     for (const c of W.clouds) if (c.t || !W.founded) this.drawCloud(c, view);
     this.drawNight(view);
+    if (cam.s >= PEOPLE_SCALE) this.drawAkari();
     this.drawPick(view);
     g.setTransform(D, 0, 0, D, 0, 0);
     if (W.founded) this.drawOji();
     this.tags.clear();
     const boxes: Rect[] = [];
+    // 屋根を開けて見せている出来事に、1棟ずつの名札を重ねない
+    const open = this.dekiAt.filter((o) => this.deki.some((e) => e.mae && e.id === o.id));
     for (const a of W.labels) {
       if (!this.shows(a)) continue;
       const x = (a.p[0] - cam.x) * cam.s + vw / 2,
         y = (a.p[1] - cam.y) * cam.s + cy;
       if (!(x > -30 && x < vw + 30 && y > 40 && y < vh + 60)) continue;
       if (a.min) {
+        if (open.some(({ r: o }) => a.p[0] > o[0] && a.p[0] < o[2] && a.p[1] > o[1] && a.p[1] - 10 / cam.s < o[3])) continue;
         // 1棟ずつの名札は、先に出したもの（建てた順）に重なるなら出さない
         const h = [...a.t].length * (a.now ? 15 : 11) + 13,
           k = a.now ? 12 : 9;
@@ -683,6 +741,21 @@ export class MiyakoScene {
     }
   }
 
+  /** 出来事の火。夜の暗さの上に描く */
+  private drawAkari(): void {
+    for (const e of this.deki)
+      for (const y of e.yaku) {
+        if (!y.akari) continue;
+        const q = tokoro(y, this.time),
+          p = P(q[0], q[1]),
+          sp = sugataSprite(y.e, this.time),
+          s = HITO * (y.s ?? 1);
+        putSugata(this.ctx, sp, p, s, s);
+        // 光の輪は押せる所に入れない
+        this.dekiAt.push({ id: e.id, r: [p[0] - 18 * s, p[1] - 40 * s, p[0] + 18 * s, p[1]] });
+      }
+  }
+
   /** 夜の暗さと、家の灯 */
   private drawNight([l, t, r, b]: Rect): void {
     const k = darkness(this.clock);
@@ -744,99 +817,6 @@ export class MiyakoScene {
       kind: i.kind ?? 1,
       flip: (dx - dy) * (fw ? 1 : -1) < 0,
     };
-  }
-
-  private drawGround(v: Rect, view: Rect | null = null): void {
-    const W = this.W,
-      cap = W.cap,
-      [a, b, c, d] = cap.bounds;
-    quad(a - 4, b - 4, c + 4, d + 4, C.kusa);
-    const river = (
-      at: (y: number) => number,
-      w: number,
-      y0: number,
-      y1: number,
-      wob: boolean,
-    ) => {
-      const mid = (y: number) => at(y) + (wob ? Math.sin(y * 0.35) * 0.15 : 0);
-      const band = (k: number): Pt[] => {
-        const L: Pt[] = [],
-          R: Pt[] = [];
-        for (let y = y0; y <= y1; y += 0.5) {
-          L.push(P(mid(y) - k, y));
-          R.push(P(mid(y) + k, y));
-        }
-        return [...L, ...R.reverse()];
-      };
-      poly(band(w), wob ? "#e6dbb6" : "#d8c79d", INK, 0.7);
-      poly(band(w * 0.72), C.mizu, null);
-      for (let y = y0; y < y1; y += 0.8)
-        line(P(mid(y), y), P(mid(y), y + 0.35), "rgba(255,255,255,.55)", 1);
-    };
-    if (W.founded) {
-      for (const r of cap.areas) {
-        const w = halfRoad(0, "ns");
-        quad(r[0] - w, r[1] - w, r[2] + w, r[3] + w, C.michi, "#c9b384");
-        for (
-          let x = Math.max(r[0], Math.floor(v[0]));
-          x < Math.min(r[2], v[2]);
-          x++
-        )
-          for (
-            let y = Math.max(r[1], Math.floor(v[1]));
-            y < Math.min(r[3], v[3]);
-            y++
-          ) {
-            const p = P(x + 0.5, y + 0.5);
-            if (
-              view &&
-              (p[0] < view[0] - A ||
-                p[0] > view[2] + A ||
-                p[1] < view[1] - A ||
-                p[1] > view[3] + A)
-            )
-              continue;
-            const col =
-              (x * 7 + y * 13) % 5 === 0
-                ? "#dfd3a0"
-                : (x * 3 + y * 5) % 4 === 0
-                  ? "#e6d3a6"
-                  : C.tsuchi;
-            quad(
-              x + halfRoad(x, "ns"),
-              y + halfRoad(y, "ew"),
-              x + 1 - halfRoad(x + 1, "ns"),
-              y + 1 - halfRoad(y + 1, "ew"),
-              col,
-            );
-          }
-        // 大路の両わきの溝（大路に囲まれた区画ごとに）
-        for (let x = r[0]; x < r[2]; x += 4)
-          for (let y = r[1]; y < r[3]; ) {
-            const y1 = y < 0 ? 0 : y + 4;
-            const c = [
-              P(x + halfRoad(x, "ns"), y + halfRoad(y, "ew")),
-              P(x + 4 - halfRoad(x + 4, "ns"), y + halfRoad(y, "ew")),
-              P(x + 4 - halfRoad(x + 4, "ns"), y1 - halfRoad(y1, "ew")),
-              P(x + halfRoad(x, "ns"), y1 - halfRoad(y1, "ew")),
-            ];
-            c.forEach((p, i) => line(p, c[(i + 1) % 4], C.mizuL, 1.4));
-            y = y1;
-          }
-      }
-      if (W.roadOn || W.roadNow) {
-        const y0 = W.roadOn ? 8 : 36 - 28 * W.f;
-        quad(15.45, y0, 16.55, 36, "#f7ecd2", "#c9b384");
-        for (const x of [15.52, 16.48]) line(P(x, y0), P(x, 36), C.mizuL, 2);
-      }
-    }
-    for (const [x, y0, y1] of cap.canal)
-      river(() => x, W.founded ? 0.1 : 0.14, y0, y1, false);
-    if (cap.kamo) river((y) => kamoAt(cap, y), 0.55, b - 4, d + 4, true);
-    for (const q of W.ground) {
-      if ("pond" in q) ike(...q.r, q.pond);
-      else quad(...q.r, q.c, "#c2a873");
-    }
   }
 
   private drawCloud(c: Cloud, [l, t, r, b]: Rect): void {
@@ -1003,7 +983,7 @@ export class MiyakoScene {
       (MINI_H / 2 - (k * (b[1] + b[3])) / 2) * D,
     );
     withTarget(g, () => {
-      this.drawGround([-5, -7, 53, 47]);
+      drawGround(this.W, [-5, -7, 53, 47]);
       for (const i of this.W.items)
         if (i.s && i.p && i.rise === undefined) put(i.s, i.p[0], i.p[1]);
     });
@@ -1034,6 +1014,99 @@ export class MiyakoScene {
       (vw / cam.s) * k,
       (vh / cam.s) * k,
     );
+  }
+}
+
+/** 地面・大路・川 */
+function drawGround(W: World, v: Rect, view: Rect | null = null): void {
+  const cap = W.cap,
+    [a, b, c, d] = cap.bounds;
+  quad(a - 4, b - 4, c + 4, d + 4, C.kusa);
+  const river = (
+    at: (y: number) => number,
+    w: number,
+    y0: number,
+    y1: number,
+    wob: boolean,
+  ) => {
+    const mid = (y: number) => at(y) + (wob ? Math.sin(y * 0.35) * 0.15 : 0);
+    const band = (k: number): Pt[] => {
+      const L: Pt[] = [],
+        R: Pt[] = [];
+      for (let y = y0; y <= y1; y += 0.5) {
+        L.push(P(mid(y) - k, y));
+        R.push(P(mid(y) + k, y));
+      }
+      return [...L, ...R.reverse()];
+    };
+    poly(band(w), wob ? "#e6dbb6" : "#d8c79d", INK, 0.7);
+    poly(band(w * 0.72), C.mizu, null);
+    for (let y = y0; y < y1; y += 0.8)
+      line(P(mid(y), y), P(mid(y), y + 0.35), "rgba(255,255,255,.55)", 1);
+  };
+  if (W.founded) {
+    for (const r of cap.areas) {
+      const w = halfRoad(0, "ns");
+      quad(r[0] - w, r[1] - w, r[2] + w, r[3] + w, C.michi, "#c9b384");
+      for (
+        let x = Math.max(r[0], Math.floor(v[0]));
+        x < Math.min(r[2], v[2]);
+        x++
+      )
+        for (
+          let y = Math.max(r[1], Math.floor(v[1]));
+          y < Math.min(r[3], v[3]);
+          y++
+        ) {
+          const p = P(x + 0.5, y + 0.5);
+          if (
+            view &&
+            (p[0] < view[0] - A ||
+              p[0] > view[2] + A ||
+              p[1] < view[1] - A ||
+              p[1] > view[3] + A)
+          )
+            continue;
+          const col =
+            (x * 7 + y * 13) % 5 === 0
+              ? "#dfd3a0"
+              : (x * 3 + y * 5) % 4 === 0
+                ? "#e6d3a6"
+                : C.tsuchi;
+          quad(
+            x + halfRoad(x, "ns"),
+            y + halfRoad(y, "ew"),
+            x + 1 - halfRoad(x + 1, "ns"),
+            y + 1 - halfRoad(y + 1, "ew"),
+            col,
+          );
+        }
+      // 大路の両わきの溝（大路に囲まれた区画ごとに）
+      for (let x = r[0]; x < r[2]; x += 4)
+        for (let y = r[1]; y < r[3]; ) {
+          const y1 = y < 0 ? 0 : y + 4;
+          const c = [
+            P(x + halfRoad(x, "ns"), y + halfRoad(y, "ew")),
+            P(x + 4 - halfRoad(x + 4, "ns"), y + halfRoad(y, "ew")),
+            P(x + 4 - halfRoad(x + 4, "ns"), y1 - halfRoad(y1, "ew")),
+            P(x + halfRoad(x, "ns"), y1 - halfRoad(y1, "ew")),
+          ];
+          c.forEach((p, i) => line(p, c[(i + 1) % 4], C.mizuL, 1.4));
+          y = y1;
+        }
+    }
+    if (W.roadOn || W.roadNow) {
+      const y0 = W.roadOn ? 8 : 36 - 28 * W.f;
+      quad(15.45, y0, 16.55, 36, "#f7ecd2", "#c9b384");
+      for (const x of [15.52, 16.48]) line(P(x, y0), P(x, 36), C.mizuL, 2);
+    }
+  }
+  for (const [x, y0, y1] of cap.canal)
+    river(() => x, W.founded ? 0.1 : 0.14, y0, y1, false);
+  if (cap.kamo) river((y) => kamoAt(cap, y), 0.55, b - 4, d + 4, true);
+  for (const q of W.ground) {
+    if ("pond" in q) ike(...q.r, q.pond);
+    else quad(...q.r, q.c, "#c2a873");
   }
 }
 
@@ -1089,5 +1162,45 @@ export function drawSite(
           );
           g.restore();
         });
+  });
+}
+
+/** 図鑑の絵：その出来事の場面だけを1枚に描く（W＝都がぜんぶできたときの町。世界は1度作って使い回す） */
+export function drawDekigoto(cv: HTMLCanvasElement, e: Dekigoto, W: World): void {
+  const g = cv.getContext("2d");
+  if (!g) return;
+  const D = Math.min(MAX_DPR, window.devicePixelRatio || 1),
+    w = cv.clientWidth,
+    h = cv.clientHeight;
+  cv.width = w * D;
+  cv.height = h * D;
+  const [mx, my] = P(e.mid[0], e.mid[1]),
+    k = w / (e.w * A),
+    cy = my - 8,
+    view: Rect = [mx - w / 2 / k, cy - h / 2 / k, mx + w / 2 / k, cy + h / 2 / k];
+  const [l, t, r, b] = view,
+    q = [inv(l, t), inv(r, t), inv(l, b), inv(r, b)],
+    xs = q.map((p) => p[0]),
+    ys = q.map((p) => p[1]);
+  g.setTransform(k * D, 0, 0, k * D, (w / 2 - mx * k) * D, (h / 2 - cy * k) * D);
+  g.fillStyle = C.kusa;
+  g.fillRect(l, t, r - l, b - t);
+  withTarget(g, () => {
+    drawGround(W, [Math.min(...xs), Math.min(...ys), Math.max(...xs) + 1, Math.max(...ys) + 1], view);
+    const all: { d: number; go: () => void }[] = W.items
+      .filter(({ p, s }) => p && s && p[0] > l - 110 && p[0] < r + 110 && p[1] > t - 40 && p[1] < b + 150)
+      .map((i) => ({ d: i.d, go: () => put(i.s!, i.p![0], i.p![1]) }));
+    const yaku = (y: Dekigoto["yaku"][number], k: number) => {
+      const a = tokoro(y, (y.sec ?? 0) * (e.pic ?? 0.45)),
+        s = HITO * (y.s ?? 1);
+      return { d: e.mae ? MAE + k : a[0] + a[1], go: () => putSugata(g, sugataSprite(y.e), P(a[0], a[1]), y.flip ? -s : s, s) };
+    };
+    all.push(...e.yaku.filter((y) => !y.akari).map(yaku));
+    all.sort((x, y) => x.d - y.d).forEach((x) => x.go());
+    if (e.hour === "夜") {
+      g.fillStyle = "rgba(30,36,78,.34)";
+      g.fillRect(l, t, r - l, b - t);
+    }
+    e.yaku.filter((y) => y.akari).forEach((y, k) => yaku(y, k).go());
   });
 }

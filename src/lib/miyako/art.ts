@@ -84,6 +84,8 @@ export function withTarget(
     g = old;
   }
 }
+/** いまの描く先（ほかのファイルの絵が使う） */
+export const nowTarget = (): CanvasRenderingContext2D => g;
 /** k 倍の大きさで描いたものを、1/k に縮めて置く（小さい建物でも線が太らない） */
 export function shrink(k: number, fn: () => void): void {
   g.save();

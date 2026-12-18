@@ -48,6 +48,8 @@ import {
   dairiProgress,
   rectOf,
 } from "./dairi";
+import { BASHO, basyoReady } from "./dekigoto";
+import { AREBEI, ARE_IE, ARE_MON, KUSAMURA } from "./dekigotoArt";
 import { HEIJOKYU, kyuProgress, kyuRect, type Kyu } from "./heijokyu";
 import { isOji, sizeOf, zoneFrom, type Home, type Plot } from "./ie";
 import { homeParts, plotRect } from "./ieArt";
@@ -137,6 +139,8 @@ export type Cloud = {
 export type Label = { p: Pt; t: string; now: boolean; min?: number; max?: number; mine?: boolean };
 /** 自分の家の名札 */
 export const MY_HOME = "わが家";
+/** 都の外の雲林院・町の中の家の名札が出る大きさ */
+const PLACE_SCALE = { out: 0.42, town: 1 };
 /** 内裏の1棟ずつの名札と説明が出る大きさ */
 export const BLDG_SCALE = 1.7;
 type Ground = { r: Rect; c: string } | { r: Rect; pond: number };
@@ -694,6 +698,12 @@ export function plotsOf(capital: KyotoCapital): Plot[] {
       const [x, y] = k.split(",").map(Number);
       return { x, y };
     })
+    // 町で見つける出来事の場所（dekigoto.ts）は空けておく
+    .filter(
+      ({ x, y }) =>
+        capital !== "平安京" ||
+        !BASHO.some((b) => inR([x, y, x + 1, y + 1], (b.r[0] + b.r[2]) / 2, (b.r[1] + b.r[3]) / 2)),
+    )
     .sort((a, b) => far(a) - far(b) || b.x - a.x);
   PLOTS.set(capital, out);
   return out;
@@ -726,6 +736,7 @@ export function makeWorld(st: WorldState): World {
     lamps: Pt[] = [],
     ground: Ground[] = [];
   const on = (id: string) => NO(id) <= st.built;
+  const basho = st.capital === "平安京" ? BASHO.filter((b) => basyoReady(b.stage, st.built)) : [];
   const cur = (id: string) => NO(id) === st.built + 1;
   const founded = st.built >= cap.first;
   const roadOn = on(cap.road),
@@ -1117,6 +1128,54 @@ export function makeWorld(st: WorldState): World {
           for (const x of [15.42, 16.58])
             add(x, y, y % 3 === 0 && bloom(x, y) ? TREE.s : TREE.y);
 
+    // 町で見つける出来事の場所（dekigoto.ts）
+    for (const b of basho) {
+      const [x0, y0, x1, y1] = b.r,
+        x = (x0 + x1) / 2;
+      const yard = { unrin: "#efe2bd", seimei: "#efe2bd", tsurayuki: "#cfc894", ryoshu: "#dcc79a", minami: "#f3e9cc" }[b.id];
+      if (yard) ground.push({ r: b.r, c: yard });
+      if (b.id === "unrin") {
+        wall([x0 + 0.1, y0 + 0.1, x1 - 0.1, y1 - 0.1]);
+        add(x, y0 + 0.6, H(0.95, 0.45, { wz: 10, rh: 13, ...HIWA }));
+        for (const [u, v, t] of [
+          [0.25, 0.4, TREE.m],
+          [1.75, 0.45, TREE.k],
+          [1.7, 1.75, TREE.m],
+          [0.3, 1.2, TREE.k],
+        ] as const)
+          add(x0 + u, y0 + v, t);
+      }
+      if (b.id === "seimei") {
+        wall(b.r);
+        add(x, y0 + 0.32, H(0.42, 0.28, { wz: 9, rh: 10, pz: 2, ...HIWA }));
+        add(x1 - 0.12, y0 + 0.45, small(1.6, TREE.m));
+      }
+      if (b.id === "tsurayuki") {
+        for (const [wx, wy, l, dir] of [
+          [x0, y0, 0.3, "x"],
+          [x0 + 0.45, y0, 0.3, "x"],
+          [x0, y0 + 0.1, 0.25, "y"],
+          [x1, y0, 0.2, "y"],
+          [x1, y0 + 0.4, 0.25, "y"],
+          [x0, y1, 0.16, "x"],
+        ] as const)
+          add(wx, wy, AREBEI(l, dir), wx + wy + l / 2);
+        add(x - 0.04, y0 + 0.28, ARE_IE);
+        add(x, y1, ARE_MON, x + y1 + 0.03);
+        for (const [u, v] of [
+          [0.12, 0.5],
+          [0.62, 0.5],
+          [0.66, 0.2],
+          [0.3, 0.56],
+        ])
+          add(x0 + u, y0 + v, KUSAMURA);
+      }
+      if (b.id === "ogawa") ground.push({ r: [x - 0.09, y0, x + 0.09, y1], c: C.mizu });
+      if (b.id === "ryoshu") add(x + 0.04, (y0 + y1) / 2 + 0.04, ["h2", [-26, -30, 26, 16], () => house(2)]);
+      if (b.name)
+        labels.push({ p: P(x, y0, 14), t: b.name, now: false, min: b.id === "unrin" ? PLACE_SCALE.out : PLACE_SCALE.town });
+    }
+
     const { cells, folk } = townPlan(st.capital);
     const grown =
       st.built >= cap.last
@@ -1125,6 +1184,7 @@ export function makeWorld(st: WorldState): World {
     const n = Math.round(cells.length * (0.1 + 0.9 * grown));
     const home = st.home;
     cells.forEach(({ x, y, q }, i) => {
+      if (basho.some((b) => inR(b.r, x, y, 0.1))) return;
       // 自分の土地は町家より優先
       // 手前（南と東）の半町は空けて、門と塀が見えるようにする
       if (
@@ -1273,28 +1333,26 @@ export function makeWorld(st: WorldState): World {
       Math.abs(x - 16) < 0.6
     )
       continue;
-    add(
-      x,
-      y,
+    const t =
       R() < 0.45
         ? TREE.m
         : R() < 0.8
           ? TREE.k
           : R() < 0.4 || bloom(x, y)
             ? TREE.s
-            : TREE.w,
-    );
+            : TREE.w;
+    if (!basho.some((b) => inR(b.r, x, y, 0.5))) add(x, y, t);
   }
   let k = 0;
   const ring = (x: number, y: number) => {
-    clouds.push({
-      p: P(x, y),
-      w: [420, 540, 660][k % 3],
-      n: 1,
-      sp: 20,
-      seed: 200 + k,
-      t: "",
+    const p = P(x, y),
+      w = [420, 540, 660][k % 3];
+    // 出来事の場所（雲林院）に掛かる雲は出さない
+    const over = basho.some((b) => {
+      const q = P((b.r[0] + b.r[2]) / 2, (b.r[1] + b.r[3]) / 2);
+      return Math.abs(p[0] - q[0]) < w / 2 + 60 && Math.abs(p[1] - q[1]) < w * 0.2 + 60;
     });
+    if (!over) clouds.push({ p, w, n: 1, sp: 20, seed: 200 + k, t: "" });
     k++;
   };
   for (const e of [5, 12, 19])

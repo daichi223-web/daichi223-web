@@ -13,7 +13,7 @@
  *   選べる場所も一条へ近づく。太政大臣で読解の庭の院をよみがえらせた人は4町の家（決まりは lib/miyako/ie.ts）。平城京の家は、平安京へ移ったあとも「あゆみ」に残る
  * 描画は lib/miyako/（art＝絵の部品、world＝置き場所、scene＝canvas と指の動き）。
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CohortTabs } from "@/components/ranking/HomeKyotoRow";
 import { FaceAvatar } from "@/components/noble/FaceAvatar";
@@ -42,13 +42,16 @@ import {
   type KyotoView,
 } from "@/lib/kyoto";
 import { hourJst, jikoku, sunHours, sunrises } from "@/lib/jikoku";
-import { MiyakoScene, drawSite, type Clock } from "@/lib/miyako/scene";
+import { MiyakoScene, drawDekigoto, drawSite, type Clock } from "@/lib/miyako/scene";
 import { guideOf } from "@/lib/miyako/guide";
 import { DAIRI, dairiProgress } from "@/lib/miyako/dairi";
+import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
+import { getPublishedSlugs } from "@/lib/textPublications";
 import {
   CAPS,
   MY_HOME,
   SITES,
+  makeWorld,
   plotsFor,
   siteOfStage,
   type WorldState,
@@ -87,6 +90,8 @@ import {
 const SERIF = { fontFamily: '"Noto Serif JP", "Yu Mincho", serif' };
 const KIN = "#cfa548";
 const SHU = "#b94a33";
+/** 図鑑の色（藍） */
+const AI = "#34466e";
 /** 自分の家の色（松葉） */
 const MATSU = "#2f5d50";
 const n = (x: number) => x.toLocaleString("ja-JP");
@@ -219,7 +224,15 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const old = back !== null;
   const [sheet, setSheet] = useState(false);
   const [news, setNews] = useState<KyotoStage | null>(null);
-  const [spot, setSpot] = useState<string | null>(null); // 説明を出している名所
+  const [spot, setSpotOnly] = useState<string | null>(null); // 説明を出している名所
+  // 町で見つける出来事（lib/miyako/dekigoto.ts）。deki＝解説を出している1件
+  const [found, setFound] = useState(readFound);
+  const [deki, setDeki] = useState<{ id: string; fresh: boolean; pic: boolean } | null>(null);
+  const [zukan, setZukan] = useState(false);
+  const setSpot = useCallback((name: string | null) => {
+    setDeki(null);
+    setSpotOnly(name);
+  }, []);
   const [me] = useState(() => readMyStage());
   const [parts] = useState(restoredCount);
   const bigOk = me.n >= DAIJO && parts >= ESTATE_PARTS.length;
@@ -256,6 +269,19 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       : { capital: nowCapital, built: view.built, wood, men, stock, home, tera };
   }, [back, nowCapital, view.built, wood, men, stock, plot, picking, tier, teraMode, myTera, teraTier]);
 
+  const heian = capital === "平安京" && founded;
+  const okiteiru = useMemo(
+    () => (heian && !old && !picking ? dekigotoNow({ built: view.built, hour, rise, set, ms: nowMs }) : []),
+    [heian, old, picking, view.built, hour, rise, set, nowMs],
+  );
+  const onDeki = useRef((_: string) => {});
+  onDeki.current = (id) => {
+    const fresh = !found.includes(id);
+    if (fresh) setFound(addFound(id, found));
+    setSpotOnly(null);
+    setTeraPick(false);
+    setDeki({ id, fresh, pic: false });
+  };
   // 地図は1回だけ作り、進みが変わったら中身を替える
   const drawn = useRef(world);
   const first = useRef(clock);
@@ -268,6 +294,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       first.current,
       setSpot,
       setPick,
+      (id) => onDeki.current(id),
     );
     scene.current = s;
     return () => {
@@ -282,6 +309,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     scene.current?.setState(world, same);
   }, [world]);
   useEffect(() => scene.current?.setClock(clock), [clock]);
+  useEffect(() => scene.current?.setDekigoto(okiteiru), [okiteiru]);
 
   // 自分の家：土地を選ぶ → 建てる
   const can = useMemo(
@@ -426,6 +454,16 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
           className="rounded-md border-2 border-rw-paper shadow pointer-events-none"
           style={{ width: 112, height: 66 }}
         />
+        {heian && !old && !picking && (
+          <button
+            type="button"
+            onClick={() => setZukan(true)}
+            className="min-h-[44px] rounded-md px-3 text-[13px] font-black text-white"
+            style={{ background: AI }}
+          >
+            図鑑 {found.length}/{DEKIGOTO.length}
+          </button>
+        )}
         {view.built > 0 && !picking && (
           <button
             type="button"
@@ -506,7 +544,10 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
 
       <div className="absolute inset-x-2.5 bottom-3 max-w-xl mx-auto pointer-events-none [&>*]:pointer-events-auto">
         <div className="flex justify-end mb-2 !pointer-events-none">
-          <div className="grid gap-1.5 pointer-events-auto">
+          {/* 低い画面では横に並べ、図鑑の読み返し（絵つきで札が高い）のあいだは出さない＝右上のボタンに重ねない */}
+          <div
+            className={`grid gap-1.5 pointer-events-auto [@media(max-height:800px)]:grid-flow-col ${deki?.pic ? "[@media(max-height:800px)]:hidden" : ""}`}
+          >
             <MapButton
               label="大きくする"
               onClick={() => scene.current?.zoom(1.35)}
@@ -539,6 +580,16 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             moving={!!plot}
             onBuild={() => build(pick)}
             onCancel={() => setPick(null)}
+          />
+        ) : deki && dekigotoOf(deki.id) ? (
+          <DekigotoCard
+            key={deki.id}
+            e={dekigotoOf(deki.id)!}
+            fresh={deki.fresh}
+            pic={deki.pic}
+            count={found.length}
+            onZukan={() => setZukan(true)}
+            onClose={() => setDeki(null)}
           />
         ) : teraPick ? (
           <TeraPickCard
@@ -612,6 +663,18 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
         )}
       </div>
 
+      {zukan && (
+        <ZukanSheet
+          found={found}
+          built={view.built}
+          onClose={() => setZukan(false)}
+          onPick={(id) => {
+            setZukan(false);
+            setSpotOnly(null);
+            setDeki({ id, fresh: false, pic: true });
+          }}
+        />
+      )}
       {sheet && (
         <StageSheet
           view={view}
@@ -708,6 +771,173 @@ function Bar({
         />
       </span>
     </div>
+  );
+}
+
+/** 図鑑の絵の町（平安京がぜんぶできた姿）。1度作って使い回す */
+let zukanWorld: ReturnType<typeof makeWorld> | null = null;
+function DekigotoPic({ e, className }: { e: Dekigoto; className: string }) {
+  const cv = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (!cv.current) return;
+    zukanWorld ??= makeWorld({ capital: "平安京", built: KYOTO_STAGES.length, wood: 0, men: 0, stock: 0 });
+    drawDekigoto(cv.current, e, zukanWorld);
+  }, [e]);
+  return <canvas ref={cv} role="img" aria-label={e.miru} className={className} />;
+}
+
+/** 見つけた出来事の解説：出来事と、常識を一言 */
+function DekigotoCard({
+  e,
+  fresh,
+  pic,
+  count,
+  onZukan,
+  onClose,
+}: {
+  e: Dekigoto;
+  /** いま初めて見つけた */
+  fresh: boolean;
+  /** 図鑑から読み返すときは、場面の絵も出す */
+  pic: boolean;
+  count: number;
+  onZukan: () => void;
+  onClose: () => void;
+}) {
+  // 教材は、公開中のときだけ本文へ行ける
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    let off = false;
+    if (e.text) void getPublishedSlugs().then((s) => !off && setOpen(!s || s.has(e.text!)));
+    return () => {
+      off = true;
+    };
+  }, [e]);
+  return (
+    <section
+      className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      style={{ borderTop: `3px solid ${AI}` }}
+      data-testid="kyoto-dekigoto"
+      aria-live="polite"
+    >
+      {pic && <DekigotoPic e={e} className="mb-2 block h-36 w-full rounded-md [@media(max-height:800px)]:h-20" />}
+      <div className="flex items-start gap-2">
+        <h2 className="flex-1 leading-tight">
+          {fresh && (
+            <span className="block text-[12px] font-black" style={{ color: SHU }}>
+              見つけた。図鑑に入った（{count}/{DEKIGOTO.length}）
+            </span>
+          )}
+          <span className="text-lg font-black" style={SERIF}>
+            {e.name}
+          </span>
+          <span className="ml-2 whitespace-nowrap text-[12px] font-bold text-rw-ink-soft">
+            {e.src}
+          </span>
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="解説を閉じる"
+          className="-mr-2 -mt-1.5 shrink-0 w-11 h-11 text-lg font-black text-rw-ink-soft"
+        >
+          ×
+        </button>
+      </div>
+      <p className="mt-1 text-[14px] leading-relaxed">
+        {e.kaisetsu.split("**").map((t, i) =>
+          i % 2 ? (
+            <strong key={i} style={{ color: AI }}>
+              {t}
+            </strong>
+          ) : (
+            t
+          ),
+        )}
+      </p>
+      <div className="mt-1 flex flex-wrap gap-x-5 text-[13px] font-black">
+        {open && (
+          <Link
+            to={`/read/texts/${e.text}`}
+            className="inline-flex min-h-[44px] items-center text-rw-ink underline underline-offset-4"
+          >
+            本文を読む
+          </Link>
+        )}
+        <button type="button" onClick={onZukan} className="min-h-[44px] underline underline-offset-4">
+          図鑑を見る
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** 図鑑：見つけた出来事は絵と題、まだのものは「いつ・どこ」だけ */
+function ZukanSheet({
+  found,
+  built,
+  onClose,
+  onPick,
+}: {
+  found: readonly string[];
+  built: number;
+  onClose: () => void;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <Overlay label="図鑑" onClose={onClose} className="items-end">
+      <div
+        className="w-full max-w-xl mx-auto max-h-[82%] overflow-auto bg-rw-paper px-4 pt-3 pb-6"
+        style={{ borderTop: `3px solid ${AI}` }}
+        data-testid="kyoto-zukan"
+      >
+        <div className="flex items-center">
+          <h2 className="flex-1 text-base font-black" style={SERIF}>
+            町で見つけた出来事　{found.length}/{DEKIGOTO.length}
+          </h2>
+          <button type="button" onClick={onClose} className="min-h-[44px] px-3 text-[13px] font-bold text-rw-ink-soft">
+            閉じる
+          </button>
+        </div>
+        {found.length < DEKIGOTO.length && (
+          <p className="text-[13px] leading-relaxed">
+            空いたますの「いつ・どこ」を手がかりに、地図を大きくして町を探す。出来事を押すと、ここに入る。
+          </p>
+        )}
+        <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {DEKIGOTO.map((e) =>
+            found.includes(e.id) ? (
+              <li key={e.id}>
+                <button
+                  type="button"
+                  onClick={() => onPick(e.id)}
+                  className="block h-full w-full overflow-hidden rounded-lg border border-rw-rule text-left"
+                >
+                  <DekigotoPic e={e} className="block h-24 w-full" />
+                  <span className="block px-2 py-1.5 text-[13px] font-black leading-snug" style={SERIF}>
+                    {e.name}
+                  </span>
+                </button>
+              </li>
+            ) : (
+              <li
+                key={e.id}
+                className="flex min-h-[7.5rem] flex-col items-center justify-center rounded-lg border border-dashed border-rw-rule bg-rw-bg px-2 py-2 text-center"
+              >
+                <span className="text-2xl font-black text-rw-ink-soft" aria-hidden>
+                  ？
+                </span>
+                <span className="text-[13px] font-black leading-snug">{e.itsu}</span>
+                <span className="text-[13px] font-bold leading-snug">{e.doko}</span>
+                {!basyoReady(e.stage, built) && (
+                  <span className="mt-0.5 text-[11px] font-bold text-rw-ink-soft">これから造る所</span>
+                )}
+              </li>
+            ),
+          )}
+        </ul>
+      </div>
+    </Overlay>
   );
 }
 

@@ -32,6 +32,7 @@ export const STORAGE_KEYS = {
   rankingShugyoSent: 'kobun.ranking.shugyoSent',  // 修行の進みの、サーバーの控え（最後に見たもの。端末と同じなら送らない。lib/gyo.ts・ranking.ts）
   shugyoGyo: 'kobun.shugyo.gyo',                // 修行: 出家中の修行（安居・竪義・読経・写経）の数・挑んでいる修行・やり遂げた修行（lib/gyo.ts）
   kyotoTera: 'kobun.kyoto.tera',                // みんなの都: 出家した人が住む寺（{"平城京":"東大寺"}。lib/miyako/tera.ts）
+  kyotoDekigoto: 'kobun.kyoto.dekigoto',        // みんなの都: 町で見つけた出来事の id（JSON 配列。図鑑のます。lib/miyako/dekigoto.ts）
   rankingRivals: 'kobun.ranking.rivals',        // ランキング: 自分で選んだ好敵手（pid の配列・最大2人。lib/ranking.ts）
 
   // === 表示設定 (任意で export/import) ===
