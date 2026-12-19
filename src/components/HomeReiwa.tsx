@@ -461,7 +461,7 @@ export default function HomeReiwa({
 
       {/* 記録の引き継ぎ（匿名なら登録を促す）。お試しの端末には出さない（登録へつながない）。
           登録済みの状態の行と、先生用の「教員管理画面」の行は 2026-11-15 にホームから外した（ユーザー指示「ホームにいらない」）。
-          登録の状態は /account、管理画面は /teacher を直接開く */}
+          登録の状態はいちばん下の「アカウント」、管理画面は /teacher を直接開く */}
       {account && account.isAnonymous && !isGuest() && (
         <Link
           to="/account"
@@ -502,6 +502,15 @@ export default function HomeReiwa({
         </div>
       )}
 
+      {/* アカウントの画面（学年・組・番号の登録し直し、パスワードの変更、ログアウト）への小さなリンク。
+          登録済みの人だけに、すぐ下の「まちがい・要望を送る」と同じ見た目で出す（2026-12-19 ユーザー指示） */}
+      {account && !account.isAnonymous && !isGuest() && (
+        <div className="text-center">
+          <Link to="/account" className="inline-flex items-center min-h-[44px] px-4 text-xs text-scaffold underline underline-offset-2 decoration-dotted">
+            アカウント
+          </Link>
+        </div>
+      )}
     </div>
   );
 }
