@@ -302,6 +302,17 @@ describe("都の地図の進み", () => {
       expect(x >= a && x <= c && y >= b && y <= d, name).toBe(true);
     }
   });
+  it("葬送の地：鳥辺野と蓮台野は今の場所から出した所、化野は方角だけ合わせて都の西の外にある", () => {
+    const r = (n: string) => BASHO.find((b) => b.name === n)!.r;
+    const has = (q: readonly number[], x: number, y: number) => x >= q[0] && x <= q[2] && y >= q[1] && y <= q[3];
+    expect(has(r("鳥辺野"), 38.9, 24.7), "大谷本廟").toBe(true);
+    expect(r("鳥辺野")[2], "清水寺（43.6）より西").toBeLessThan(43.6);
+    expect(has(r("蓮台野"), 13.5, -10.8), "上品蓮台寺").toBe(true);
+    // 化野念仏寺（−34.9, −1.6）は大極殿（16, 4 のあたり）から見てほぼ真西
+    const [a, b, c, d] = r("化野");
+    expect(c).toBeLessThan(0);
+    expect(Math.abs(Math.atan2((b + d) / 2 - 4, 16 - (a + c) / 2) - Math.atan2(-1.6 - 4, 16 + 34.9))).toBeLessThan(0.1);
+  });
   it("土御門殿は東京極大路の西の京内、法成寺はその東の京外で、碑（32.7, 2.1）は法成寺の南西の角のそば", () => {
     const r = (n: string) => SITES.find((s) => s.cap === "平安京" && s.name === n)!.r;
     const [t, h] = [r("土御門殿"), r("法成寺")];

@@ -385,6 +385,65 @@ export const ARE_MON: Art = art("are-mon", [-34, -34, 34, 18], () => {
 export const KUSAMURA: Art = art("kusamura", [-12, -14, 12, 5], () => {
   for (let i = -4; i <= 4; i++) path([[i * 1.6, 1], [i * 2.2, -5 - ((i * i) % 5)]], i % 2 ? "#7c9257" : "#95a868", 1.2);
 });
+/** 葬送の野：露のおりた草 */
+export const TSUYUKUSA: Art = art("tsuyukusa", [-14, -14, 14, 5], () => {
+  for (let i = -5; i <= 5; i++) path([[i * 1.6, 1], [i * 2.3, -4 - ((i * i) % 6)]], i % 2 ? "#8a9f6c" : "#a9b78a", 1.1);
+  for (const i of [-4, -2, 1, 3, 5]) oval(i * 2.3, -3.6 - ((i * i) % 6), 0.95, 1.1, "#d9f0fa", "#6fa3ba", 0.4);
+});
+/** 葬送の野：草におおわれた塚 */
+export const TSUKA: Art = art("tsuka", [-24, -20, 24, 10], () => {
+  oval(0, 3, 21, 6.5, "rgba(91,70,54,.14)");
+  curve([[-20, 4], [-15, -8], [0, -15], [15, -8], [20, 4], [0, 8]], "#9db073", "#738a52", 0.7);
+  curve([[-13, -3], [-8, -10], [2, -12], [4, -5], [-4, -1]], "#b0c087", null);
+});
+/** 葬送の野：立ちのぼる細い煙 */
+export const KEMURI: Art = art("kemuri", [-24, -96, 30, 6], () => {
+  const at = (k: number): Pt => [Math.sin(k * 5.2) * (2 + k * 7) + k * 9, -k * 88];
+  for (let i = 0; i < 60; i++) {
+    const k = i / 59,
+      [x, y] = at(k);
+    oval(x, y, 2 + k * 5, 2.4 + k * 4, `rgba(240,238,232,${(0.5 * (1 - k * 0.85)).toFixed(2)})`);
+  }
+  for (let i = 0; i < 44; i++) {
+    const k = i / 43,
+      [x, y] = at(k);
+    oval(x + 0.8, y, 1 + k * 2.2, 2, `rgba(150,146,142,${(0.3 * (1 - k)).toFixed(2)})`);
+  }
+  oval(0, 1, 5, 2, "rgba(120,104,90,.5)");
+});
+/** 葬送の野の地面：まわりより少し枯れた色の草地 */
+export const NOBE: Art = art("nobe", [-190, -100, 190, 100], () => {
+  g.save();
+  g.scale(1, 0.5);
+  const c = g.createRadialGradient(0, 0, 20, 0, 0, 186);
+  for (const [k, o] of [[0, 0.5], [0.55, 0.42], [0.82, 0.2], [1, 0]] as const) c.addColorStop(k, `rgba(158,160,92,${o})`);
+  g.beginPath();
+  g.arc(0, 0, 186, 0, 7);
+  g.fillStyle = c;
+  g.fill();
+  g.restore();
+});
+/** 都の外の、木のしげる低い山（東山・船岡山・小倉山）。w＝幅の半分 */
+export const YAMA = (w: number): Art =>
+  art(`yama${w}`, [-w - 12, -w * 0.72 - 12, w + 12, w * 0.2 + 12], () => {
+    const top = (u: number) => w * 0.66 * Math.cos((Math.PI / 2) * u) ** 1.25 * (1 + 0.13 * Math.sin(u * 7 + 1)),
+      step = 9,
+      n = Math.ceil((w * 0.82) / 6);
+    oval(0, 2, w, w * 0.18, "rgba(91,70,54,.12)");
+    // 奥の尾根から手前のふもとへ、木を重ねる
+    for (let k = 0; k <= n; k++)
+      for (let x = -w; x <= w; x += step) {
+        const u = (x + ((k * 5) % step)) / w;
+        if (Math.abs(u) >= 0.97) continue;
+        const y0 = -top(u),
+          y1 = w * 0.16 * Math.sqrt(1 - u * u),
+          y = y0 + ((y1 - y0) * k) / n,
+          h = (Math.round(x / step) * 7 + k * 11) % 5,
+          X = u * w + h - 2;
+        oval(X, y + 1.6, 7, 5.6, "#567253");
+        oval(X, y, 6.6, 5.2, ["#7f9b69", "#6f8d62", "#78965f", "#668560", "#8aa676"][h]);
+      }
+  });
 /** 荒れた家の、とぎれた塀 */
 export const AREBEI = (len: number, dir: "x" | "y"): Art =>
   art(`arebei${dir}${len}`, [-30, -20, 30, 20], () => wallSeg(len, dir, "#a08e70", "#7e6d54"));

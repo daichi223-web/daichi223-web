@@ -54,7 +54,14 @@ export type Dekigoto = {
 };
 
 /** ふだんから見える場所。町家はここを空けて建ち、自分の家の土地にも選べない */
-export type Basho = { id: string; r: Rect; stage: string; name?: string };
+export type Basho = {
+  id: string;
+  r: Rect;
+  stage: string;
+  name?: string;
+  /** 都の外の野（葬送の地）。敷地を押しても説明が出る */
+  no?: boolean;
+};
 export const BASHO: readonly Basho[] = [
   { id: "unrin", r: [18.5, -14.3, 20.5, -12.2], stage: "heian-sento", name: "雲林院" },
   { id: "seimei", r: [24.1, -0.95, 24.9, -0.15], stage: "heian-sento", name: "安倍晴明の家" },
@@ -62,6 +69,10 @@ export const BASHO: readonly Basho[] = [
   { id: "ogawa", r: [23.3, -4.4, 23.7, -2.3], stage: "heian-sento" },
   { id: "ryoshu", r: [19.2, 15.2, 19.95, 15.95], stage: "heian-sento" },
   { id: "minami", r: [24.05, 10.05, 24.95, 10.95], stage: "higashisanjo" },
+  // 葬送の地。鳥辺野（清水寺 43.6, 23.7 の南西から大谷本廟 38.9, 24.7 と阿弥陀ヶ峰のふもとまで）と蓮台野（上品蓮台寺 13.5, −10.8）は今の場所から出した位置。化野は都の西 約7km（x −35）と遠いので、方角を合わせて近くに描く
+  { id: "toribeno", r: [37.6, 23.2, 41.4, 27.8], stage: "heian-sento", name: "鳥辺野", no: true },
+  { id: "rendaino", r: [10.8, -12.6, 14.4, -9.4], stage: "heian-sento", name: "蓮台野", no: true },
+  { id: "adashino", r: [-10.4, 0.2, -7.2, 3.4], stage: "heian-sento", name: "化野", no: true },
 ];
 
 /** 内裏の中の人の大きさ */

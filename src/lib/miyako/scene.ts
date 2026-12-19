@@ -27,7 +27,7 @@ import {
 import { GATE } from "@/lib/jikoku";
 import { KYOTO_STAGES } from "@/lib/kyoto";
 import { dairiAt } from "./dairi";
-import { tokoro, type Dekigoto } from "./dekigoto";
+import { BASHO, tokoro, type Dekigoto } from "./dekigoto";
 import { putSugata, sugataSprite } from "./dekigotoArt";
 import { OJI, OJI_NS, halfRoad, sizeOf, type Plot } from "./ie";
 import { plotRect } from "./ieArt";
@@ -405,6 +405,9 @@ export class MiyakoScene {
           y <= s.r[3]
         )
           return s.name;
+      // 都の外の野（葬送の地）は、名札でなく野を押しても説明が出る
+      const no = z === 0 && cap === "平安京" && BASHO.find((b) => b.no && inSite(b.r, x, y));
+      if (no) return no.name ?? null;
       if (z === 0 && Math.abs(x - 16) < 0.6 && y > 8 && y < 36)
         return "朱雀大路";
     }

@@ -49,7 +49,7 @@ import {
   rectOf,
 } from "./dairi";
 import { BASHO, basyoReady } from "./dekigoto";
-import { AREBEI, ARE_IE, ARE_MON, KUSAMURA } from "./dekigotoArt";
+import { AREBEI, ARE_IE, ARE_MON, KEMURI, KUSAMURA, NOBE, TSUKA, TSUYUKUSA, YAMA } from "./dekigotoArt";
 import { HEIJOKYU, kyuProgress, kyuRect, type Kyu } from "./heijokyu";
 import { isOji, sizeOf, zoneFrom, type Home, type Plot } from "./ie";
 import { homeParts, plotRect } from "./ieArt";
@@ -1170,10 +1170,40 @@ export function makeWorld(st: WorldState): World {
         ])
           add(x0 + u, y0 + v, KUSAMURA);
       }
+      // 葬送の地（草の野。鳥辺野は東山のふもとで煙、蓮台野は船岡山の西で塚、化野は露のおりた草）
+      if (b.no) {
+        const R2 = mul(Math.round(x0 * 91 + y0 * 7) + 500);
+        add(x, (y0 + y1) / 2, NOBE, -99);
+        // 山：鳥辺野の東に清水山（45.9, 25）と阿弥陀ヶ峰（43.8, 29.1）、蓮台野の東に船岡山（15.4, −11.3）、化野の南西に小倉山
+        for (const [mx, my, w] of {
+          toribeno: [[46.6, 21.2, 96], [45.9, 25, 104], [43.8, 29.1, 110]],
+          rendaino: [[15.6, -11.2, 50]],
+          adashino: [[-12.6, 3.6, 96], [-11, 6.2, 76]],
+        }[b.id] as [number, number, number][])
+          add(mx, my, YAMA(w));
+        for (const [u, v, a] of {
+          toribeno: [[0.7, 0.36, KEMURI], [0.42, 0.74, KEMURI], [0.45, 0.5, TSUKA], [0.8, 0.16, TSUKA], [0.2, 0.86, TSUKA]],
+          rendaino: [[0.3, 0.35, TSUKA], [0.66, 0.3, TSUKA], [0.5, 0.72, TSUKA]],
+          adashino: [[0.32, 0.4, TSUKA], [0.7, 0.62, TSUKA]],
+        }[b.id] as [number, number, Art][])
+          add(x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, a);
+        for (let i = 0; i < (x1 - x0) * (y1 - y0) * 3; i++) {
+          const a = i % 9 === 0 ? TREE.m : b.id === "adashino" || i % 3 === 0 ? TSUYUKUSA : KUSAMURA;
+          add(x0 + R2() * (x1 - x0), y0 + R2() * (y1 - y0), a);
+        }
+        if (b.id === "adashino")
+          for (let i = 0; i < 3; i++)
+            clouds.push({ p: P(-5.6, 0.2 + i * 2.4), w: 230, n: 1, sp: 20, seed: 120 + i, t: "" });
+      }
       if (b.id === "ogawa") ground.push({ r: [x - 0.09, y0, x + 0.09, y1], c: C.mizu });
       if (b.id === "ryoshu") add(x + 0.04, (y0 + y1) / 2 + 0.04, ["h2", [-26, -30, 26, 16], () => house(2)]);
       if (b.name)
-        labels.push({ p: P(x, y0, 14), t: b.name, now: false, min: b.id === "unrin" ? PLACE_SCALE.out : PLACE_SCALE.town });
+        labels.push({
+          p: b.no ? P(x0 + 0.3, y0 + 0.3, 4) : P(x, y0, 14),
+          t: b.name,
+          now: false,
+          min: b.no || b.id === "unrin" ? PLACE_SCALE.out : PLACE_SCALE.town,
+        });
     }
 
     const { cells, folk } = townPlan(st.capital);
@@ -1350,7 +1380,8 @@ export function makeWorld(st: WorldState): World {
     // 出来事の場所（雲林院）に掛かる雲は出さない
     const over = basho.some((b) => {
       const q = P((b.r[0] + b.r[2]) / 2, (b.r[1] + b.r[3]) / 2);
-      return Math.abs(p[0] - q[0]) < w / 2 + 60 && Math.abs(p[1] - q[1]) < w * 0.2 + 60;
+      const m = b.no ? 130 : 60;
+      return Math.abs(p[0] - q[0]) < w / 2 + m && Math.abs(p[1] - q[1]) < w * 0.2 + m;
     });
     if (!over) clouds.push({ p, w, n: 1, sp: 20, seed: 200 + k, t: "" });
     k++;

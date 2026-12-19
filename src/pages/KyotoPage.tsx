@@ -962,6 +962,17 @@ function SpotCard({
 }) {
   const g = guideOf(capital, name);
   const [open, setOpen] = useState(false);
+  // 教材は、公開中のときだけ本文へ行ける
+  const [yomeru, setYomeru] = useState(false);
+  const textId = g?.yomu?.id;
+  useEffect(() => {
+    let off = false;
+    setYomeru(false);
+    if (textId) void getPublishedSlugs().then((s) => !off && setYomeru(!s || s.has(textId)));
+    return () => {
+      off = true;
+    };
+  }, [textId]);
   if (!g) return null;
   // 内裏の1棟なら、何番目に建つか
   const nth = capital === "平安京" ? DAIRI.findIndex((b) => b.name === name) : -1;
@@ -1017,6 +1028,14 @@ function SpotCard({
         <p className="mt-1.5 text-[12px] leading-relaxed text-rw-ink-soft">
           <span className="font-black">今</span>　{g.now}
         </p>
+      )}
+      {g.yomu && yomeru && (
+        <Link
+          to={`/read/texts/${g.yomu.id}`}
+          className="mt-1 mr-4 inline-flex min-h-[44px] items-center text-[13px] font-black underline underline-offset-4"
+        >
+          『{g.yomu.name}』の本文を読む
+        </Link>
       )}
       {name === "内裏" && no <= built + 1 && (
         <button
