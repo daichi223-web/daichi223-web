@@ -1,12 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   FEEDBACK_BODY_MAX, FeedbackError, sendFeedback, showsFeedbackLink, type FeedbackKind,
 } from '@/lib/feedback';
+import { useHomeAccountLink } from '@/lib/homeAccountLink';
 
 // 全ページ最下部の「まちがい・要望を送る」（2026-12-07 ユーザー指示「気付いたところから送れるように、
 // すべてのページの下部にさりげなく」）。通常の流れで1行（fixed にしない）。押すと下からシートが出る。
 // 届いたものは教員画面の「要望」タブで見る（api/feedback.ts → feedback 表）。
+
+/** 2つのリンクの見た目。押せる高さは44px、並びの高さは32px（負の余白で詰める） */
+const LINK_CLASS = 'text-xs text-scaffold underline underline-offset-2 decoration-dotted px-3 py-3.5 -my-1.5';
 
 const KINDS: { value: FeedbackKind; label: string }[] = [
   { value: 'mistake', label: 'まちがいの報告' },
@@ -52,15 +56,17 @@ export default function FeedbackLink() {
   const [open, setOpen] = useState(false);
   const bandRef = useRef<HTMLDivElement>(null);
   const visible = showsFeedbackLink(pathname);
+  const showAccount = useHomeAccountLink();
   usePageBackground(bandRef, pathname);
   if (!visible) return null;
   return (
     <>
-      <div ref={bandRef} className="print:hidden relative z-[1] text-center pt-6 pb-5 bg-rw-bg">
+      <div ref={bandRef} className="print:hidden relative z-[1] flex items-center justify-center gap-4 pt-6 pb-5 bg-rw-bg">
+        {showAccount && <Link to="/account" className={LINK_CLASS}>アカウント</Link>}
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="text-xs text-scaffold underline underline-offset-2 decoration-dotted px-3 py-2"
+          className={LINK_CLASS}
         >
           まちがい・要望を送る
         </button>

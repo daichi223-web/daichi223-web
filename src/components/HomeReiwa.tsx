@@ -25,6 +25,7 @@ import { TEACHER_VOICE_ENABLED } from '@/lib/teachers';
 import { TeacherGreeting } from '@/components/quiz/TeacherGreeting';
 import { HomeKyotoRow } from '@/components/ranking/HomeKyotoRow';
 import { isGuest } from '@/lib/guest';
+import { setHomeAccountLink } from '@/lib/homeAccountLink';
 import { PostName } from '@/components/noble/KanshokuPicker';
 
 // Reiwa デザイン版ホーム画面。
@@ -88,6 +89,12 @@ export default function HomeReiwa({
   const [vocab, setVocab] = useState<VocabEntry[]>([]);
   const [streak, setStreak] = useState(0);
   const [account, setAccount] = useState<AccountStatus | null>(null);
+  // 登録済みの人には、いちばん下の「まちがい・要望を送る」の左に「アカウント」を並べる（出すのは FeedbackLink）
+  const showAccountLink = !!account && !account.isAnonymous && !isGuest();
+  useEffect(() => {
+    setHomeAccountLink(showAccountLink);
+    return () => setHomeAccountLink(false);
+  }, [showAccountLink]);
   const [portraitTone] = usePortraitTone();
   const [sugata] = useSugata();
   const faceOf = useStageFace();
@@ -502,15 +509,6 @@ export default function HomeReiwa({
         </div>
       )}
 
-      {/* アカウントの画面（学年・組・番号の登録し直し、パスワードの変更、ログアウト）への小さなリンク。
-          登録済みの人だけに、すぐ下の「まちがい・要望を送る」と同じ見た目で出す（2026-12-19 ユーザー指示） */}
-      {account && !account.isAnonymous && !isGuest() && (
-        <div className="text-center">
-          <Link to="/account" className="inline-flex items-center min-h-[44px] px-4 text-xs text-scaffold underline underline-offset-2 decoration-dotted">
-            アカウント
-          </Link>
-        </div>
-      )}
     </div>
   );
 }
