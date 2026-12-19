@@ -300,6 +300,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     return () => {
       scene.current = null;
       s.destroy();
+      zukanWorld = null; // 絵の控えも捨てたので、図鑑の町は次に開いたとき作り直す
     };
   }, []);
   useEffect(() => {
