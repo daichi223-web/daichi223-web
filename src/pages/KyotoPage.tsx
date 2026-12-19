@@ -45,6 +45,7 @@ import { hourJst, jikoku, sunHours, sunrises } from "@/lib/jikoku";
 import { MiyakoScene, drawDekigoto, drawSite, type Clock } from "@/lib/miyako/scene";
 import { guideOf } from "@/lib/miyako/guide";
 import { DAIRI, dairiProgress } from "@/lib/miyako/dairi";
+import SeiryodenSheet from "@/components/SeiryodenSheet";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
 import { getPublishedSlugs } from "@/lib/textPublications";
 import {
@@ -229,6 +230,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const [found, setFound] = useState(readFound);
   const [deki, setDeki] = useState<{ id: string; fresh: boolean; pic: boolean } | null>(null);
   const [zukan, setZukan] = useState(false);
+  const [naka, setNaka] = useState(false); // 清涼殿の中
   const setSpot = useCallback((name: string | null) => {
     setDeki(null);
     setSpotOnly(name);
@@ -632,6 +634,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             name={spot}
             built={back ?? view.built}
             bldgDone={old ? 0 : bldgDone}
+            onNaka={() => setNaka(true)}
             onLook={() => {
               const s = siteOfStage("dairi", "平安京");
               if (s) scene.current?.lookSite(s);
@@ -665,6 +668,11 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
         )}
       </div>
 
+      {naka && (
+        <Overlay label="清涼殿の中" onClose={() => setNaka(false)} className="items-stretch">
+          <SeiryodenSheet onClose={() => setNaka(false)} />
+        </Overlay>
+      )}
       {zukan && (
         <ZukanSheet
           found={found}
@@ -966,6 +974,7 @@ function SpotCard({
   built,
   bldgDone,
   onLook,
+  onNaka,
   onClose,
 }: {
   capital: KyotoCapital;
@@ -974,6 +983,8 @@ function SpotCard({
   bldgDone: number;
   /** 1棟ずつ見られる所まで寄る */
   onLook: () => void;
+  /** 清涼殿の中を見る */
+  onNaka: () => void;
   /** 完成した段階の数 */
   built: number;
   onClose: () => void;
@@ -1054,6 +1065,11 @@ function SpotCard({
         >
           『{g.yomu.name}』の本文を読む
         </Link>
+      )}
+      {name === "清涼殿" && (no <= built || nth < bldgDone) && (
+        <button type="button" onClick={onNaka} className="mt-1 mr-4 min-h-[44px] text-[13px] font-black underline underline-offset-4">
+          中を見る
+        </button>
       )}
       {name === "内裏" && no <= built + 1 && (
         <button

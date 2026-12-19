@@ -446,6 +446,15 @@ function suwaru(kinu: string, atama: "kanmuri" | "kami" | "motodori") {
   } else curve([[-3, -10], [-2.6, -14.2], [0, -14.6], [2.6, -14.2], [3, -10], [1.6, -12.2], [-1.6, -12.2]], KURO, null);
   if (atama === "motodori") path([[0, -14], [0.3, -17.6], [1.6, -18.4]], KURO, 1.7);
 }
+/** ほかの絵（清涼殿の中）で使う、立った人とすわった人 */
+export function hitoAt(to: CanvasRenderingContext2D, x: number, y: number, k: number, o: Hito): void {
+  g = to;
+  oku([x, y], k, () => hito(o));
+}
+export function suwaruAt(to: CanvasRenderingContext2D, x: number, y: number, k: number, kinu: string, atama: "kanmuri" | "kami"): void {
+  g = to;
+  oku([x, y], k, () => suwaru(kinu, atama));
+}
 /** 大きさ k で (x, y) に描く */
 const oku = (p: Pt, k: number, fn: () => void) =>
   zurasu(p[0], p[1], () => {
