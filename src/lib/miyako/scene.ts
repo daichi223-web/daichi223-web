@@ -551,8 +551,9 @@ export class MiyakoScene {
             sp: sugataSprite(y.e, this.time),
             sx: y.flip ? -sy : sy,
             sy,
-            dy: y.to && !this.still ? Math.abs(Math.sin(this.time * 6 + k)) : 0,
+            dy: y.to && !y.michi && !this.still ? Math.abs(Math.sin(this.time * 6 + k)) : 0,
             id: e.id,
+            michi: y.michi ? { hz: true, at: q[1] } : undefined,
           });
         }
       for (const i of W.items) {
@@ -1205,7 +1206,7 @@ export function drawDekigoto(cv: HTMLCanvasElement, e: Dekigoto, W: World): void
     const yaku = (y: Dekigoto["yaku"][number], k: number) => {
       const a = tokoro(y, (y.sec ?? 0) * (e.pic ?? 0.45)),
         s = HITO * (y.s ?? 1);
-      return { d: e.mae ? MAE + k : a[0] + a[1], go: () => putSugata(g, sugataSprite(y.e), P(a[0], a[1]), y.flip ? -s : s, s) };
+      return { d: e.mae ? MAE + k : a[0] + a[1], go: () => putSugata(g, sugataSprite(y.e), P(a[0], a[1]), y.flip ? -s : s, s, y.michi ? 0.5 : 0) };
     };
     all.push(...e.yaku.filter((y) => !y.akari).map(yaku));
     all.sort((x, y) => x.d - y.d).forEach((x) => x.go());

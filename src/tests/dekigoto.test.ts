@@ -12,9 +12,9 @@ const ids = (built: number, hour: number, day: string) =>
   dekigotoNow({ built, hour, rise: 7, set: 17, ms: jst(`${day}T12:00:00`) }).map((d) => d.id);
 
 describe("出来事の表", () => {
-  it("12件。id は重ならず、段階は平安京のもの", () => {
-    expect(DEKIGOTO).toHaveLength(12);
-    expect(new Set(DEKIGOTO.map((d) => d.id)).size).toBe(12);
+  it("27件。id は重ならず、段階は平安京のもの", () => {
+    expect(DEKIGOTO).toHaveLength(27);
+    expect(new Set(DEKIGOTO.map((d) => d.id)).size).toBe(27);
     for (const { stage } of [...DEKIGOTO, ...BASHO]) expect(KYOTO_STAGES.find((s) => s.id === stage)?.capital).toBe("平安京");
   });
   it("解説は、出来事のあとに常識（**）が1つ。130字まで", () => {
@@ -27,7 +27,7 @@ describe("出来事の表", () => {
     const index = JSON.parse(readFileSync("public/texts-v3/index.json", "utf8")) as unknown;
     const rows = (Array.isArray(index) ? index : (index as { texts: unknown[] }).texts) as { id: string; source: string }[];
     const withText = DEKIGOTO.filter((d) => d.text);
-    expect(withText).toHaveLength(8);
+    expect(withText).toHaveLength(14);
     for (const d of withText) {
       expect(existsSync(`public/texts-v3/${d.text}.json`), d.name).toBe(true);
       expect(rows.find((r) => r.id === d.text)?.source, d.name).toContain(d.src);
@@ -48,14 +48,17 @@ describe("いつ起こるか", () => {
   const all = KYOTO_STAGES.length;
   it("平城京のあいだは起こらない。遷都すると、建物の要らないものから", () => {
     expect(ids(no("heijo-toin"), 12, "2027-01-20")).toEqual([]);
-    expect(ids(no("heian-sento"), 12, "2027-01-20")).toEqual(["bodaiko", "ryoshu"]);
-    expect(ids(no("heian-sento"), 20, "2027-01-20")).toEqual(["nekomata", "kazan-shukke", "tosa", "kazan-yumi", "ryoshu"]);
+    expect(ids(no("heian-sento"), 12, "2027-01-20")).toEqual(["bodaiko", "ryoshu", "mushimezuru", "kinobori", "kyukon"]);
+    expect(ids(no("heian-sento"), 20, "2027-01-20")).toEqual([
+      "nekomata", "kazan-shukke", "tosa", "kazan-yumi", "ryoshu", "kyukon", "katatagae", "tsuiji", "haiin", "monogatari", "jimoku",
+    ]);
   });
   it("昼と夜、季節で変わる。どれも1年のうちに必ず出る", () => {
-    expect(ids(all, 12, "2027-01-20")).toEqual(["bodaiko", "keisha", "okinamaro", "koroho", "ryoshu"]);
-    expect(ids(all, 12, "2027-05-10")).toEqual(["bodaiko", "keisha", "okinamaro", "kuruma-arasoi", "ryoshu"]);
-    const seen = new Set(["2027-01-20", "2027-05-10"].flatMap((d) => [...ids(all, 12, d), ...ids(all, 20, d)]));
-    expect(seen.size).toBe(12);
+    const hiru = ["mushimezuru", "oeyama", "inu-seimei", "kinobori", "kyukon"];
+    expect(ids(all, 12, "2027-01-20")).toEqual(["bodaiko", "keisha", "okinamaro", "koroho", "ryoshu", ...hiru, "yukinari"]);
+    expect(ids(all, 12, "2027-05-10")).toEqual(["bodaiko", "keisha", "okinamaro", "kuruma-arasoi", "ryoshu", ...hiru, "motosuke", "yukinari"]);
+    const seen = new Set(["2027-01-20", "2027-02-10", "2027-04-10", "2027-05-10"].flatMap((d) => [...ids(all, 12, d), ...ids(all, 20, d)]));
+    expect(seen.size).toBe(27);
   });
   it("日の出は昼、日の入りは夜", () => {
     expect(ids(all, 7, "2027-07-01")).toContain("bodaiko");
@@ -67,6 +70,16 @@ describe("いつ起こるか", () => {
     expect(inSeason("冬", jst("2026-12-01T00:00:00"))).toBe(true);
     expect(inSeason("冬", jst("2027-02-28T23:59:00"))).toBe(true);
     expect(inSeason("冬", jst("2027-03-01T00:00:00"))).toBe(false);
+    expect(inSeason("年の初め", jst("2026-12-31T23:59:00"))).toBe(false);
+    expect(inSeason("年の初め", jst("2027-01-01T00:00:00"))).toBe(true);
+    expect(inSeason("年の初め", jst("2027-03-01T00:00:00"))).toBe(false);
+    expect(inSeason("梅のころ", jst("2027-01-31T23:59:00"))).toBe(false);
+    expect(inSeason("梅のころ", jst("2027-02-01T00:00:00"))).toBe(true);
+    expect(inSeason("桜のころ", jst("2027-04-15T23:59:00"))).toBe(true);
+    expect(inSeason("桜のころ", jst("2027-04-16T00:00:00"))).toBe(false);
+    expect(inSeason("春", jst("2027-02-28T23:59:00"))).toBe(false);
+    expect(inSeason("春", jst("2027-03-01T00:00:00"))).toBe(true);
+    expect(inSeason("春", jst("2027-06-01T00:00:00"))).toBe(false);
     expect(inSeason("葵祭の前", jst("2027-04-30T23:59:00"))).toBe(false);
     expect(inSeason("葵祭の前", jst("2027-05-01T00:00:00"))).toBe(true);
     expect(inSeason("葵祭の前", jst("2027-05-14T23:59:00"))).toBe(true);

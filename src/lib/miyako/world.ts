@@ -49,7 +49,7 @@ import {
   rectOf,
 } from "./dairi";
 import { BASHO, basyoReady } from "./dekigoto";
-import { AREBEI, ARE_IE, ARE_MON, KEMURI, KUSAMURA, NOBE, TSUKA, TSUYUKUSA, YAMA } from "./dekigotoArt";
+import { AREBEI, ARE_IE, ARE_MON, HASHI, ITAMON, KEMURI, KUSAMURA, KUZURE, NOBE, TAKAGI, TAKE, TSUKA, TSUYUKUSA, YAMA } from "./dekigotoArt";
 import { HEIJOKYU, kyuProgress, kyuRect, type Kyu } from "./heijokyu";
 import { isOji, sizeOf, zoneFrom, type Home, type Plot } from "./ie";
 import { homeParts, plotRect } from "./ieArt";
@@ -738,7 +738,14 @@ export function makeWorld(st: WorldState): World {
     lamps: Pt[] = [],
     ground: Ground[] = [];
   const on = (id: string) => NO(id) <= st.built;
-  const basho = st.capital === "平安京" ? BASHO.filter((b) => basyoReady(b.stage, st.built)) : [];
+  // 前からその土地に自分の家があれば、出来事の家は建てない
+  const mine = (r: Rect) =>
+    !!st.home &&
+    st.home.x < r[2] &&
+    st.home.x + sizeOf(st.home) > r[0] &&
+    st.home.y < r[3] &&
+    st.home.y + sizeOf(st.home) > r[1];
+  const basho = st.capital === "平安京" ? BASHO.filter((b) => basyoReady(b.stage, st.built) && !mine(b.r)) : [];
   const cur = (id: string) => NO(id) === st.built + 1;
   const founded = st.built >= cap.first;
   const roadOn = on(cap.road),
@@ -1131,10 +1138,23 @@ export function makeWorld(st: WorldState): World {
             add(x, y, y % 3 === 0 && bloom(x, y) ? TREE.s : TREE.y);
 
     // 町で見つける出来事の場所（dekigoto.ts）
+    const NIWA: Record<string, string> = {
+      mushi: "#efe2bd", ki: "#dccf9c", nakagawa: "#efe2bd", tsuiji: "#e2d3a4",
+      haiin: "#bfc08a", sanjo: "#efe2bd", jimoku: "#efe2bd", kobai: "#e6dcb0", rokujo: "#e9dcb0",
+    };
+    /** 北と西だけの塀（庭の場面を隠さない） */
+    const oku = ([x0, y0, x1, y1]: Rect) => {
+      const l = (x1 - x0) / 2,
+        m = (y1 - y0) / 2;
+      for (const i of [0, 1]) {
+        add(x0 + i * l, y0, [`wallx${l.toFixed(2)}`, [-30, -20, 30, 20], () => wallSeg(l, "x")], x0 + i * l + y0 + l / 2);
+        add(x0, y0 + i * m, [`wally${m.toFixed(2)}`, [-30, -20, 30, 20], () => wallSeg(m, "y")], x0 + y0 + i * m + m / 2);
+      }
+    };
     for (const b of basho) {
       const [x0, y0, x1, y1] = b.r,
         x = (x0 + x1) / 2;
-      const yard = { unrin: "#efe2bd", seimei: "#efe2bd", tsurayuki: "#cfc894", ryoshu: "#dcc79a", minami: "#f3e9cc" }[b.id];
+      const yard = { unrin: "#efe2bd", seimei: "#efe2bd", tsurayuki: "#cfc894", ryoshu: "#dcc79a", minami: "#f3e9cc", ...NIWA }[b.id];
       if (yard) ground.push({ r: b.r, c: yard });
       if (b.id === "unrin") {
         wall([x0 + 0.1, y0 + 0.1, x1 - 0.1, y1 - 0.1]);
@@ -1171,6 +1191,89 @@ export function makeWorld(st: WorldState): World {
           [0.3, 0.56],
         ])
           add(x0 + u, y0 + v, KUSAMURA);
+      }
+      if (b.id === "mushi") {
+        oku(b.r);
+        add(x, y0 + 0.2, H(0.5, 0.22, { wz: 9, rh: 9, pz: 3, ...HIWA }));
+        add(x1 - 0.06, y0 + 0.2, small(1.6, TREE.k));
+      }
+      if (b.id === "ki") {
+        add(x0 + 0.26, y0 + 0.24, ["h1", [-26, -30, 26, 16], () => house(1)]);
+        add(x0 + 0.58, y0 + 0.5, TAKAGI);
+        add(x1 - 0.08, y0 + 0.2, TREE.k);
+      }
+      if (b.id === "taketori") {
+        add(x0 + 0.2, y0 - 0.9, YAMA(84));
+        add(x0 + 1.7, y0 - 1.1, YAMA(96));
+        add(x0 + 0.95, y0 + 0.9, ["h7", [-26, -30, 26, 16], () => house(7)]);
+        for (const [u, v] of [
+          [0.1, 0.1], [0.45, 0.25], [0.8, 0.1], [1.15, 0.3], [1.5, 0.15], [1.85, 0.4],
+          [0.2, 0.6], [1.6, 0.5], [2, 0.6], [0.2, 1], [0, 1.4], [2.2, 0.2],
+        ])
+          add(x0 + u, y0 + v, TAKE);
+      }
+      if (b.id === "nakagawa") {
+        ground.push({ r: [32.27, 2.1, 32.41, 8.2], c: C.mizu }, { r: [32.27, 8.2, kamoAt(cap, 8.2), 8.34], c: C.mizu });
+        add(32.34, 4.05, HASHI);
+        // 門は川に向く（西）
+        add(x0, y0, ["wally0.28", [-30, -20, 30, 20], () => wallSeg(0.28, "y")], x0 + y0 + 0.14);
+        add(x0, 4.05, ITAMON("y"));
+        add(x0, 4.22, ["wally0.28", [-30, -20, 30, 20], () => wallSeg(0.28, "y")], x0 + 4.36);
+        add(x + 0.1, y0 + 0.24, H(0.5, 0.26, { wz: 9, rh: 10, pz: 2, cL: C.kaya, cD: C.kayaD }));
+        for (const [u, v, t] of [
+          [-0.34, -0.5, TREE.y],
+          [-0.34, 1.5, TREE.y],
+          [0.95, 0.55, TREE.m],
+        ] as const)
+          add(x0 + u, y0 + v, t);
+      }
+      if (b.id === "tsuiji") {
+        add(x, y0 + 0.3, H(0.42, 0.26, { wz: 9, rh: 10, pz: 2, ...HIWA }));
+        // 南の塀の真ん中がくずれている
+        for (const [wx, wy, l, dir] of [
+          [x0, y0, 0.4, "x"],
+          [x0 + 0.4, y0, 0.4, "x"],
+          [x0, y0, 0.4, "y"],
+          [x0, y0 + 0.4, 0.4, "y"],
+          [x0 - 0.14, y1, 0.4, "x"],
+          [x1 - 0.26, y1, 0.4, "x"],
+        ] as const)
+          add(wx, wy, AREBEI(l, dir), wx + wy + l / 2);
+        add(x, y1, KUZURE);
+        add(x1 + 0.06, y0 + 0.2, TREE.m);
+      }
+      if (b.id === "haiin") {
+        for (const [wx, wy, l, dir] of [
+          [x0, y0, 0.3, "x"],
+          [x0 + 0.5, y0, 0.3, "x"],
+          [x0, y0 + 0.1, 0.25, "y"],
+          [x0, y0 + 0.5, 0.3, "y"],
+        ] as const)
+          add(wx, wy, AREBEI(l, dir), wx + wy + l / 2);
+        add(x0 + 0.3, y0 + 0.28, ARE_IE);
+        add(x0 + 0.02, y0 + 0.3, TREE.m);
+        for (const [u, v] of [[0.08, 0.44], [0.14, 0.7], [0.5, 0.2], [0.74, 0.5], [0.66, 0.74], [0.4, 0.8], [0.3, 0.6]])
+          add(x0 + u, y0 + v, KUSAMURA);
+      }
+      if (b.id === "sanjo") {
+        oku(b.r);
+        add(x, y0 + 0.4, H(0.44, 0.3, { wz: 9, rh: 10, pz: 2, ...HIWA }));
+        add(x0 + 0.1, y1 - 0.12, TREE.k);
+      }
+      if (b.id === "jimoku") {
+        oku(b.r);
+        for (const u of [x0, x + 0.17]) add(u, y1, ["wallx0.23", [-30, -20, 30, 20], () => wallSeg(0.23, "x")], u + y1 + 0.11);
+        add(x, y1, ITAMON("x"));
+        add(x, y0 + 0.3, H(0.5, 0.3, { wz: 9, rh: 10, pz: 2, ...HIWA }));
+      }
+      if (b.id === "kobai") {
+        oku(b.r);
+        add(x0 + 0.36, y0 + 0.2, H(0.46, 0.22, { wz: 9, rh: 9, pz: 2, ...HIWA }));
+      }
+      if (b.id === "rokujo") {
+        oku(b.r);
+        add(x, y0 + 0.36, H(1.3, 0.36, { wz: 10, rh: 12, pz: 4, ...HIWA }));
+        add(x0 + 0.12, y0 + 0.3, TREE.m);
       }
       // 葬送の地（草の野。鳥辺野は東山のふもとで煙、蓮台野は船岡山の西で塚、化野は露のおりた草）
       if (b.no) {
@@ -1216,7 +1319,7 @@ export function makeWorld(st: WorldState): World {
     const n = Math.round(cells.length * (0.1 + 0.9 * grown));
     const home = st.home;
     cells.forEach(({ x, y, q }, i) => {
-      if (basho.some((b) => inR(b.r, x, y, 0.1))) return;
+      if (basho.some((b) => inR(b.r, x, y, 0.1) || (b.aki && inR(b.aki, x, y)))) return;
       // 自分の土地は町家より優先
       // 手前（南と東）の半町は空けて、門と塀が見えるようにする
       if (
@@ -1389,7 +1492,7 @@ export function makeWorld(st: WorldState): World {
     // 出来事の場所（雲林院）に掛かる雲は出さない
     const over = basho.some((b) => {
       const q = P((b.r[0] + b.r[2]) / 2, (b.r[1] + b.r[3]) / 2);
-      const m = b.no ? 130 : 60;
+      const m = b.no || b.aki ? 130 : 60;
       return Math.abs(p[0] - q[0]) < w / 2 + m && Math.abs(p[1] - q[1]) < w * 0.2 + m;
     });
     if (!over) clouds.push({ p, w, n: 1, sp: 20, seed: 200 + k, t: "" });

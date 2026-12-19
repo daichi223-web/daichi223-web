@@ -54,12 +54,14 @@ type Hito = {
   warai?: boolean;
   nagagami?: boolean;
   kesa?: boolean;
+  /** 影を描かない（木の上など） */
+  ukabu?: boolean;
 };
 const KAO = "#fbeedb",
   KURO = "#33291f",
   KAGE = "rgba(60,45,30,.2)";
 function hito(o: Hito) {
-  oval(0, 0.4, 5, 2, KAGE);
+  if (!o.ukabu) oval(0, 0.4, 5, 2, KAGE);
   if (o.nagagami) curve([[-4, -15], [4, -15], [5, -2], [0, -0.5], [-5, -2]], KURO, null);
   poly([[-5.8, 0], [-2.4, -10], [2.4, -10], [5.8, 0]], o.kinu, INK, 0.6);
   if (o.nagagami) {
@@ -130,10 +132,9 @@ function inu() {
   oval(-8.6, -2.8, 0.7, 0.6, KURO);
 }
 /** しっぽをふる犬（k＝0・1 で向きが変わる） */
-function inuo(k: number) {
-  const c = "#f0e6d2";
+function inuo(k: number, c = "#f0e6d2", asi = "#cbb994") {
   oval(0, 0.6, 7, 2, KAGE);
-  for (const x of [-4.4, -3, 3.4, 4.8]) line([x, -4], [x, 0], "#cbb994", 1.7);
+  for (const x of [-4.4, -3, 3.4, 4.8]) line([x, -4], [x, 0], asi, 1.7);
   path([[5.4, -7.6], [k ? 9.6 : 6.6, -12.4], [k ? 8 : 4, -14]], c, 2);
   curve([[-6, -3.4], [-6, -9], [0, -9], [6, -9], [6, -3.4], [0, -3]], c);
   oval(-6.6, -10.6, 3, 2.8, c, INK);
@@ -202,8 +203,8 @@ function honoo(k: number) {
         null,
       );
 }
-/** 馬に乗った人（左へ進む） */
-function uma() {
+/** 馬（左向き）。nori なら人が乗る */
+function uma(nori = true) {
   const col = "#9a6239",
     oku = "#7d4d2b",
     ke = "#2f211a";
@@ -215,11 +216,353 @@ function uma() {
   curve([[-11, -23.6], [-14, -23], [-18.6, -17], [-16.6, -15.4], [-12, -18]], col);
   path([[-6.6, -14], [-9, -20], [-11.6, -23.6]], ke, 1.8);
   oval(-14.2, -20.6, 0.6, 0.6, KURO);
+  if (nori) {
+    g.save();
+    g.translate(0, -9);
+    hito({ kinu: "#7a5a86", kaburi: "eboshi" });
+    g.restore();
+  } else curve([[-4, -13], [-4, -16.4], [0, -15.4], [5, -16.8], [5, -13], [0, -11]], "#b8463a");
+  path(nori ? [[-16.6, -16.6], [-6, -15], [-1, -16]] : [[-16.6, -16.6], [-10, -11], [-4, -15]], "#b8463a", 0.7);
+}
+
+// ---- 13件目から先の人や物（2026-12-19） ----
+/** 上げた腕と手 */
+function ude(kinu: string, a: Pt, b: Pt) {
+  path([a, b], kinu, 2.2);
+  oval(b[0], b[1], 0.95, 0.95, KAO, INK, 0.4);
+}
+const zurasu = (x: number, y: number, fn: () => void) => {
   g.save();
-  g.translate(0, -9);
-  hito({ kinu: "#7a5a86", kaburi: "eboshi" });
+  g.translate(x, y);
+  fn();
   g.restore();
-  path([[-16.6, -16.6], [-6, -15], [-1, -16]], "#b8463a", 0.7);
+};
+/** 毛虫を手にのせた姫君 */
+function mushihime() {
+  hito({ kinu: "#d98a4e", nagagami: true });
+  ude("#d98a4e", [2, -8.8], [7, -9.6]);
+  for (let i = 0; i < 5; i++) {
+    const x = 4.6 + i * 1.5,
+      y = -11.2 - Math.sin(i * 0.8) * 0.9;
+    for (const u of [-0.5, 0.5]) line([x + u, y], [x + u * 1.8, y - 1.7], "#5a3a22", 0.35);
+    oval(x, y, 1.15, 1.05, i === 4 ? "#5a3a22" : i % 2 ? "#7fa04c" : "#5f8238", INK, 0.3);
+  }
+}
+/** 縁先にならべた虫かご */
+function mushikago() {
+  for (const [x, y, c] of [[-9, -4, "#6f9a4c"], [0, 0.4, "#b5763c"], [9, 4.8, "#6f9a4c"]] as const)
+    zurasu(x, y, () => {
+      oval(0, 0.4, 4.6, 1.6, KAGE);
+      box(-0.055, -0.055, 0.055, 0.055, 0, 2, "#a97b49", "#8a6240");
+      curve([[-4, -1.6], [-4, -8], [0, -10.4], [4, -8], [4, -1.6], [0, 0]], "rgba(250,240,205,.85)", "#8a6240", 0.5);
+      path([[-1.8, -2.6], [-0.6, -3.8], [0.6, -2.6], [1.8, -3.6]], c, 1.6);
+      for (const u of [-2.8, -1.4, 0, 1.4, 2.8]) line([u, -0.6], [u * 0.8, -8.6], "#8a6240", 0.5);
+      oval(0, -9.8, 1, 0.7, "#8a6240");
+    });
+}
+/** 簾から半分出た女房が、貴族の袖を引きとめる。簾は建物の南の面に付く */
+function sodehiki() {
+  const S = (u: number, z: number): Pt => P(u, 0, z);
+  poly([S(-0.36, 2), S(0.3, 2), S(0.3, 25), S(-0.36, 25)], "#f1dfb2", INK, 0.7);
+  const su = (a: number, b: number) => {
+    poly([S(a, 3), S(b, 3), S(b, 23), S(a, 23)], "#a9b46c", INK, 0.5);
+    for (let z = 5; z < 23; z += 1.8) line(S(a, z), S(b, z), "rgba(70,84,36,.5)", 0.45);
+    for (const u of [0.25, 0.75]) line(S(a + (b - a) * u, 3), S(a + (b - a) * u, 23), "#8f3f36", 0.8);
+  };
+  su(-0.34, 0.28);
+  for (const u of [-0.36, 0.3]) line(S(u, 0), S(u, 26), C.ki, 1.8);
+  zurasu(2, 6, () => hito({ kinu: "#b65560", nagagami: true }));
+  su(-0.34, 0);
+  zurasu(20, 13, () => hito({ kinu: "#46597f", kaburi: "kanmuri" }));
+  curve([[18.4, 3.4], [12.4, 0], [10.4, 3.4], [12.4, 6.6], [18.4, 6.6]], "#46597f");
+  ude("#b65560", [4, -2.6], [11.2, 0.6]);
+}
+/** 主人の衣のすそをくわえて引く白い犬 */
+function inuhiku() {
+  zurasu(7, 0, () => hito({ kinu: "#3f4d6e", kaburi: "kanmuri" }));
+  g.save();
+  g.translate(-9.4, 0.6);
+  g.scale(-0.94, 0.94);
+  inuo(0, "#fffdf6", "#fffdf6");
+  g.restore();
+  poly([[2.6, -4.4], [0.6, -8.4], [-0.4, -7.2], [1.4, 0]], "#3f4d6e", INK, 0.5);
+}
+/** 木の幹につかまって下りてくる人（軒の高さ） */
+function oriru() {
+  const c = "#a8683f";
+  path([[0.4, -20], [-1.6, -15], [0.6, -12]], "#f3e2c4", 1.9);
+  path([[4.6, -20], [2.6, -14.6], [0.6, -13]], "#f3e2c4", 1.9);
+  zurasu(3, -18, () => hito({ kinu: c, kaburi: "eboshi", ukabu: true }));
+  ude(c, [1.2, -27], [-1.4, -32]);
+  ude(c, [3.6, -27], [-0.6, -29.4]);
+}
+/** 下から声をかける名人 */
+function meijin() {
+  hito({ kinu: "#6f7f6a", kami: "#f4f0e6", kaburi: "eboshi", hige: true });
+  ude("#6f7f6a", [-2, -9], [-7, -14]);
+}
+/** 土塀のくずれに座る番人 */
+function bannin() {
+  oval(0, 0.6, 7, 2.2, KAGE);
+  curve([[-6.4, 0], [-4.6, -6.4], [0, -8], [4.6, -6.4], [6.4, 0], [0, 1.4]], "#5f7f9d");
+  path([[-3.4, -2], [0, -0.6], [3.4, -2]], "rgba(255,255,255,.5)", 0.8);
+  oval(0, -10, 2.8, 2.9, KAO, INK);
+  line([-1.7, -10.1], [-0.6, -10], INK, 0.6);
+  line([0.6, -10], [1.7, -10.1], INK, 0.6);
+  poly([[-2.4, -11.8], [-1.7, -17], [1.5, -16.6], [2.4, -11.8]], KURO, null);
+  path([[7, 1], [5.4, -18]], "#8a6240", 1.4);
+}
+/** 光の輪 */
+function akarui(y: number, r: number, c: string, k: number) {
+  const q = g.createRadialGradient(0, y, 1, 0, y, r);
+  q.addColorStop(0, `rgba(${c},${k})`);
+  q.addColorStop(1, `rgba(${c},0)`);
+  g.fillStyle = q;
+  g.fillRect(-r, y - r, r * 2, r * 2);
+}
+/** 灯台の火。k＝明るさ 0〜1 */
+function tomoshi(k: number) {
+  akarui(-15, 28, "255,206,110", 0.75 * k);
+  line([0, 0], [0, -12], "#4a3226", 1.3);
+  path([[-3, 0.6], [0, -0.6], [3, 0.6]], "#4a3226", 1.1);
+  curve([[-3, -12], [3, -12], [1.8, -10.2], [-1.8, -10.2]], "#8a6240");
+  curve([[-1.6 * k, -11.6], [-1.3 * k, -12 - 4 * k], [0.2, -12 - 8 * k], [1.4 * k, -12 - 4 * k], [1.6 * k, -11.6]], "#f6b73c", null);
+}
+/** 枕もとに現れた女の姿。a＝濃さ */
+function ayakashi(a: number) {
+  g.globalAlpha = a;
+  oval(0, -9, 13, 16, "rgba(206,222,244,.3)");
+  oval(0, -9, 9, 12, "rgba(222,234,250,.35)");
+  hito({ kinu: "#dfe6f2", nagagami: true, ukabu: true });
+  g.globalAlpha = 1;
+}
+/** 屋根を開けて見せる部屋。畳・几帳・本を入れた櫃 */
+function heya() {
+  akeru("#e9d8a6");
+  for (const k of [-0.3, 0, 0.3]) line(P(k, -0.44), P(k, 0.44), "#7c8b57", 1.6);
+  for (const k of [-0.15, 0.15]) line(P(-0.44, k), P(0.44, k), "rgba(124,139,87,.5)", 0.6);
+  const K = (u: number, z: number): Pt => P(u, -0.3, z);
+  for (const [u, c] of [[-0.3, "#c9788a"], [-0.16, "#f6ead2"], [-0.02, "#c9788a"], [0.12, "#f6ead2"]] as const)
+    poly([K(u, 1), K(u + 0.14, 1), K(u + 0.14, 19), K(u, 19)], c, INK, 0.5);
+  line(K(-0.33, 20), K(0.29, 20), "#4a3226", 1.8);
+  box(0.16, -0.16, 0.36, 0.02, 0, 8, "#8a5a38", "#6d4529", "#a8724a");
+  for (const [z, c] of [[8, "#5f7f9d"], [9.6, "#b25a4c"]] as const) box(0.2, -0.13, 0.32, -0.02, z, z + 1.6, c, "#e9dcc0");
+}
+/** 冊子に顔をうずめて読む少女 */
+function yomu() {
+  oval(0, 1, 11, 3.4, KAGE);
+  curve([[-6, 0], [-5, -7], [2, -9], [10, -5], [12, 1], [2, 2.6]], "#d98a4e");
+  path([[4, -5], [9, -1]], "#fbf3e2", 0.8);
+  path([[2, -4], [6, 0.6]], "#e9b64f", 0.8);
+  curve([[-7, -11], [-2, -13.6], [5, -8], [11, -2], [7, -1], [0, -5]], KURO, null);
+  oval(-5.4, -8.4, 2.9, 2.8, KAO, INK);
+  curve([[-8.4, -9.6], [-6.6, -12.4], [-2.6, -11.6], [-2.6, -7.6], [-4.6, -10]], KURO, null);
+  line([-7.4, -7.8], [-6.4, -7.4], INK, 0.6);
+  path([[-2, -5], [-7, -3]], "#d98a4e", 2.4);
+  poly([[-14, -4.4], [-9, -5.8], [-8.6, -1.4], [-13.4, 0]], "#fffaf0", INK, 0.5);
+  poly([[-9, -5.8], [-4.4, -4.6], [-4.4, -0.4], [-8.6, -1.4]], "#f7efdc", INK, 0.5);
+  for (let i = 1; i < 4; i++) line([-14 + i * 1.3, -4 - i * 0.3], [-13.4 + i * 1.3, -0.8 - i * 0.3], "#7c7368", 0.5);
+}
+/** たいまつ */
+function taimatsu() {
+  akarui(-20, 20, "255,194,96", 0.65);
+  line([0, 0], [0, -17], "#6b4632", 1.6);
+  for (const [c, m] of [["#d9552e", 1], ["#f4a53c", 0.68], ["#fbe08a", 0.38]] as const)
+    curve([[-2.8 * m, -16], [-2.6 * m, -16 - 5 * m], [0.4, -16 - 11 * m], [2.6 * m, -16 - 5 * m], [2.8 * m, -16]], c, null);
+}
+/** 花の咲いた梅の木。枝は角ばる */
+function ume() {
+  oval(0, 0.6, 9, 2.6, KAGE);
+  const e = "#5c4030",
+    eda: Pt[][] = [
+      [[-1.2, -8], [-8, -14], [-9, -21], [-14, -25]],
+      [[0.4, -13], [7, -18], [8, -25], [13, -28]],
+      [[1, -15], [-1.4, -23], [2, -32]],
+      [[-9, -19], [-4, -26]],
+      [[7.4, -20], [15, -20]],
+    ];
+  path([[0, 1], [-1.4, -8], [1, -15]], e, 3.2);
+  for (const ps of eda) path(ps, e, 1.5);
+  for (const [x, y] of [
+    [-14, -25], [-11, -23], [-9, -20], [-8, -15], [-4, -26], [-6, -23], [-1, -22], [0, -27], [2, -32], [4, -17],
+    [7, -19], [8, -24], [10, -27], [13, -28], [15, -20], [11, -20], [-12, -18], [4, -28], [-2, -31], [5, -22],
+  ]) {
+    for (let i = 0; i < 5; i++) oval(x + Math.cos(i * 1.257) * 1.25, y + Math.sin(i * 1.257) * 1.15, 0.95, 0.9, "#d4546c");
+    oval(x, y, 0.7, 0.7, "#fbe3a0");
+  }
+}
+/** 梅を見上げて歌をよむ道真 */
+function michizane() {
+  hito({ kinu: "#3e3a52", kaburi: "kanmuri", hige: true });
+  ude("#3e3a52", [-2, -9], [-7.4, -13]);
+}
+/** 冠の落ちた元輔。はげた頭が光る */
+function motosuke() {
+  hito({ kinu: "#93453d", hige: true });
+  oval(-0.9, -14.8, 1, 0.7, "#fff");
+  line([3.6, -16], [5.8, -17.4], "#e9a93a", 0.8);
+  line([1.4, -17.4], [2.2, -19.8], "#e9a93a", 0.8);
+  line([-2, -17.2], [-3.2, -19.4], "#e9a93a", 0.8);
+  ude("#93453d", [2, -9], [7.4, -11.4]);
+  ude("#93453d", [-2, -9], [-6.8, -7.6]);
+}
+/** 冠を拾って差し出す供の人 */
+function hirou() {
+  hito({ kinu: "#7c8b57", kaburi: "eboshi" });
+  ude("#7c8b57", [-2, -8.6], [-7, -7]);
+  poly([[-9.8, -7.4], [-9.2, -11], [-6.2, -10.8], [-5.8, -7.4]], KURO, null);
+  path([[-6.4, -10.4], [-3.8, -12], [-3.4, -9]], KURO, 0.8);
+}
+/** 竹やぶの家からもれる光 */
+function hikari() {
+  akarui(-8, 27, "255,222,110", 0.5);
+  akarui(-8, 12, "255,244,180", 0.6);
+}
+/** すわった人。motodori は冠をつけず、束ねた髪が見える */
+function suwaru(kinu: string, atama: "kanmuri" | "kami" | "motodori") {
+  oval(0, 0.6, 7, 2.2, KAGE);
+  if (atama === "kami") curve([[-4, -13], [4, -13], [6, -1], [0, 0.4], [-6, -1]], KURO, null);
+  curve([[-6.8, 0], [-4.8, -6.4], [0, -8.4], [4.8, -6.4], [6.8, 0], [0, 1.4]], kinu);
+  path([[-3.2, -2.4], [0, -1], [3.2, -2.4]], "rgba(255,255,255,.55)", 0.9);
+  oval(0, -10.6, 2.8, 3, KAO, INK);
+  line([-1.7, -10.7], [-0.6, -10.6], INK, 0.6);
+  line([0.6, -10.6], [1.7, -10.7], INK, 0.6);
+  if (atama === "kanmuri") {
+    poly([[-2.4, -12.4], [-1.7, -15.8], [1.5, -15.4], [2.4, -12.4]], KURO, null);
+    path([[1.4, -14.8], [4.4, -16.4], [5, -12.8]], KURO, 0.9);
+  } else curve([[-3, -10], [-2.6, -14.2], [0, -14.6], [2.6, -14.2], [3, -10], [1.6, -12.2], [-1.6, -12.2]], KURO, null);
+  if (atama === "motodori") path([[0, -14], [0.3, -17.6], [1.6, -18.4]], KURO, 1.7);
+}
+/** 大きさ k で (x, y) に描く */
+const oku = (p: Pt, k: number, fn: () => void) =>
+  zurasu(p[0], p[1], () => {
+    g.scale(k, k);
+    fn();
+  });
+/** 殿上の間の前の小庭。冠を投げた実方、すわったままの行成、小窓からのぞく帝 */
+function koniwa() {
+  akeru("#f3e9cc");
+  const S = (u: number, z: number): Pt => P(u, -0.4, z);
+  box(-0.4, -0.4, 0.36, -0.04, 0, 5, "#c99a62", "#a97b49", "#dcb883");
+  poly([S(-0.4, 5), S(0.36, 5), S(0.36, 30), S(-0.4, 30)], "#f6ecd2", INK, 0.6);
+  // 帝のいる小窓
+  poly([S(0.04, 16), S(0.26, 16), S(0.26, 28), S(0.04, 28)], "#5b4636", INK, 0.6);
+  oku(S(0.15, 13.4), 0.8, () => hito({ kinu: "#f7f1e2", kaburi: "kanmuri", ukabu: true }));
+  poly([S(0.02, 5.2), S(0.28, 5.2), S(0.28, 18.5), S(0.02, 18.5)], "#f6ecd2", null);
+  line(S(0.02, 18.5), S(0.28, 18.5), C.ki, 1.4);
+  line(S(0.04, 28), S(0.26, 28), C.ki, 1.2);
+  for (const u of [-0.4, -0.02, 0.36]) line(S(u, 5), S(u, 31), C.ki, 1.8);
+  line(S(-0.42, 30), S(0.38, 30), C.ki, 2.2);
+  oku(P(-0.22, -0.16, 5), 1.2, () => suwaru("#46597f", "motodori"));
+  oku(P(0.16, -0.14, 5), 1.2, () => {
+    hito({ kinu: "#93453d", kaburi: "kanmuri" });
+    ude("#93453d", [-2, -9], [-7.6, -6]);
+  });
+  // 庭に落ちた冠
+  const [x, y] = P(0.06, 0.24);
+  path([[x + 5, y - 17], [x + 2.4, y - 11], [x + 1, y - 7.4]], "rgba(91,70,54,.45)", 0.8);
+  oku([x, y], 1.5, () => {
+    oval(0, 0.6, 4, 1.4, KAGE);
+    poly([[-2.8, 0], [-2, -3.6], [1.8, -3.2], [2.8, 0]], KURO, null);
+    path([[1.6, -2.8], [5, -4.4], [5.8, -0.6]], KURO, 1);
+  });
+}
+/** 歌合。東（帝から見て左）が赤、西が緑の装束 */
+function utaawase() {
+  akeru("#e9d8a6");
+  for (const k of [-0.3, 0, 0.3]) line(P(k, -0.44), P(k, 0.44), "#7c8b57", 1.4);
+  const S = (u: number, z: number): Pt => P(u, -0.36, z);
+  poly([S(-0.34, 2), S(0.34, 2), S(0.34, 26), S(-0.34, 26)], "#b9bf7c", INK, 0.6);
+  for (let z = 4; z < 26; z += 2) line(S(-0.34, z), S(0.34, z), "rgba(80,90,40,.5)", 0.45);
+  for (const u of [-0.2, 0, 0.2]) line(S(u, 2), S(u, 26), "#8f3f36", 0.9);
+  path([S(-0.36, 26), S(0.36, 26)], "#5f7a3c", 3);
+  for (const u of [-0.36, 0.36]) line(S(u, 0), S(u, 28), C.ki, 1.8);
+  const R = "#c2524a",
+    A = "#5f8f73",
+    yomi = (c: string, s: 1 | -1) => () => {
+      suwaru(c, "kanmuri");
+      ude(c, [s * 3, -5.4], [s * 6, -6.6]);
+      poly([[s * 4.4, -10.6], [s * 10, -9.4], [s * 10, -4.6], [s * 4.4, -5.8]], "#fffaf0", INK, 0.5);
+      for (const u of [5.6, 7.2, 8.8]) line([s * u, -9.2], [s * u, -6.2], "#7c7368", 0.5);
+    };
+  const hitobito: readonly (readonly [number, number, () => void])[] = [
+    [-0.34, -0.12, () => suwaru("#7fa07a", "kami")],
+    [0.3, -0.24, () => suwaru(R, "kami")],
+    [-0.34, 0.14, () => suwaru(A, "kami")],
+    [0.34, 0.02, () => suwaru("#d98a6e", "kami")],
+    [-0.12, 0, yomi(A, 1)],
+    [0.14, -0.12, yomi(R, -1)],
+  ];
+  for (const [x, y, fn] of hitobito) oku(P(x, y), 1.05, fn);
+  // 歌をのせる、浜辺の形の飾り台
+  box(-0.04, 0.2, 0.2, 0.38, 0, 3, "#a97b49", "#8a6240", "#9cc3cf");
+  const [x, y] = P(0.08, 0.29, 3);
+  oval(x, y, 5, 2.4, "#efe2bd", "#b59b6c");
+  path([[x - 1, y - 0.4], [x - 1.6, y - 5]], "#6b4a32", 1);
+  for (const [a, b] of [[-3, -5], [0, -6.4], [1, -4.4]] as const) oval(x + a, y + b, 2, 1.1, "#54744f");
+}
+/** 猫の綱で引き開けられた簾と、女三の宮。簾は建物の南の面に付く */
+function misu() {
+  const S = (u: number, z: number): Pt => P(u, -0.06, z);
+  box(-0.6, -0.1, 0.6, 0.16, 0, 5, "#c99a62", "#a97b49", "#dcb883");
+  poly([S(-0.6, 5), S(0.6, 5), S(0.6, 30), S(-0.6, 30)], "#6a5140", INK, 0.6);
+  const su = (a: number, b: number) => {
+    poly([S(a, 6), S(b, 6), S(b, 29), S(a, 29)], "#a9b46c", INK, 0.5);
+    for (let z = 8; z < 29; z += 1.8) line(S(a, z), S(b, z), "rgba(70,84,36,.5)", 0.45);
+    for (const u of [0.25, 0.75]) line(S(a + (b - a) * u, 6), S(a + (b - a) * u, 29), "#8f3f36", 0.8);
+  };
+  su(-0.6, -0.2);
+  su(0.2, 0.6);
+  // 開いた所
+  poly([S(-0.2, 6), S(0.2, 6), S(0.2, 29), S(-0.2, 29)], "#f1dfb2", INK, 0.6);
+  oku(S(0.02, 6), 1.12, () => {
+    hito({ kinu: "#c9566e", nagagami: true });
+    poly([[-3.4, -0.2], [-1.2, -9.6], [1.2, -9.6], [3.4, -0.2]], "#f6c9d0", null);
+  });
+  poly([S(-0.2, 29), S(0.2, 29), S(0.2, 24), S(0.02, 25), S(-0.13, 13), S(-0.2, 8)], "#a9b46c", INK, 0.5);
+  for (const [a, b] of [[-0.12, 0.2], [-0.15, 0.1], [-0.17, -0.02]] as const) line(S(a, 27 + a * 10), S(b, 27 - b * 6), "rgba(70,84,36,.5)", 0.45);
+  for (const u of [-0.6, -0.2, 0.2, 0.6]) line(S(u, 3), S(u, 30), C.ki, 1.8);
+  line(S(-0.62, 30), S(0.62, 30), C.ki, 2.4);
+  // 縁を走る猫と、赤い綱
+  const [x, y] = P(-0.34, 0.08, 5);
+  path([S(-0.15, 11), [x + 9, y - 6], [x + 1, y - 5.4]], "#c8402a", 0.9);
+  for (const u of [-4.6, -2.6, 3.4, 5]) line([x + u, y - 3], [x + u * 1.25, y], "#fbf6ea", 1.3);
+  path([[x + 5.4, y - 4.6], [x + 9, y - 8], [x + 8, y - 10.6]], "#d99a4e", 1.6);
+  curve([[x - 5.6, y - 2.6], [x - 5, y - 6.4], [x + 1, y - 7], [x + 6.4, y - 5.8], [x + 5.8, y - 2.4], [x, y - 2.2]], "#fbf6ea");
+  oval(x + 1.6, y - 5.4, 2.2, 1.2, "#d99a4e");
+  for (const u of [-8.2, -5.4]) poly([[x + u, y - 7.6], [x + u + 0.6, y - 10.4], [x + u + 1.9, y - 7.8]], "#fbf6ea", INK, 0.4);
+  oval(x - 6, y - 6.2, 2.8, 2.4, "#fbf6ea", INK);
+}
+/** 鞠を蹴る人。足を前へ上げる */
+function keru(kinu: string, s: 1 | -1) {
+  oval(0, 0.4, 5, 2, KAGE);
+  for (const [c, w] of [[INK, 3.2], ["#f3e2c4", 2.2]] as const) {
+    line([-s * 1.6, -3], [-s * 2, 0], c, w);
+    path([[s * 1, -3.4], [s * 5, -3.4], [s * 8.6, -5.4]], c, w);
+  }
+  path([[s * 8, -5], [s * 10.4, -6.8]], KURO, 2);
+  zurasu(0, -1.6, () => hito({ kinu, kaburi: "eboshi", ukabu: true }));
+  ude(kinu, [-2, -10.4], [-6.6, -12]);
+  ude(kinu, [2, -10.4], [6.6, -12.4]);
+}
+/** 上がっている鞠。h＝高さ */
+function mari(h: number) {
+  oval(0, 0, 2.6 - h * 0.03, 1.1, KAGE);
+  oval(0, -4 - h, 2.6, 2.6, "#fffaf0", INK, 0.6);
+  line([-2.4, -4 - h], [2.4, -4 - h], "#a8744a", 0.9);
+}
+/** 満開の桜 */
+function sakura() {
+  oval(0, 0.6, 13, 3.6, KAGE);
+  path([[0, 1], [-1, -10], [0.6, -20]], "#5c4030", 3.4);
+  path([[-0.6, -11], [-9, -22]], "#5c4030", 1.8);
+  path([[0, -14], [9, -24]], "#5c4030", 1.8);
+  for (const [x, y, r] of [[-11, -24, 8], [11, -25, 8.4], [0, -23, 8.6], [-5, -33, 8], [6, -33, 8]] as const) {
+    oval(x, y + 1.6, r, r * 0.66, "#e3a3b2");
+    oval(x, y, r, r * 0.64, "#f5cbd4");
+    oval(x - r * 0.24, y - r * 0.2, r * 0.52, r * 0.3, "#fdeaee");
+  }
+  for (const [x, y] of [[-9, -6], [6, -9], [11, -3], [-4, -2], [3, -1], [-13, -1]]) oval(x, y, 0.9, 0.6, "#f3bcc8");
 }
 
 function wa(y: number, col = "#6b4632") {
@@ -312,11 +655,37 @@ const E = {
   sudare: [[-16, -28, 16, 12], sudare] as E1,
   yuki: [[-56, -32, 56, 32], yuki] as E1,
   niwa: [[-56, -36, 56, 32], niwa] as E1,
-  uma: [[-21, -34, 17, 5], uma] as E1,
+  uma: [[-21, -34, 17, 5], () => uma()] as E1,
+  karauma: [[-21, -28, 17, 5], () => uma(false)] as E1,
+  kuge4: hitoE({ kinu: "#5d7a52", kaburi: "eboshi" }),
+  kuge5: hitoE({ kinu: "#7a5a86", kaburi: "kanmuri" }),
+  okina3: hitoE({ kinu: "#8b8172", kami: "#f4f0e6", kaburi: "eboshi", hige: true }),
+  mushihime: [[-9, -24, 12, 5], mushihime] as E1,
+  mushikago: [[-16, -18, 16, 9], mushikago] as E1,
+  sodehiki: [[-22, -40, 32, 20], sodehiki] as E1,
+  inuhiku: [[-22, -24, 16, 5], inuhiku] as E1,
+  oriru: [[-8, -46, 12, 5], oriru] as E1,
+  meijin: [[-10, -24, 9, 5], meijin] as E1,
+  bannin: [[-9, -20, 10, 5], bannin] as E1,
+  tomosu: [[-30, -44, 30, 14], () => tomoshi(1)] as E1,
+  heya: [[-56, -42, 56, 32], heya] as E1,
+  yomu: [[-16, -17, 14, 6], yomu] as E1,
+  taimatsu: [[-22, -42, 22, 4], taimatsu] as E1,
+  ume: [[-20, -38, 20, 5], ume] as E1,
+  michizane: [[-11, -24, 9, 5], michizane] as E1,
+  motosuke: [[-10, -24, 11, 5], motosuke] as E1,
+  hirou: [[-13, -24, 9, 5], hirou] as E1,
+  hikari: [[-28, -36, 28, 20], hikari] as E1,
+  koniwa: [[-60, -48, 60, 32], koniwa] as E1,
+  utaawase: [[-56, -50, 56, 32], utaawase] as E1,
+  misu: [[-40, -56, 44, 26], misu] as E1,
+  keru: [[-12, -26, 14, 5], () => keru("#7a5a86", 1)] as E1,
+  keru2: [[-14, -26, 12, 5], () => keru("#5d7a52", -1)] as E1,
+  sakura: [[-22, -44, 22, 6], sakura] as E1,
   ajiro: [KB, () => kuruma(true)] as E1,
   birouge: [KB, () => kuruma(false)] as E1,
 };
-export type Sugata = keyof typeof E | "onna" | "onna2" | "otoko" | "warawa" | "ushiguruma" | "inuo" | "honoo";
+export type Sugata = keyof typeof E | "onna" | "onna2" | "otoko" | "warawa" | "ushiguruma" | "inuo" | "honoo" | "nimochi" | "yurameku" | "ayakashi" | "mari";
 
 const made = (key: string, b: Rect, fn: () => void): Sprite =>
   spr(
@@ -344,6 +713,21 @@ export function sugataSprite(e: Sugata, t = 0): Sprite {
     case "inuo": {
       const k = Math.floor(t * 5) % 2;
       return made(`inuo${k}`, [-12, -18, 12, 4], () => inuo(k));
+    }
+    case "nimochi":
+      return hitoSprite(0, 0);
+    // 灯りが弱まって消えかけると、女の姿が濃くなる
+    case "yurameku": {
+      const k = [0, 0, 0, 1, 2, 3, 3, 2][Math.floor(t * 1.6) % 8];
+      return made(`yurameku${k}`, [-30, -44, 30, 14], () => tomoshi([1, 0.7, 0.4, 0.12][k]));
+    }
+    case "mari": {
+      const k = [17, 16, 12, 6, 1, 6, 12, 16][Math.floor(t * 7) % 8];
+      return made(`mari${k}`, [-5, -27, 5, 3], () => mari(k));
+    }
+    case "ayakashi": {
+      const k = [1, 1, 1, 2, 3, 4, 4, 3][Math.floor(t * 1.6) % 8];
+      return made(`ayakashi${k}`, [-16, -34, 16, 8], () => ayakashi(0.2 + k * 0.17));
     }
     case "honoo": {
       const k = Math.floor(t * 6) % 3;
@@ -444,14 +828,67 @@ export const YAMA = (w: number): Art =>
         oval(X, y, 6.6, 5.2, ["#7f9b69", "#6f8d62", "#78965f", "#668560", "#8aa676"][h]);
       }
   });
+/** 木登りの話の、幹の高い木 */
+export const TAKAGI: Art = art("takagi", [-34, -98, 34, 8], () => {
+  oval(0, 1, 13, 4, KAGE);
+  path([[0, 1], [-0.6, -30], [1, -62]], "#6b4a32", 6);
+  path([[-1.4, 0], [-2, -30], [-0.4, -60]], "#8a6444", 1.6);
+  path([[0, -42], [-15, -56]], "#6b4a32", 2.8);
+  path([[0, -48], [16, -62]], "#6b4a32", 2.8);
+  path([[0, -36], [11, -45]], "#6b4a32", 2.8);
+  for (const [x, y, r] of [[-17, -60, 11], [17, -65, 12], [12, -48, 7], [0, -74, 15], [-9, -82, 10], [9, -84, 10]] as const) {
+    oval(x, y + 2, r, r * 0.72, "#54744f");
+    oval(x, y, r, r * 0.7, "#6f8d62");
+    oval(x - r * 0.25, y - r * 0.25, r * 0.5, r * 0.3, "#89a674");
+  }
+});
+/** 竹やぶの竹 */
+export const TAKE: Art = art("take", [-22, -62, 22, 6], () => {
+  for (const [x, h, k] of [[-11, 44, -3], [-6, 54, -1], [0, 50, 1], [5, 57, 2], [10, 46, 4]] as const) {
+    path([[x, 1], [x + k * 0.4, -h * 0.5], [x + k, -h]], "#7c9a4c", 2);
+    for (let i = 1; i < 6; i++) line([x - 1 + (k * i) / 8, (-h * i) / 6], [x + 1 + (k * i) / 8, (-h * i) / 6], "#4f6b34", 0.7);
+    for (let i = 0; i < 7; i++) {
+      const y = -h + i * 5,
+        s = i % 2 ? 1 : -1;
+      path([[x + k * (1 - i * 0.1), y], [x + k + s * 6, y + 2.6]], i % 3 ? "#8fb05c" : "#6f9148", 1.7);
+    }
+  }
+});
+/** 中川に渡した板の橋（東西） */
+export const HASHI: Art = art("hashi", [-16, -10, 16, 12], () => {
+  box(-0.14, -0.13, 0.14, 0.13, 0, 2.4, "#a97b49", "#8a6240", "#cfa871");
+  for (const y of [-0.13, 0.13]) line(P(-0.14, y, 6), P(0.14, y, 6), "#8a6240", 1.2);
+  for (const x of [-0.13, 0.13]) for (const y of [-0.13, 0.13]) line(P(x, y, 2), P(x, y, 7), "#8a6240", 1.3);
+});
+/** 板ぶきの門。dir は塀の向き */
+export const ITAMON = (dir: "x" | "y"): Art =>
+  art(`mon${dir}`, [-24, -52, 24, 14], () => {
+    const X = dir === "x";
+    // X＝東西の塀の門。南北の塀なら縦横を入れかえる
+    const muki = (w: number, d: number): readonly [number, number] => (X ? [w, d] : [d, w]);
+    for (const u of [-0.17, 0.17]) {
+      const [cx, cy] = muki(u, 0);
+      box(cx - 0.035, cy - 0.035, cx + 0.035, cy + 0.035, 0, 25, "#8a6240", "#6b4a32");
+    }
+    const [w, d] = muki(0.27, 0.13);
+    roof(-w, -d, w, d, 25, 7, dir, 0, C.hiwada, C.hiwadaD, { n: 5, rw: 1.8 });
+  });
+/** 土塀のくずれた土 */
+export const KUZURE: Art = art("kuzure", [-18, -14, 18, 12], () => {
+  for (const [x, y, w, h, c] of [
+    [-7, -3, 6, 3.6, "#c9b184"], [6, 3, 6.4, 3.8, "#c9b184"], [0, -1, 6.4, 3.4, "#dcc79a"], [-4, 1.6, 2.4, 1.6, "#b59b6c"], [4, -3.4, 2.4, 1.6, "#b59b6c"],
+  ] as const)
+    oval(x, y, w, h, c, "#8f7850", 0.5);
+});
 /** 荒れた家の、とぎれた塀 */
 export const AREBEI = (len: number, dir: "x" | "y"): Art =>
   art(`arebei${dir}${len}`, [-30, -20, 30, 20], () => wallSeg(len, dir, "#a08e70", "#7e6d54"));
 
 /** 地図や図鑑の絵に、姿を1つ置く */
-export function putSugata(ctx: CanvasRenderingContext2D, sp: Sprite, p: Pt, sx: number, sy: number): void {
+export function putSugata(ctx: CanvasRenderingContext2D, sp: Sprite, p: Pt, sx: number, sy: number, katamuki = 0): void {
   ctx.save();
   ctx.translate(p[0], p[1]);
+  if (katamuki) ctx.transform(1, katamuki, 0, 1, 0, 0);
   ctx.scale(sx, sy);
   put(sp, 0, 0);
   ctx.restore();
