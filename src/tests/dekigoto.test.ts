@@ -1,6 +1,6 @@
 import { readFileSync, existsSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BASHO, DEKIGOTO, addFound, basyoReady, dekigotoNow, inSeason, readFound, tokoro } from "@/lib/miyako/dekigoto";
+import { BASHO, DEKIGOTO, addFound, basyoReady, dekigotoNow, inSeason, miyakoOf, readFound, tokoro } from "@/lib/miyako/dekigoto";
 import { guideOf } from "@/lib/miyako/guide";
 import { plotsOf } from "@/lib/miyako/world";
 import { KYOTO_STAGES } from "@/lib/kyoto";
@@ -9,13 +9,14 @@ import { STORAGE_KEYS } from "@/lib/storageKeys";
 const jst = (s: string) => Date.parse(`${s}+09:00`);
 const no = (id: string) => KYOTO_STAGES.findIndex((s) => s.id === id) + 1;
 const ids = (built: number, hour: number, day: string) =>
-  dekigotoNow({ built, hour, rise: 7, set: 17, ms: jst(`${day}T12:00:00`) }).map((d) => d.id);
+  dekigotoNow({ capital: built < no("heian-sento") ? "平城京" : "平安京", built, hour, rise: 7, set: 17, ms: jst(`${day}T12:00:00`) }).map((d) => d.id);
 
 describe("出来事の表", () => {
-  it("27件。id は重ならず、段階は平安京のもの", () => {
-    expect(DEKIGOTO).toHaveLength(27);
-    expect(new Set(DEKIGOTO.map((d) => d.id)).size).toBe(27);
-    for (const { stage } of [...DEKIGOTO, ...BASHO]) expect(KYOTO_STAGES.find((s) => s.id === stage)?.capital).toBe("平安京");
+  it("34件（平城京7・平安京27）。id は重ならず、段階はどちらかの都のもの", () => {
+    expect(DEKIGOTO).toHaveLength(34);
+    expect(new Set(DEKIGOTO.map((d) => d.id)).size).toBe(34);
+    expect(DEKIGOTO.filter((d) => miyakoOf(d) === "平城京")).toHaveLength(7);
+    for (const d of [...DEKIGOTO, ...BASHO]) expect(miyakoOf(d), d.id).toBeTruthy();
   });
   it("解説は、出来事のあとに常識（**）が1つ。130字まで", () => {
     for (const d of DEKIGOTO) {
@@ -27,27 +28,39 @@ describe("出来事の表", () => {
     const index = JSON.parse(readFileSync("public/texts-v3/index.json", "utf8")) as unknown;
     const rows = (Array.isArray(index) ? index : (index as { texts: unknown[] }).texts) as { id: string; source: string }[];
     const withText = DEKIGOTO.filter((d) => d.text);
-    expect(withText).toHaveLength(14);
+    expect(withText).toHaveLength(15);
     for (const d of withText) {
       expect(existsSync(`public/texts-v3/${d.text}.json`), d.name).toBe(true);
       expect(rows.find((r) => r.id === d.text)?.source, d.name).toContain(d.src);
     }
   });
   it("名のある場所には説明がある", () => {
-    for (const b of BASHO) if (b.name) expect(guideOf("平安京", b.name), b.name).toBeTruthy();
+    for (const b of BASHO) if (b.name) expect(guideOf(miyakoOf(b)!, b.name), b.name).toBeTruthy();
   });
   it("出来事の場所は、自分の家の土地に選べない", () => {
-    for (const { id, r } of BASHO) {
+    for (const b of BASHO) {
+      const { id, r } = b;
       const [x, y] = [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
-      expect(plotsOf("平安京").some((p) => x > p.x && x < p.x + 1 && y > p.y && y < p.y + 1), id).toBe(false);
+      expect(plotsOf(miyakoOf(b)!).some((p) => x > p.x && x < p.x + 1 && y > p.y && y < p.y + 1), id).toBe(false);
     }
   });
 });
 
 describe("いつ起こるか", () => {
   const all = KYOTO_STAGES.length;
-  it("平城京のあいだは起こらない。遷都すると、建物の要らないものから", () => {
-    expect(ids(no("heijo-toin"), 12, "2027-01-20")).toEqual([]);
+  it("平城京では平城京のものだけ。昼に、建物ができた順に出る", () => {
+    expect(ids(0, 12, "2027-03-20")).toEqual([]);
+    expect(ids(no("heijo-sento"), 12, "2027-03-20")).toEqual(["uikoburi"]);
+    expect(ids(no("heijo-toin"), 12, "2027-03-20")).toEqual(["uikoburi", "uneme", "sabauri", "ryunobori", "nishinoichi"]);
+    expect(ids(no("heijo-toin"), 12, "2027-01-20")).toContain("dakyu");
+    expect(ids(no("heijo-toin"), 12, "2027-07-20")).toContain("unagi");
+    expect(ids(no("heijo-toin"), 20, "2027-01-20")).toEqual([]);
+  });
+  it("平安京へ移ったあとも、平城京の町を見れば起こる", () => {
+    const l = dekigotoNow({ capital: "平城京", built: no("heijo-toin"), hour: 12, rise: 7, set: 17, ms: jst("2027-07-20T12:00:00") });
+    expect(l.every((d) => miyakoOf(d) === "平城京")).toBe(true);
+  });
+  it("平安京へ遷都すると、建物の要らないものから", () => {
     expect(ids(no("heian-sento"), 12, "2027-01-20")).toEqual(["bodaiko", "ryoshu", "mushimezuru", "kinobori", "kyukon"]);
     expect(ids(no("heian-sento"), 20, "2027-01-20")).toEqual([
       "nekomata", "kazan-shukke", "tosa", "kazan-yumi", "ryoshu", "kyukon", "katatagae", "tsuiji", "haiin", "monogatari", "jimoku",
@@ -59,6 +72,7 @@ describe("いつ起こるか", () => {
     expect(ids(all, 12, "2027-05-10")).toEqual(["bodaiko", "keisha", "okinamaro", "kuruma-arasoi", "ryoshu", ...hiru, "motosuke", "yukinari"]);
     const seen = new Set(["2027-01-20", "2027-02-10", "2027-04-10", "2027-05-10"].flatMap((d) => [...ids(all, 12, d), ...ids(all, 20, d)]));
     expect(seen.size).toBe(27);
+    expect(new Set(["2027-01-20", "2027-07-20"].flatMap((d) => ids(no("heijo-toin"), 12, d))).size).toBe(7);
   });
   it("日の出は昼、日の入りは夜", () => {
     expect(ids(all, 7, "2027-07-01")).toContain("bodaiko");
@@ -80,6 +94,9 @@ describe("いつ起こるか", () => {
     expect(inSeason("春", jst("2027-02-28T23:59:00"))).toBe(false);
     expect(inSeason("春", jst("2027-03-01T00:00:00"))).toBe(true);
     expect(inSeason("春", jst("2027-06-01T00:00:00"))).toBe(false);
+    expect(inSeason("夏", jst("2027-05-31T23:59:00"))).toBe(false);
+    expect(inSeason("夏", jst("2027-06-01T00:00:00"))).toBe(true);
+    expect(inSeason("夏", jst("2027-09-01T00:00:00"))).toBe(false);
     expect(inSeason("葵祭の前", jst("2027-04-30T23:59:00"))).toBe(false);
     expect(inSeason("葵祭の前", jst("2027-05-01T00:00:00"))).toBe(true);
     expect(inSeason("葵祭の前", jst("2027-05-14T23:59:00"))).toBe(true);

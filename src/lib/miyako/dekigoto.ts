@@ -12,7 +12,7 @@
  * 絵は dekigotoArt.ts、地図に描くのは scene.ts、ふだんから見える家や庭（BASHO）は world.ts。
  */
 import { STORAGE_KEYS } from "../storageKeys";
-import { KYOTO_STAGES } from "../kyoto";
+import { KYOTO_STAGES, type KyotoCapital } from "../kyoto";
 import { at as dairi } from "./dairi";
 import type { Pt, Rect } from "./art";
 import type { Sugata } from "./dekigotoArt";
@@ -47,7 +47,7 @@ export type Dekigoto = {
   /** この段階ができたら起こる */
   stage: string;
   hour?: "昼" | "夜";
-  season?: "冬" | "葵祭の前" | "年の初め" | "梅のころ" | "桜のころ" | "春";
+  season?: "冬" | "葵祭の前" | "年の初め" | "梅のころ" | "桜のころ" | "春" | "夏";
   /** 図鑑の絵の真ん中と、広さ（町） */
   mid: Pt;
   w: number;
@@ -91,6 +91,13 @@ export const BASHO: readonly Basho[] = [
   { id: "kobai", r: [24.1, 17.1, 24.9, 17.9], stage: "heian-sento", aki: [24.1, 17.1, 25.4, 18.4] },
   // 光源氏の六条院＝源氏物語の中の邸。六条のあたりに置く
   { id: "rokujo", r: [29.1, 25.1, 30.9, 26.9], stage: "heian-sento", aki: [29.1, 25.1, 31.4, 27.4] },
+  // 平城京。京の外の春日の里・春日野・佐保は、方角だけを合わせて置いた所。猿沢の池は興福寺の南（デジタル大辞泉・ブリタニカ）
+  { id: "kasuga", r: [45.2, 13.2, 46.4, 14.4], stage: "heijo-sento", aki: [44.6, 13.2, 47.4, 15.6] },
+  { id: "sarusawa", r: [40.8, 12.4, 42.6, 13.5], stage: "kofukuji", name: "猿沢の池", aki: [40, 12.1, 43.6, 15] },
+  { id: "kasugano", r: [44.8, 9.6, 47.8, 12.2], stage: "heijo-sento", name: "春日野" },
+  // 西市の南の、人の集まる所
+  { id: "nishiichi", r: [9.3, 32.3, 11.2, 33.1], stage: "heijo-ichi", aki: [8.9, 32.1, 11.5, 33.7] },
+  { id: "saho", r: [35.1, 1.5, 36.1, 2.5], stage: "heijo-sento", aki: [34.6, 1.5, 37.2, 4] },
   // 葬送の地。鳥辺野（清水寺 43.6, 23.7 の南西から大谷本廟 38.9, 24.7 と阿弥陀ヶ峰のふもとまで）と蓮台野（上品蓮台寺 13.5, −10.8）は今の場所から出した位置。化野は都の西 約7km（x −35）と遠いので、方角を合わせて近くに描く
   { id: "toribeno", r: [37.6, 23.2, 41.4, 27.8], stage: "heian-sento", name: "鳥辺野", no: true },
   { id: "rendaino", r: [10.8, -12.6, 14.4, -9.4], stage: "heian-sento", name: "蓮台野", no: true },
@@ -378,6 +385,77 @@ export const DEKIGOTO: readonly Dekigoto[] = [
       { e: "kuge", at: [30.3, 27.0] }, { e: "mari", at: [30.25, 26.72] },
     ],
   },
+  // ---- 平城京（文は 2026-12-19 に承認。E:/A2A/_work/kobun-machi/dekigoto-nara.py） ----
+  {
+    id: "uikoburi", name: "初冠", itsu: "昼", doko: "平城京の東、春日の里", src: "伊勢物語", text: "f9c215dd74",
+    miru: "里の家のすきまから、若い男が美しい姉妹をのぞき見ている",
+    kaisetsu: "都が平安京へ移ったあとの奈良。元服したばかりの男が、美しい姉妹を見つけ、着ていた狩衣のすそを切って歌を贈った。**男子の成人の儀式を「元服」「初冠」という。**",
+    stage: "heijo-sento", hour: "昼", mid: [45.9, 13.95], w: 2.2,
+    yaku: [
+      { e: "harakara", at: [45.75, 13.75] }, { e: "kakine", at: [45.3, 14.42] }, { e: "kakine", at: [46.5, 14.42] },
+      { e: "shinobu", at: [46.02, 14.56] }, { e: "otoko", at: [45.72, 14.95] },
+    ],
+  },
+  {
+    id: "uneme", name: "猿沢の池の采女", itsu: "昼", doko: "興福寺の南、猿沢の池", src: "大和物語",
+    miru: "池のほとりに帝と人々が集まり、水の面を見つめている",
+    kaisetsu: "帝に一度召されたきりの采女が、悲しみのあまり池に身を投げた。帝はほとりに出かけ、人々に歌をよませた。**采女は、地方の豪族の娘などから選ばれ、帝の食事に仕えた女官。**",
+    stage: "kofukuji", hour: "昼", mid: [40.95, 12.85], w: 2.6,
+    yaku: [
+      { e: "tamamo", at: [41.35, 12.95] }, { e: "mikado", at: [40.5, 12.75] }, { e: "yomite", at: [40.62, 13.1], flip: true },
+      { e: "naraon", at: [40.25, 12.95] }, { e: "naraon2", at: [40.2, 13.25] }, { e: "nara3", at: [40.5, 13.45] },
+    ],
+  },
+  {
+    id: "sabauri", name: "鯖売りの翁", itsu: "昼", doko: "東大寺の大仏殿の前", src: "今昔物語集",
+    miru: "鯖をかついだ老人が、大仏殿の前で呼び止められている",
+    kaisetsu: "聖武天皇は夢のお告げで、最初に来た鯖売りの老人を大仏の供養の席に上げた。老人は消え、鯖は経典に変わっていた。**新しい仏像に眼を入れる儀式を「開眼供養」という。**",
+    stage: "daibutsu", hour: "昼", mid: [47.05, 7.95], w: 2,
+    yaku: [
+      { e: "sabauri", at: [47.38, 7.86] }, { e: "yobu", at: [46.96, 7.88] }, { e: "nara2", at: [46.76, 8.04] },
+      { e: "hoshi", at: [46.6, 8.24] },
+    ],
+  },
+  {
+    id: "ryunobori", name: "猿沢の池の竜", itsu: "昼", doko: "興福寺の南、猿沢の池", src: "宇治拾遺物語",
+    miru: "池のまわりに人が集まり、竜が登るのを待っている",
+    kaisetsu: "僧の恵印が「竜が登る」とうその札を立てると、ほかの国からも人が集まった。恵印まで本気になって見に行ったが、竜は出なかった。**「ゆかし」は、見たい、知りたいという気持ち。**",
+    stage: "kofukuji", hour: "昼", mid: [42.05, 13.75], w: 2.5,
+    yaku: [
+      { e: "fuda", at: [41.75, 13.72] }, { e: "otoko", at: [42.1, 13.68] }, { e: "onna", at: [42.3, 13.74] }, { e: "kuge3", at: [42.5, 13.66], flip: true },
+      { e: "warawa", at: [42.2, 13.95] }, { e: "onna2", at: [42.45, 14.0] }, { e: "otoko", at: [41.95, 14.1] }, { e: "hoshi", at: [42.75, 13.9], flip: true },
+      { e: "hanazo", at: [42.35, 14.35] },
+    ],
+  },
+  {
+    id: "nishinoichi", name: "西の市の絹", itsu: "昼", doko: "平城京の西市", src: "万葉集",
+    miru: "市の店先で、買った絹を広げた人が、しょんぼりしている",
+    kaisetsu: "一人で市へ行き、よく見比べずに絹を買って失敗した、という歌。恋の相手を選びそこねた嘆きとする説もある。**都には、役所が取りしまる東の市と西の市があった。**",
+    stage: "heijo-ichi", hour: "昼", mid: [10.4, 32.5], w: 2.1,
+    yaku: [
+      { e: "kinuuri", at: [10.15, 32.42] }, { e: "shonbori", at: [10.8, 32.72] }, { e: "onna", at: [10.25, 32.95] }, { e: "otoko", at: [9.6, 32.6] },
+    ],
+  },
+  {
+    id: "dakyu", name: "春日野の打毬", itsu: "年の初め（1〜2月）の昼", doko: "平城京の東、春日野", src: "万葉集",
+    miru: "野原で貴族たちが毬を打って遊んでいる。空に黒い雲が出ている",
+    kaisetsu: "遊ぶうちに雷雨になったが、宮中には帝のそばを守る人がいなかった。罰として、全員が外出を禁じられた。**打毬は、杖で毬を打って競う遊び。**",
+    stage: "heijo-sento", hour: "昼", season: "年の初め", mid: [46.2, 10.65], w: 3,
+    yaku: [
+      { e: "dakyu", at: [45.95, 11.05] }, { e: "dakyu2", at: [46.6, 10.9] }, { e: "tama", at: [46.42, 11.3] },
+      { e: "dakyu2", at: [46.95, 11.7] }, { e: "dakyu", at: [46.1, 11.6] }, { e: "nara3", at: [46.0, 10.5] },
+      { e: "raiun", at: [46.75, 11.1], s: 0.85 },
+    ],
+  },
+  {
+    id: "unagi", name: "夏やせに鰻", itsu: "夏（6〜8月）の昼", doko: "平城京の北、佐保の家", src: "万葉集",
+    miru: "やせた男に、友人が鰻をすすめて笑っている",
+    kaisetsu: "大伴家持が、やせた石麻呂に「夏やせには鰻がよい」と歌でからかった。続けて「鰻を取ろうとして川に流されるな」ともよんだ。**『万葉集』には、人をからかう歌もある。**",
+    stage: "heijo-sento", hour: "昼", season: "夏", mid: [35.8, 2.35], w: 1.7,
+    yaku: [
+      { e: "unagi", at: [35.6, 2.3] }, { e: "yase", at: [36.08, 2.26] }, { e: "oke", at: [35.75, 2.62] }, { e: "naraon", at: [35.35, 2.35] },
+    ],
+  },
 ];
 
 export const dekigotoOf = (id: string): Dekigoto | undefined => DEKIGOTO.find((d) => d.id === id);
@@ -386,7 +464,7 @@ const stageNo = (id: string) => KYOTO_STAGES.findIndex((s) => s.id === id) + 1;
 export const basyoReady = (stage: string, built: number): boolean => stageNo(stage) > 0 && stageNo(stage) <= built;
 
 const JST = 9 * 3600e3;
-/** 冬＝12〜2月。年の初め＝1〜2月（国司の決まる春の除目のころ）。梅のころ＝2月。桜のころ＝4月の前半。春＝3〜5月。葵祭の前＝5月1日〜14日（今の葵祭は5月15日）。日本時間で数える */
+/** 冬＝12〜2月。年の初め＝1〜2月（国司の決まる春の除目のころ）。梅のころ＝2月。桜のころ＝4月の前半。春＝3〜5月。夏＝6〜8月。葵祭の前＝5月1日〜14日（今の葵祭は5月15日）。日本時間で数える */
 export function inSeason(season: Dekigoto["season"], ms: number): boolean {
   if (!season) return true;
   const t = new Date(ms + JST),
@@ -396,13 +474,16 @@ export function inSeason(season: Dekigoto["season"], ms: number): boolean {
   if (season === "梅のころ") return m === 2;
   if (season === "桜のころ") return m === 4 && t.getUTCDate() <= 15;
   if (season === "春") return m >= 3 && m <= 5;
+  if (season === "夏") return m >= 6 && m <= 8;
   return m === 5 && t.getUTCDate() <= 14;
 }
-export type Ima = { built: number; hour: number; rise: number; set: number; ms: number };
+/** どちらの都の話か */
+export const miyakoOf = ({ stage }: { stage: string }): KyotoCapital | undefined => KYOTO_STAGES.find((s) => s.id === stage)?.capital;
+export type Ima = { capital: KyotoCapital; built: number; hour: number; rise: number; set: number; ms: number };
 /** いま町で起きている出来事。昼＝日の出から日の入りまで */
-export function dekigotoNow({ built, hour, rise, set, ms }: Ima): Dekigoto[] {
+export function dekigotoNow({ capital, built, hour, rise, set, ms }: Ima): Dekigoto[] {
   const now = hour >= rise && hour < set ? "昼" : "夜";
-  return DEKIGOTO.filter((d) => basyoReady(d.stage, built) && (!d.hour || d.hour === now) && inSeason(d.season, ms));
+  return DEKIGOTO.filter((d) => miyakoOf(d) === capital && basyoReady(d.stage, built) && (!d.hour || d.hour === now) && inSeason(d.season, ms));
 }
 /** 時刻 t（秒）のときの場所 */
 export function tokoro(y: Yaku, t: number): Pt {

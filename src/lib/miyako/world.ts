@@ -48,7 +48,7 @@ import {
   dairiProgress,
   rectOf,
 } from "./dairi";
-import { BASHO, basyoReady } from "./dekigoto";
+import { BASHO, basyoReady, miyakoOf } from "./dekigoto";
 import { AREBEI, ARE_IE, ARE_MON, HASHI, ITAMON, KEMURI, KUSAMURA, KUZURE, NOBE, TAKAGI, TAKE, TSUKA, TSUYUKUSA, YAMA } from "./dekigotoArt";
 import { HEIJOKYU, kyuProgress, kyuRect, type Kyu } from "./heijokyu";
 import { isOji, sizeOf, zoneFrom, type Home, type Plot } from "./ie";
@@ -703,8 +703,7 @@ export function plotsOf(capital: KyotoCapital): Plot[] {
     // 町で見つける出来事の場所（dekigoto.ts）は空けておく
     .filter(
       ({ x, y }) =>
-        capital !== "平安京" ||
-        !BASHO.some((b) => inR([x, y, x + 1, y + 1], (b.r[0] + b.r[2]) / 2, (b.r[1] + b.r[3]) / 2)),
+        !BASHO.some((b) => miyakoOf(b) === capital && inR([x, y, x + 1, y + 1], (b.r[0] + b.r[2]) / 2, (b.r[1] + b.r[3]) / 2)),
     )
     .sort((a, b) => far(a) - far(b) || b.x - a.x);
   PLOTS.set(capital, out);
@@ -745,7 +744,7 @@ export function makeWorld(st: WorldState): World {
     st.home.x + sizeOf(st.home) > r[0] &&
     st.home.y < r[3] &&
     st.home.y + sizeOf(st.home) > r[1];
-  const basho = st.capital === "平安京" ? BASHO.filter((b) => basyoReady(b.stage, st.built) && !mine(b.r)) : [];
+  const basho = BASHO.filter((b) => miyakoOf(b) === st.capital && basyoReady(b.stage, st.built) && !mine(b.r));
   const cur = (id: string) => NO(id) === st.built + 1;
   const founded = st.built >= cap.first;
   const roadOn = on(cap.road),
@@ -1141,6 +1140,7 @@ export function makeWorld(st: WorldState): World {
     const NIWA: Record<string, string> = {
       mushi: "#efe2bd", ki: "#dccf9c", nakagawa: "#efe2bd", tsuiji: "#e2d3a4",
       haiin: "#bfc08a", sanjo: "#efe2bd", jimoku: "#efe2bd", kobai: "#e6dcb0", rokujo: "#e9dcb0",
+      kasuga: "#dccf9c", kasugano: "#cdd292", saho: "#efe2bd", nishiichi: "#efdfb9",
     };
     /** 北と西だけの塀（庭の場面を隠さない） */
     const oku = ([x0, y0, x1, y1]: Rect) => {
@@ -1274,6 +1274,25 @@ export function makeWorld(st: WorldState): World {
         oku(b.r);
         add(x, y0 + 0.36, H(1.3, 0.36, { wz: 10, rh: 12, pz: 4, ...HIWA }));
         add(x0 + 0.12, y0 + 0.3, TREE.m);
+      }
+      if (b.id === "kasuga") {
+        add(x0 + 0.9, y0 + 0.05, TREE.m);
+        add(x0 - 0.1, y0 + 0.5, TREE.k);
+        add(x1 + 0.35, y0 + 0.5, ["h3", [-26, -30, 26, 16], () => house(3)]);
+      }
+      if (b.id === "sarusawa") {
+        ground.push({ r: b.r, pond: 1 });
+        for (const [u, v] of [[0.3, -0.1], [1, -0.12], [1.6, -0.1], [2.05, 0.3]]) add(x0 + u, y0 + v, TREE.y);
+      }
+      if (b.id === "kasugano") {
+        for (const [u, v] of [[0.3, 0.4], [1.2, 0.2], [2.5, 0.3], [2.7, 1.5], [0.3, 1.9], [1.5, 2.4], [2.4, 2.3], [0.7, 1.2]]) add(x0 + u, y0 + v, KUSAMURA);
+        add(x0 + 0.1, y0 + 0.1, TREE.m);
+        add(x1 - 0.1, y0 + 0.2, TREE.k);
+      }
+      if (b.id === "saho") {
+        oku(b.r);
+        add(x, y0 + 0.3, H(0.62, 0.3, { wz: 9, rh: 10, pz: 3, ...HIWA }));
+        add(x0 + 0.1, y0 + 0.4, TREE.k);
       }
       // 葬送の地（草の野。鳥辺野は東山のふもとで煙、蓮台野は船岡山の西で塚、化野は露のおりた草）
       if (b.no) {
@@ -1483,7 +1502,7 @@ export function makeWorld(st: WorldState): World {
           : R() < 0.4 || bloom(x, y)
             ? TREE.s
             : TREE.w;
-    if (!basho.some((b) => inR(b.r, x, y, 0.5))) add(x, y, t);
+    if (!basho.some((b) => inR(b.r, x, y, 0.5) || (b.aki && inR(b.aki, x, y, 0.2)))) add(x, y, t);
   }
   let k = 0;
   const ring = (x: number, y: number) => {

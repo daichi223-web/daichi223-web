@@ -3,7 +3,7 @@ import { pickHomeCohort, readKyotoSeen, writeKyotoSeen } from "@/lib/ranking";
 import { CAPS, DRAWN_STAGE_IDS, SITES, kamoAt, makeWorld, plotsFor } from "@/lib/miyako/world";
 import { isOji } from "@/lib/miyako/ie";
 import { HEIJOKYU, kyuRect } from "@/lib/miyako/heijokyu";
-import { BASHO } from "@/lib/miyako/dekigoto";
+import { BASHO, miyakoOf } from "@/lib/miyako/dekigoto";
 import { GUIDES } from "@/lib/miyako/guide";
 import { DAIRI, DAIRI_R, INNER, WATARI, dairiAt, dairiProgress, rectOf } from "@/lib/miyako/dairi";
 import { hourJst, jikoku, sunHours, sunrises, workDone } from "@/lib/jikoku";
@@ -146,7 +146,7 @@ describe("名所の説明", () => {
     const want = new Set([
       ...SITES.map((s) => `${s.cap} ${s.name}`),
       ...DAIRI.map((b) => `平安京 ${b.name}`),
-      "平城京 朱雀大路", "平安京 朱雀大路", ...BASHO.flatMap((b) => (b.name ? [`平安京 ${b.name}`] : [])), "平城京 平城京", "平安京 平安京",
+      "平城京 朱雀大路", "平安京 朱雀大路", ...BASHO.flatMap((b) => (b.name ? [`${miyakoOf(b)} ${b.name}`] : [])), "平城京 平城京", "平安京 平安京",
     ]);
     expect(Object.keys(GUIDES).sort()).toEqual([...want].sort());
   });

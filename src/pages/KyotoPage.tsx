@@ -45,7 +45,7 @@ import { hourJst, jikoku, sunHours, sunrises } from "@/lib/jikoku";
 import { MiyakoScene, drawDekigoto, drawSite, type Clock } from "@/lib/miyako/scene";
 import { guideOf } from "@/lib/miyako/guide";
 import { DAIRI, dairiProgress } from "@/lib/miyako/dairi";
-import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
+import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
 import { getPublishedSlugs } from "@/lib/textPublications";
 import {
   CAPS,
@@ -269,10 +269,11 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       : { capital: nowCapital, built: view.built, wood, men, stock, home, tera };
   }, [back, nowCapital, view.built, wood, men, stock, plot, picking, tier, teraMode, myTera, teraTier]);
 
-  const heian = capital === "平安京" && founded;
+  // 町の出来事は今の都で見つける。平安京へ移ったあとは、あゆみで戻った平城京でも見つけられる
+  const machi = founded && !picking && (!old || (!playing && capital !== nowCapital));
   const okiteiru = useMemo(
-    () => (heian && !old && !picking ? dekigotoNow({ built: view.built, hour, rise, set, ms: nowMs }) : []),
-    [heian, old, picking, view.built, hour, rise, set, nowMs],
+    () => (machi ? dekigotoNow({ capital, built: back ?? view.built, hour, rise, set, ms: nowMs }) : []),
+    [machi, capital, back, view.built, hour, rise, set, nowMs],
   );
   const onDeki = useRef((_: string) => {});
   onDeki.current = (id) => {
@@ -300,7 +301,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     return () => {
       scene.current = null;
       s.destroy();
-      zukanWorld = null; // 絵の控えも捨てたので、図鑑の町は次に開いたとき作り直す
+      zukanWorld.clear(); // 絵の控えも捨てたので、図鑑の町は次に開いたとき作り直す
     };
   }, []);
   useEffect(() => {
@@ -455,7 +456,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
           className="rounded-md border-2 border-rw-paper shadow pointer-events-none"
           style={{ width: 112, height: 66 }}
         />
-        {heian && !old && !picking && (
+        {machi && (
           <button
             type="button"
             onClick={() => setZukan(true)}
@@ -775,14 +776,17 @@ function Bar({
   );
 }
 
-/** 図鑑の絵の町（平安京がぜんぶできた姿）。1度作って使い回す */
-let zukanWorld: ReturnType<typeof makeWorld> | null = null;
+/** 図鑑の絵の町（都がぜんぶできた姿）。都ごとに1度作って使い回す */
+const zukanWorld = new Map<KyotoCapital, ReturnType<typeof makeWorld>>();
+const MIYAKO: readonly KyotoCapital[] = ["平城京", "平安京"];
 function DekigotoPic({ e, className }: { e: Dekigoto; className: string }) {
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     if (!cv.current) return;
-    zukanWorld ??= makeWorld({ capital: "平安京", built: KYOTO_STAGES.length, wood: 0, men: 0, stock: 0 });
-    drawDekigoto(cv.current, e, zukanWorld);
+    const capital = miyakoOf(e) ?? "平安京";
+    const w = zukanWorld.get(capital) ?? makeWorld({ capital, built: CAPS[capital].last, wood: 0, men: 0, stock: 0 });
+    zukanWorld.set(capital, w);
+    drawDekigoto(cv.current, e, w);
   }, [e]);
   return <canvas ref={cv} role="img" aria-label={e.miru} className={className} />;
 }
@@ -905,8 +909,18 @@ function ZukanSheet({
             空いたますの「いつ・どこ」を手がかりに、地図を大きくして町を探す。出来事を押すと、ここに入る。
           </p>
         )}
-        <ul className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {DEKIGOTO.map((e) =>
+        {MIYAKO.map((c) => {
+          const all = DEKIGOTO.filter((e) => miyakoOf(e) === c);
+          return (
+        <section key={c} className="mt-3">
+          <h3 className="text-[14px] font-black" style={SERIF}>
+            {c}　{all.filter((e) => found.includes(e.id)).length}/{all.length}
+          </h3>
+          {c === "平城京" && built > CAPS[c].last && all.some((e) => !found.includes(e.id)) && (
+            <p className="text-[12px] leading-relaxed text-rw-ink-soft">「あゆみを見る」で平城京へ戻ると見つかる。</p>
+          )}
+        <ul className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {all.map((e) =>
             found.includes(e.id) ? (
               <li key={e.id}>
                 <button
@@ -937,6 +951,9 @@ function ZukanSheet({
             ),
           )}
         </ul>
+        </section>
+          );
+        })}
       </div>
     </Overlay>
   );

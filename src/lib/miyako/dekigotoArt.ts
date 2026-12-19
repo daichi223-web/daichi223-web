@@ -49,7 +49,9 @@ const curve = (p: readonly Pt[], fill: string, st: string | null = INK, lw = 0.6
 type Hito = {
   kinu: string;
   kami?: string;
-  kaburi?: "eboshi" | "kanmuri";
+  kaburi?: "eboshi" | "kanmuri" | "tokin";
+  /** 結い上げた髪（奈良の女の人） */
+  mage?: boolean;
   hige?: boolean;
   warai?: boolean;
   nagagami?: boolean;
@@ -60,6 +62,11 @@ type Hito = {
 const KAO = "#fbeedb",
   KURO = "#33291f",
   KAGE = "rgba(60,45,30,.2)";
+/** 奈良の役人の頭巾 */
+function kaburiTokin(y = 0) {
+  curve([[-3, -14 + y], [-2.8, -17.2 + y], [0, -18.6 + y], [2.8, -17.2 + y], [3, -14 + y], [0, -14.8 + y]], KURO, null);
+  for (const u of [1.6, 2.4]) path([[u, -15 + y], [u + 2.6, -12.6 + y]], KURO, 0.8);
+}
 function hito(o: Hito) {
   if (!o.ukabu) oval(0, 0.4, 5, 2, KAGE);
   if (o.nagagami) curve([[-4, -15], [4, -15], [5, -2], [0, -0.5], [-5, -2]], KURO, null);
@@ -80,7 +87,13 @@ function hito(o: Hito) {
   }
   if (o.hige) curve([[-1.4, -10.9], [1.4, -10.9], [0.7, -6.6], [-0.7, -6.6]], "#f4f0e6", "rgba(91,70,54,.6)", 0.35);
   if (o.kami) for (const s of [-1, 1]) oval(s * 2.5, -13.6, 0.9, 1.6, o.kami);
+  if (o.mage) {
+    curve([[-3, -12.4], [-2.8, -16], [0, -16.8], [2.8, -16], [3, -12.4], [1.6, -14.6], [-1.6, -14.6]], KURO, null);
+    oval(0, -18, 2, 1.9, KURO);
+    path([[-4.6, -3], [-3, -9], [0, -8], [3, -9], [4.6, -3]], "#f7e3b0", 1);
+  }
   if (!o.kaburi) return;
+  if (o.kaburi === "tokin") return kaburiTokin();
   const t = o.kaburi === "kanmuri";
   poly([[-2.4, -14.6], [-1.7, t ? -18 : -20.6], [1.5, t ? -17.6 : -20], [2.4, -14.6]], KURO, null);
   if (t) path([[1.4, -17], [4.4, -18.6], [5, -15]], KURO, 0.9);
@@ -565,6 +578,177 @@ function sakura() {
   for (const [x, y] of [[-9, -6], [6, -9], [11, -3], [-4, -2], [3, -1], [-13, -1]]) oval(x, y, 0.9, 0.6, "#f3bcc8");
 }
 
+// ---- 平城京の出来事の人や物（2026-12-19） ----
+/** 着物のしのぶずりの乱れ模様をつけた、初冠の男。のぞきこむ */
+function shinobu() {
+  hito({ kinu: "#efe6d0", kaburi: "eboshi" });
+  for (const [x, y] of [[-2.6, -2.4], [2.4, -3], [-1.4, -6], [1.8, -6.8]] as const) curve([[x - 1.4, y], [x, y - 1.1], [x + 1.5, y], [x, y + 1]], "#7d5a94", null);
+  path([[-3.8, -1], [-1.8, -4.6], [-2, -8]], "#7d5a94", 0.6);
+  ude("#efe6d0", [-2, -9], [-5.6, -11.6]);
+}
+/** 里の家の縁にすわる姉妹 */
+function harakara() {
+  const S = (u: number, z: number): Pt => P(u, -0.2, z);
+  box(-0.42, -0.24, 0.42, 0.2, 0, 5, "#c99a62", "#a97b49", "#dcb883");
+  poly([S(-0.42, 5), S(0.42, 5), S(0.42, 28), S(-0.42, 28)], "#f1dfb2", INK, 0.6);
+  for (const [a, b] of [[-0.42, -0.2], [0.24, 0.42]] as const) {
+    poly([S(a, 7), S(b, 7), S(b, 27), S(a, 27)], "#a9b46c", INK, 0.5);
+    for (let z = 9; z < 27; z += 1.8) line(S(a, z), S(b, z), "rgba(70,84,36,.5)", 0.45);
+  }
+  for (const u of [-0.42, -0.2, 0.24, 0.42]) line(S(u, 5), S(u, 28), C.ki, 1.6);
+  oku(P(-0.13, 0, 5), 1.05, () => suwaru("#b65577", "kami"));
+  oku(P(0.17, 0.02, 5), 1.05, () => suwaru("#8fa653", "kami"));
+}
+/** 柴の垣根 */
+function kakine() {
+  for (let i = 0; i <= 14; i++) {
+    const [x, y] = P(-0.3 + (i * 0.6) / 14, 0);
+    line([x, y + 0.5], [x + (i % 3) - 1, y - 11 - (i % 4)], i % 2 ? "#8a6a42" : "#a5834f", 1.9);
+  }
+  for (const z of [4, 9]) line(P(-0.31, 0, z), P(0.31, 0, z), "#5f4630", 1.1);
+}
+/** 奈良の帝と、さしかける絹の傘 */
+function mikado() {
+  line([6, 0], [4.4, -31], "#6b3d22", 1.4);
+  zurasu(8, 0.6, () => hito({ kinu: "#7c8b57", kaburi: "tokin" }));
+  ude("#7c8b57", [6, -8.6], [5.4, -13]);
+  hito({ kinu: "#b5763c", kaburi: "kanmuri" });
+  path([[-3, -5.4], [0, -4], [3, -5.4]], "#f4d58a", 1);
+  poly([[-8, -27], [-6.6, -30.4], [4, -33], [14, -30.4], [15.4, -27]], "#7d4a7e", INK, 0.6);
+  for (const x of [-8, -3.4, 1.2, 5.8, 10.6, 15.4]) line([x, -27], [x, -23.6], "#d9a441", 1.1);
+}
+/** 歌を書いた紙をひろげる人 */
+function yomite() {
+  hito({ kinu: "#f2ead6", kami: "#f4f0e6", kaburi: "tokin", hige: true });
+  ude("#f2ead6", [-2, -8.6], [-5.4, -7.4]);
+  ude("#f2ead6", [2, -8.6], [5.4, -7.4]);
+  poly([[-5.6, -8.6], [5.6, -8.6], [5.6, -4], [-5.6, -4]], "#fffdf6", INK, 0.5);
+  for (const x of [-3.6, -1.2, 1.2, 3.6]) line([x, -7.8], [x, -4.8], "#7c7368", 0.5);
+}
+/** 池の水草。髪に見立てて歌によまれた */
+function tamamo() {
+  for (const r of [13, 8.6]) {
+    g.beginPath();
+    g.ellipse(0, 0, r, r * 0.42, 0, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(255,255,255,.75)";
+    g.lineWidth = 0.8;
+    g.stroke();
+  }
+  for (let i = 0; i < 6; i++) path([[-6 + i * 1.6, -1.4 + (i % 2)], [-2 + i * 1.5, 0.4 - (i % 3) * 0.6], [1 + i * 1.5, 1.6 - (i % 2)]], i % 2 ? "#3f6b4a" : "#5c8a58", 1);
+}
+/** 「竜」の立て札 */
+function fuda() {
+  oval(0, 0.6, 5, 1.8, KAGE);
+  line([0, 0], [0, -14], "#6b4a32", 2);
+  poly([[-7, -27], [0, -30], [7, -27], [7, -12], [-7, -12]], "#e9cf9d", INK, 0.7);
+  g.fillStyle = KURO;
+  g.font = '700 11px "Yu Mincho","Hiragino Mincho ProN",serif';
+  g.textAlign = "center";
+  g.fillText("竜", 0, -16);
+  g.textAlign = "start";
+}
+/** 頭を布で包んで見に来た、鼻の大きな恵印 */
+function hanazo() {
+  hito({ kinu: "#4f4a52", kesa: true });
+  curve([[-3.6, -10.6], [-3.8, -15.4], [0, -17.6], [3.8, -15.4], [3.6, -10.6], [2.2, -14.6], [-2.2, -14.6]], "#f2ead6");
+  oval(0, -12.1, 1.35, 1.25, "#e0614c", "#a8443a", 0.4);
+  oval(-0.4, -12.5, 0.4, 0.3, "#f6b3a4");
+  line([-0.8, -10.4], [0.8, -10.4], INK, 0.5);
+}
+/** 鯖を入れた籠を杖でかつぐ老人 */
+function sabauri() {
+  hito({ kinu: "#8a8f6a", kami: "#f4f0e6", hige: true });
+  path([[-9, -5.4], [9.6, -13]], "#6b4a32", 1.5);
+  ude("#8a8f6a", [-2, -8.8], [-5.6, -6.8]);
+  for (const x of [5.4, 13]) line([9.2, -12.8], [x, -6.4], "#8a6240", 0.6);
+  curve([[4, -6.6], [14.4, -6.6], [13, 0.4], [5.4, 0.4]], "#c9a25f");
+  for (const [x, y] of [[6.6, -8], [9.6, -9], [12, -7.8]] as const) {
+    curve([[x - 3, y], [x, y - 1.8], [x + 2.6, y], [x, y + 1.6]], "#5f87a8");
+    poly([[x + 2.2, y], [x + 4, y - 1.6], [x + 4, y + 1.4]], "#4a6f8e", INK, 0.3);
+    oval(x - 1.7, y - 0.3, 0.4, 0.4, KURO);
+  }
+}
+/** 呼びとめる使い */
+function yobu() {
+  hito({ kinu: "#3f6f8f", kaburi: "tokin" });
+  ude("#3f6f8f", [2, -9], [8, -12.6]);
+}
+/** 反物を売る人と、台に積んだ絹 */
+function kinuuri() {
+  box(-0.16, -0.12, 0.2, 0.14, 0, 4, "#a97b49", "#8a6240", "#cfa871");
+  const c = ["#c9566e", "#e9b64f", "#6f9a8c", "#f2ead6", "#7a5a86"];
+  c.forEach((k, i) => {
+    const [x, y] = P(-0.1 + (i % 3) * 0.12, i < 3 ? 0.02 : -0.04, i < 3 ? 4 : 8);
+    box(0, 0, 0.01, 0.01, 0, 0, k, k);
+    poly([[x - 5, y - 1], [x + 4, y + 2.4], [x + 4, y - 1.6], [x - 5, y - 5]], k, INK, 0.5);
+    oval(x + 4, y + 0.4, 1.4, 2, k, INK, 0.5);
+  });
+  zurasu(12, -6, () => hito({ kinu: "#a8683f", kaburi: "tokin", warai: true }));
+}
+/** 買った絹をひろげて、しょんぼりする人 */
+function shonbori() {
+  suwaru("#7f9aa8", "motodori");
+  path([[-1.4, -9], [0, -9.5], [1.4, -9]], INK, 0.6);
+  oval(4.2, -12.4, 0.8, 1.3, "#8fc3dc", INK, 0.3);
+  poly([[-9, -4.4], [8.6, -4.4], [11, 2.6], [-11.4, 2.6]], "#e8d9ea", INK, 0.6);
+  for (const x of [-5.6, -0.4, 5]) line([x, -4.2], [x * 1.22, 2.4], "#c3abc9", 0.6);
+  for (const [x, y, r] of [[-4, -0.6, 1.5], [3.4, 0.6, 1.8], [6.6, -2.4, 1]] as const) oval(x, y, r, r * 0.6, "#8d7a5c", INK, 0.4);
+  ude("#7f9aa8", [-3, -5.4], [-7.4, -4]);
+  ude("#7f9aa8", [3, -5.4], [7, -4]);
+}
+/** 杖で毬を打つ人 */
+function dakyu(kinu: string, s: 1 | -1) {
+  oval(0, 0.4, 5, 2, KAGE);
+  for (const [c, w] of [[INK, 3.2], ["#f3e2c4", 2.2]] as const) {
+    line([-s * 2, -3], [-s * 4, 0], c, w);
+    line([s * 2, -3], [s * 3.4, 0], c, w);
+  }
+  zurasu(0, -2, () => hito({ kinu, kaburi: "tokin", ukabu: true }));
+  path([[s * 3.4, -10], [s * 10, -1.6], [s * 13, -2.6]], "#6b3d22", 1.6);
+  ude(kinu, [s * 1.6, -10.6], [s * 5, -8]);
+  ude(kinu, [-s * 1.6, -10.6], [s * 3.6, -9.6]);
+}
+function tama() {
+  oval(0, 0, 3, 1.2, KAGE);
+  oval(0, -2.6, 2.6, 2.6, "#c8402a", INK, 0.6);
+  path([[-2.3, -3], [0, -1.8], [2.3, -3]], "#f7e3b0", 0.7);
+}
+/** 黒い雲と雷。k＝1 のとき光る */
+function raiun(k: number) {
+  if (k) path([[4, -52], [-2, -40], [3, -39], [-5, -24]], "#ffe27a", 2.4);
+  for (const [x, y, r] of [[-24, -58, 12], [-8, -64, 15], [11, -62, 15], [27, -57, 11], [0, -55, 14]] as const) oval(x, y, r, r * 0.62, k ? "#6d7180" : "#5a5e6c");
+  for (const [x, y, r] of [[-12, -67, 8], [9, -67, 9]] as const) oval(x, y, r, r * 0.5, k ? "#9fa3b2" : "#7a7e8c");
+}
+/** 鰻をさし出して笑う家持 */
+function unagi() {
+  hito({ kinu: "#93453d", kaburi: "tokin", warai: true });
+  ude("#93453d", [2, -9], [7, -8.6]);
+  curve([[4.4, -8.6], [15.6, -8.6], [13.8, -5.2], [6.2, -5.2]], "#a8744a");
+  for (const [c, w] of [[INK, 3], ["#4b5a4e", 2.1]] as const) path([[6, -9], [8.4, -11.4], [11, -9.2], [13.4, -11.6], [16.4, -9.6]], c, w);
+  oval(16.6, -9.8, 1.5, 1.2, "#4b5a4e", INK, 0.4);
+  oval(17, -10.1, 0.35, 0.35, "#fff");
+}
+/** やせた石麻呂 */
+function yase() {
+  oval(0, 0.4, 3.6, 1.6, KAGE);
+  poly([[-3, 0], [-1.3, -10.4], [1.3, -10.4], [3, 0]], "#8fa3a8", INK, 0.6);
+  line([0, -10], [0, -0.4], "rgba(255,255,255,.55)", 0.8);
+  for (const s of [-1, 1]) path([[s * 1, -9.4], [s * 3.6, -6], [s * 2.4, -3.6]], "#f7e0c4", 1);
+  oval(0, -13.4, 2, 3.1, "#f5e3cb", INK);
+  for (const s of [-1, 1]) {
+    line([s * 0.4, -13.6], [s * 1.2, -13.5], INK, 0.6);
+    path([[s * 1.5, -12.6], [s * 0.9, -11.8]], "#c9a27c", 0.5);
+  }
+  kaburiTokin(-1);
+}
+/** 鰻の入った桶 */
+function oke() {
+  oval(0, 1, 8, 2.8, KAGE);
+  curve([[-7, -5], [7, -5], [6, 1.6], [-6, 1.6]], "#b98a55");
+  oval(0, -5, 6.8, 2.3, "#7fb0c4", INK, 0.6);
+  for (const y of [-5.4, -4.4]) path([[-4.4, y], [-1.6, y - 0.8], [1.2, y + 0.6], [4.4, y - 0.4]], "#4b5a4e", 1.1);
+}
+
 function wa(y: number, col = "#6b4632") {
   const R = 0.14,
     at = (a: number, r: number): Pt => P(r * R * Math.cos(a), y, 8 + r * R * 50 * Math.sin(a)),
@@ -636,6 +820,7 @@ type E1 = readonly [Rect, () => void];
 const HB: Rect = [-9, -24, 9, 5],
   KB: Rect = [-24, -42, 32, 19];
 const hitoE = (o: Hito): E1 => [HB, () => hito(o)];
+const hitoLike = (fn: () => void): E1 => [HB, fn];
 const E = {
   okina: hitoE({ kinu: "#8b8172", kami: "#f4f0e6", kaburi: "eboshi", hige: true, warai: true }),
   okina2: hitoE({ kinu: "#6f7f6a", kami: "#f4f0e6", kaburi: "eboshi", hige: true, warai: true }),
@@ -676,6 +861,29 @@ const E = {
   motosuke: [[-10, -24, 11, 5], motosuke] as E1,
   hirou: [[-13, -24, 9, 5], hirou] as E1,
   hikari: [[-28, -36, 28, 20], hikari] as E1,
+  shinobu: [[-9, -24, 9, 5], shinobu] as E1,
+  harakara: [[-34, -48, 34, 28], harakara] as E1,
+  kakine: [[-20, -24, 20, 10], kakine] as E1,
+  mikado: [[-12, -36, 20, 5], mikado] as E1,
+  yomite: [[-10, -24, 10, 5], yomite] as E1,
+  tamamo: [[-15, -8, 15, 8], tamamo] as E1,
+  fuda: [[-9, -32, 9, 4], fuda] as E1,
+  hanazo: hitoLike(hanazo),
+  sabauri: [[-11, -24, 18, 5], sabauri] as E1,
+  yobu: [[-9, -24, 11, 5], yobu] as E1,
+  kinuuri: [[-20, -34, 24, 14], kinuuri] as E1,
+  shonbori: [[-14, -22, 14, 5], shonbori] as E1,
+  dakyu: [[-9, -28, 16, 5], () => dakyu("#b65560", 1)] as E1,
+  dakyu2: [[-16, -28, 9, 5], () => dakyu("#3f6f8f", -1)] as E1,
+  tama: [[-5, -8, 5, 3], tama] as E1,
+  unagi: [[-9, -24, 20, 5], unagi] as E1,
+  yase: hitoLike(yase),
+  oke: [[-10, -10, 10, 5], oke] as E1,
+  nara: hitoE({ kinu: "#3f6f8f", kaburi: "tokin" }),
+  nara2: hitoE({ kinu: "#93453d", kaburi: "tokin" }),
+  nara3: hitoE({ kinu: "#6f8f5a", kaburi: "tokin" }),
+  naraon: hitoE({ kinu: "#c9566e", mage: true }),
+  naraon2: hitoE({ kinu: "#e0a94a", mage: true }),
   koniwa: [[-60, -48, 60, 32], koniwa] as E1,
   utaawase: [[-56, -50, 56, 32], utaawase] as E1,
   misu: [[-40, -56, 44, 26], misu] as E1,
@@ -685,7 +893,7 @@ const E = {
   ajiro: [KB, () => kuruma(true)] as E1,
   birouge: [KB, () => kuruma(false)] as E1,
 };
-export type Sugata = keyof typeof E | "onna" | "onna2" | "otoko" | "warawa" | "ushiguruma" | "inuo" | "honoo" | "nimochi" | "yurameku" | "ayakashi" | "mari";
+export type Sugata = keyof typeof E | "onna" | "onna2" | "otoko" | "warawa" | "ushiguruma" | "inuo" | "honoo" | "nimochi" | "yurameku" | "ayakashi" | "mari" | "raiun";
 
 const made = (key: string, b: Rect, fn: () => void): Sprite =>
   spr(
@@ -720,6 +928,10 @@ export function sugataSprite(e: Sugata, t = 0): Sprite {
     case "yurameku": {
       const k = [0, 0, 0, 1, 2, 3, 3, 2][Math.floor(t * 1.6) % 8];
       return made(`yurameku${k}`, [-30, -44, 30, 14], () => tomoshi([1, 0.7, 0.4, 0.12][k]));
+    }
+    case "raiun": {
+      const k = t === 0 || Math.floor(t * 3) % 7 === 0 ? 1 : 0;
+      return made(`raiun${k}`, [-42, -78, 42, -20], () => raiun(k));
     }
     case "mari": {
       const k = [17, 16, 12, 6, 1, 6, 12, 16][Math.floor(t * 7) % 8];
