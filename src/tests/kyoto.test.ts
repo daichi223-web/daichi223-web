@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { pickHomeCohort, readKyotoSeen, writeKyotoSeen } from "@/lib/ranking";
-import { CAPS, DRAWN_STAGE_IDS, SITES, kamoAt } from "@/lib/miyako/world";
+import { CAPS, DRAWN_STAGE_IDS, SITES, kamoAt, makeWorld, plotsFor } from "@/lib/miyako/world";
+import { isOji } from "@/lib/miyako/ie";
 import { HEIJOKYU, kyuRect } from "@/lib/miyako/heijokyu";
 import { BASHO } from "@/lib/miyako/dekigoto";
 import { GUIDES } from "@/lib/miyako/guide";
@@ -312,6 +313,29 @@ describe("都の地図の進み", () => {
     const [a, b, c, d] = r("化野");
     expect(c).toBeLessThan(0);
     expect(Math.abs(Math.atan2((b + d) / 2 - 4, 16 - (a + c) / 2) - Math.atan2(-1.6 - 4, 16 + 34.9))).toBeLessThan(0.1);
+  });
+  it("牛車は大路だけを通る。自分の大きな家（2×2町）の中は、人も牛車も通らない", () => {
+    // 絵は描かない（テストの環境に canvas が無いので、何もしない物を渡す）
+    const g: unknown = new Proxy(() => g, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : g), set: () => true });
+    vi.stubGlobal("document", { createElement: () => ({ getContext: () => g }) });
+    for (const [capital, built] of [["平城京", 13], ["平安京", 32]] as const) {
+      const st = { capital, built, wood: 0, men: 0, stock: 0 };
+      const walks = (w: ReturnType<typeof makeWorld>) => w.items.flatMap((i) => (i.walk && !i.walk.once ? [{ ox: i.ox, ...i.walk }] : []));
+      const ox = walks(makeWorld(st)).filter((w) => w.ox);
+      expect(ox.length, capital).toBeGreaterThan(2);
+      for (const { a, b } of ox) expect(isOji(a[0] === b[0] ? a[0] : a[1]), `${capital} ${a}→${b}`).toBe(true);
+      const lot = plotsFor(capital, 21, true)[0];
+      const home = { x: lot.x, y: lot.y, tier: 5, big: true } as NonNullable<Parameters<typeof makeWorld>[0]["home"]>;
+      for (const { a, b } of walks(makeWorld({ ...st, home }))) {
+        const inside = Array.from({ length: 41 }, (_, k) => k / 40).some((k) => {
+          const x = a[0] + (b[0] - a[0]) * k,
+            y = a[1] + (b[1] - a[1]) * k;
+          return x > lot.x + 0.1 && x < lot.x + 1.9 && y > lot.y + 0.1 && y < lot.y + 1.9;
+        });
+        expect(inside, `${capital} ${a}→${b}`).toBe(false);
+      }
+    }
+    vi.unstubAllGlobals();
   });
   it("土御門殿は東京極大路の西の京内、法成寺はその東の京外で、碑（32.7, 2.1）は法成寺の南西の角のそば", () => {
     const r = (n: string) => SITES.find((s) => s.cap === "平安京" && s.name === n)!.r;

@@ -58,6 +58,8 @@ const DEKI_PX = 36;
 /** どの建物よりも手前（Dekigoto の mae） */
 const MAE = 1000;
 /** 人の絵の大きさ */
+/** 町を行く牛車の大きさ */
+const GISSHA = 0.95;
 const HITO = 1.3;
 /** 敷地を外しても、この近さなら押したことにする（px） */
 const NEAR_PX = 24;
@@ -535,6 +537,8 @@ export class MiyakoScene {
         sy: number;
         dy: number;
         id?: string;
+        /** 牛車の通る道（hz＝東西の道、at＝その y か x）。車は長いので、家との前後は道のどちら側かで決める */
+        michi?: { hz: boolean; at: number };
       }[] = [];
       for (const e of this.deki)
         for (const [k, y] of e.yaku.entries()) {
@@ -579,9 +583,10 @@ export class MiyakoScene {
               d,
               p,
               sp: gisshaSprite(),
-              sx: m.flip ? 1.2 : -1.2,
-              sy: 1.2,
+              sx: m.flip ? GISSHA : -GISSHA,
+              sy: GISSHA,
               dy: 0,
+              michi: i.walk && (i.walk.a[1] === i.walk.b[1] ? { hz: true, at: m.y } : { hz: false, at: m.x }),
             });
           else
             who.push({
@@ -595,23 +600,27 @@ export class MiyakoScene {
         }
       }
       who.sort((a, c) => a.d - c.d);
-      for (const { d, p, sp, sx, sy, dy, id } of who) {
+      for (const { d, p, sp, sx, sy, dy, id, michi } of who) {
         const [x0, x1] = [sp.b[0] * sx, sp.b[2] * sx].sort((a, c) => a - c);
+        // 牛車は、横から見た絵を道の向き（東西の道は右下がり、南北の道は右上がり）に傾ける
+        const k = michi ? (michi.hz ? 0.5 : -0.5) : 0;
         const R: Rect = [
           p[0] + x0,
-          p[1] - dy + sp.b[1] * sy,
+          p[1] - dy + sp.b[1] * sy + Math.min(x0 * k, x1 * k),
           p[0] + x1,
-          p[1] - dy + sp.b[3] * sy,
+          p[1] - dy + sp.b[3] * sy + Math.max(x0 * k, x1 * k),
         ];
         if (R[2] < l || R[0] > r || R[3] < t || R[1] > b) continue;
         if (id) this.dekiAt.push({ id, r: R });
         g.save();
         g.translate(p[0], p[1] - dy);
+        if (k) g.transform(1, k, 0, 1, 0, 0);
         g.scale(sx, sy);
         put(sp, 0, 0);
         g.restore();
         const front = this.seen.filter((i) => {
-          if (i.d <= d || !i.p || !i.s) return false;
+          if (!i.p || !i.s) return false;
+          if (michi ? inv(i.p[0], i.p[1])[michi.hz ? 1 : 0] <= michi.at : i.d <= d) return false;
           const up = i.rise === undefined ? 0 : 60; // 骨組みは絵より上に出る
           return (
             i.p[0] + i.s.b[0] < R[2] &&

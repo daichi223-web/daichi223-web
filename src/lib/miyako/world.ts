@@ -628,18 +628,20 @@ function townPlan(capital: KyotoCapital): { cells: Cell[]; folk: Folk[] } {
   cells.sort((p, q) => p.o - q.o);
   const folk: Folk[] = [];
   // 町の人：家の並び順に受け持ち、そこまで町が広がると現れる。名所と宮の中・池は通らない
-  const blocked = (X: number, Y: number) =>
+  const blocked = (X: number, Y: number, ox: boolean) =>
     sites.some(
       (s) =>
         (!s.fest && inR(s.r, X, Y, 0.05)) ||
-        (s.palace ?? []).some((p) => inR(p, X, Y, -0.02)),
+        (s.palace ?? []).some((p) => inR(p, X, Y, ox ? 0.1 : -0.02)), // 牛車は、塀に掛かる塀ぎわも通らない
     );
   for (let i = 0; i < FOLK; i++) {
     const R = mul(1000 + i * 7);
     const k = Math.trunc(((i + R()) / FOLK) * cells.length);
     const c = cells[k],
       hz = R() < 0.5,
-      big = R() < 0.5;
+      // 牛車は小路より幅があるので、大路だけを通る
+      ox = i % 29 === 0,
+      big = R() < 0.5 || ox;
     const rd = (k: number) => (big ? Math.round(k / 4) * 4 : Math.round(k));
     const x = hz ? c.x : rd(c.x),
       y = hz ? rd(c.y) : c.y,
@@ -657,7 +659,7 @@ function townPlan(capital: KyotoCapital): { cells: Cell[]; folk: Folk[] } {
       hz ? [p0 + (p1 - p0) * k, y] : [x, p0 + (p1 - p0) * k];
     if (
       Array.from({ length: 13 }, (_, k) => at(k / 12)).some((q) =>
-        blocked(q[0], q[1]),
+        blocked(q[0], q[1], ox),
       )
     )
       continue;
@@ -666,7 +668,7 @@ function townPlan(capital: KyotoCapital): { cells: Cell[]; folk: Folk[] } {
       item: {
         d: 99,
         walk: { a: at(0), b: at(1), t, v, out },
-        ox: i % 29 === 0,
+        ox,
         kind: [1, 2, 3, 1, 5, 3][i % 6],
         col: i,
       },
@@ -1297,7 +1299,14 @@ export function makeWorld(st: WorldState): World {
     }
 
     // 町の人は、受け持つ家の所まで町が広がると現れる
-    for (const w of folk) if (w.at < n) items.push(w.item);
+    // 大きな家（2×2町）は小路をふさぐので、その中を通る人は出さない
+    const through = ({ a, b }: Walk) =>
+      !!home &&
+      Math.max(a[0], b[0]) > home.x + 0.05 &&
+      Math.min(a[0], b[0]) < home.x + sizeOf(home) - 0.05 &&
+      Math.max(a[1], b[1]) > home.y + 0.05 &&
+      Math.min(a[1], b[1]) < home.y + sizeOf(home) - 0.05;
+    for (const w of folk) if (w.at < n && !(w.item.walk && through(w.item.walk))) items.push(w.item);
   } else {
     // 遷都の前：野と川、都の来る所は金の雲
     focus = [16, 17];
