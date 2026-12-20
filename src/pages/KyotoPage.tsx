@@ -45,7 +45,10 @@ import { hourJst, jikoku, sunHours, sunrises } from "@/lib/jikoku";
 import { MiyakoScene, drawDekigoto, drawSite, type Clock } from "@/lib/miyako/scene";
 import { guideOf } from "@/lib/miyako/guide";
 import { DAIRI, dairiProgress } from "@/lib/miyako/dairi";
-import SeiryodenSheet from "@/components/SeiryodenSheet";
+import NakaSheet from "@/components/NakaSheet";
+import type { Naka } from "@/lib/miyako/naka";
+import { SEIRYODEN } from "@/lib/miyako/seiryoden";
+import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
 import { getPublishedSlugs } from "@/lib/textPublications";
 import {
@@ -230,7 +233,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const [found, setFound] = useState(readFound);
   const [deki, setDeki] = useState<{ id: string; fresh: boolean; pic: boolean } | null>(null);
   const [zukan, setZukan] = useState(false);
-  const [naka, setNaka] = useState(false); // 清涼殿の中
+  const [naka, setNaka] = useState<Naka | null>(null); // 中を見ている建物
   const setSpot = useCallback((name: string | null) => {
     setDeki(null);
     setSpotOnly(name);
@@ -634,7 +637,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             name={spot}
             built={back ?? view.built}
             bldgDone={old ? 0 : bldgDone}
-            onNaka={() => setNaka(true)}
+            onNaka={setNaka}
             onLook={() => {
               const s = siteOfStage("dairi", "平安京");
               if (s) scene.current?.lookSite(s);
@@ -669,8 +672,8 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       </div>
 
       {naka && (
-        <Overlay label="清涼殿の中" onClose={() => setNaka(false)} className="items-stretch">
-          <SeiryodenSheet onClose={() => setNaka(false)} />
+        <Overlay label={naka.title} onClose={() => setNaka(null)} className="items-stretch">
+          <NakaSheet naka={naka} onClose={() => setNaka(null)} />
         </Overlay>
       )}
       {zukan && (
@@ -967,6 +970,9 @@ function ZukanSheet({
   );
 }
 
+/** 中を見られる建物 */
+const NAKA: Partial<Record<string, Naka>> = { 清涼殿: SEIRYODEN, 紫宸殿: SHISHINDEN };
+
 /** 押した名所の説明 */
 function SpotCard({
   capital,
@@ -983,8 +989,8 @@ function SpotCard({
   bldgDone: number;
   /** 1棟ずつ見られる所まで寄る */
   onLook: () => void;
-  /** 清涼殿の中を見る */
-  onNaka: () => void;
+  /** 建物の中を見る */
+  onNaka: (naka: Naka) => void;
   /** 完成した段階の数 */
   built: number;
   onClose: () => void;
@@ -1004,6 +1010,7 @@ function SpotCard({
   }, [textId]);
   if (!g) return null;
   // 内裏の1棟なら、何番目に建つか
+  const naka = capital === "平安京" ? NAKA[name] : undefined;
   const nth = capital === "平安京" ? DAIRI.findIndex((b) => b.name === name) : -1;
   const id =
     SITES.find((s) => s.cap === capital && s.name === name)?.id ??
@@ -1066,8 +1073,8 @@ function SpotCard({
           『{g.yomu.name}』の本文を読む
         </Link>
       )}
-      {name === "清涼殿" && (no <= built || nth < bldgDone) && (
-        <button type="button" onClick={onNaka} className="mt-1 mr-4 min-h-[44px] text-[13px] font-black underline underline-offset-4">
+      {naka && (no <= built || nth < bldgDone) && (
+        <button type="button" onClick={() => onNaka(naka)} className="mt-1 mr-4 min-h-[44px] text-[13px] font-black underline underline-offset-4">
           中を見る
         </button>
       )}

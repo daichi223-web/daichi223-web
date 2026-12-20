@@ -1,23 +1,23 @@
-/** 清涼殿の中を見る（地図で清涼殿を押し、「中を見る」で開く）。部屋を押すと解説が出る */
+/** 内裏の建物の中を見る（地図で建物を押し、「中を見る」で開く）。部屋や物を押すと解説が出る */
 import { useEffect, useRef, useState } from "react";
-import { HEYA, SEIRYO_H, SEIRYO_W, drawSeiryoden, heyaAt } from "@/lib/miyako/seiryoden";
+import type { Naka } from "@/lib/miyako/naka";
 
 const SERIF = { fontFamily: '"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif' };
-export default function SeiryodenSheet({ onClose }: { onClose: () => void }) {
+export default function NakaSheet({ naka, onClose }: { naka: Naka; onClose: () => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const [id, setId] = useState<string | null>(null);
   useEffect(() => {
-    const draw = () => cv.current && drawSeiryoden(cv.current, id);
+    const draw = () => cv.current && naka.draw(cv.current, id);
     draw();
     window.addEventListener("resize", draw);
     return () => window.removeEventListener("resize", draw);
-  }, [id]);
-  const h = HEYA.find((x) => x.id === id);
+  }, [naka, id]);
+  const h = naka.tokoro.find((x) => x.id === id);
   return (
-    <div className="mx-auto flex h-full w-full max-w-xl flex-col bg-rw-paper" data-testid="seiryoden">
+    <div className="mx-auto flex h-full w-full max-w-xl flex-col bg-rw-paper" data-testid="naka">
       <div className="flex items-center px-4">
         <h2 className="flex-1 text-base font-black" style={SERIF}>
-          清涼殿の中
+          {naka.title}
         </h2>
         <button type="button" onClick={onClose} className="min-h-[44px] px-3 text-[13px] font-bold text-rw-ink-soft">
           閉じる
@@ -27,17 +27,17 @@ export default function SeiryodenSheet({ onClose }: { onClose: () => void }) {
         <canvas
           ref={cv}
           role="img"
-          aria-label="清涼殿の間取り。上が北、右が東"
+          aria-label={`${naka.title}の間取り。上が北、右が東`}
           className="block w-full cursor-pointer"
-          style={{ aspectRatio: `${SEIRYO_W} / ${SEIRYO_H}` }}
+          style={{ aspectRatio: `${naka.w} / ${naka.h}` }}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect(),
-              k = SEIRYO_W / r.width;
-            setId(heyaAt((e.clientX - r.left) * k, (e.clientY - r.top) * k)?.id ?? null);
+              k = naka.w / r.width;
+            setId(naka.at((e.clientX - r.left) * k, (e.clientY - r.top) * k)?.id ?? null);
           }}
         />
       </div>
-      <section className="border-t-[3px] border-[#dcb75e] px-4 pb-4 pt-2.5" aria-live="polite" data-testid="seiryoden-card">
+      <section className="border-t-[3px] border-[#dcb75e] px-4 pb-4 pt-2.5" aria-live="polite" data-testid="naka-card">
         {h ? (
           <>
             <h3 className="leading-tight">
@@ -54,7 +54,7 @@ export default function SeiryodenSheet({ onClose }: { onClose: () => void }) {
             )}
           </>
         ) : (
-          <p className="text-[14px] leading-relaxed">天皇がふだん過ごす建物。屋根を外して見たところ。部屋を押すと、何をする所かがわかる。</p>
+          <p className="text-[14px] leading-relaxed">{naka.lead}</p>
         )}
       </section>
     </div>

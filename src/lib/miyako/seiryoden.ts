@@ -4,7 +4,7 @@
  * 西廂の5室と2つの上の御局の間数、殿上の間の長さ、滝口と黒戸の位置は推定。解説の文は 2026-12-20 にユーザー確認
  */
 import { INK, line as L, poly, withTarget, type Pt } from "./art";
-import { hitoAt, suwaruAt } from "./dekigotoArt";
+import { fude, junbi, type Naka, type Tokoro } from "./naka";
 
 /** 升目1間の大きさと、北西の角 */
 const U = 56, V = 46, X0 = 22, Y0 = 62;
@@ -12,7 +12,7 @@ export const SEIRYO_W = 390, SEIRYO_H = 666;
 const px = (c: number) => X0 + c * U, py = (r: number) => Y0 + r * V;
 /** [左の列, 上の行, 右の列, 下の行] */
 type Waku = readonly [number, number, number, number];
-export type Heya = { id: string; name: string; yomi: string; r: Waku; text: string; more?: readonly [string, string]; na?: readonly string[]; /** 名札を部屋の上の端から下げる分（ふつうは北の壁に重ねる） */ ny?: number };
+export type Heya = Tokoro & { r: Waku; na?: readonly string[]; /** 名札を部屋の上の端から下げる分（ふつうは北の壁に重ねる） */ ny?: number };
 export const HEYA: readonly Heya[] = [
   { id: "kuro", ny: 2, name: "黒戸", yomi: "くろど", r: [0.2, -1.1, 1.9, -0.25], text: "清涼殿の北、滝口の戸の西に続く細長い部屋。薪のすすで黒くなっていたので、この名があるという。『枕草子』にも出てくる。" },
   { id: "kita", ny: 2, name: "北廂", yomi: "きたびさし", r: [0, 0, 3, 1], text: "清涼殿の北の端の廂。北の廊下を通って、弘徽殿や承香殿へ行ける。", more: ["廂（ひさし）", "建物の中心の部屋のまわりに付いた、細長い部屋。"] },
@@ -48,27 +48,12 @@ export const heyaAt = (x: number, y: number): Heya | undefined => {
 };
 
 export function drawSeiryoden(cv: HTMLCanvasElement, pick: string | null): void {
-  const ctx = cv.getContext("2d");
-  if (!ctx) return;
-  const g: CanvasRenderingContext2D = ctx;
-  const D = Math.min(3, window.devicePixelRatio || 1), k = cv.clientWidth / SEIRYO_W;
-  cv.width = cv.clientWidth * D;
-  cv.height = SEIRYO_H * k * D;
-  g.setTransform(k * D, 0, 0, k * D, 0, 0);
-  const R = (x: number, y: number, w: number, h: number, c: string, st: string | null = null, lw = 0.7) => poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], c, st, lw);
-  const O = (x: number, y: number, rx: number, ry: number, c: string, st: string | null = null, lw = 0.6) => {
-    g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fillStyle = c; g.fill();
-    if (st) { g.strokeStyle = st; g.lineWidth = lw; g.stroke(); }
-  };
-  const path = (ps: readonly Pt[], c: string, lw: number) => {
-    g.beginPath(); ps.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p)));
-    g.strokeStyle = c; g.lineWidth = lw; g.lineJoin = g.lineCap = "round"; g.stroke(); g.lineCap = "butt";
-  };
+  const g = junbi(cv, SEIRYO_W, SEIRYO_H);
+  if (!g) return;
+  const { R, O, path, tatami, michodai, S, T, nafuda, waku, kita } = fude(g);
   const fl = ([a, b, c, d]: Waku, col: string) => R(px(a), py(b), (c - a) * U, (d - b) * V, col);
   /** 板目（南北に長い板） */
   const ita = ([a, b, c, d]: Waku) => { for (let x = px(a) + 8; x < px(c); x += 8) L([x, py(b)], [x, py(d)], "rgba(107,74,50,.28)", 0.6); };
-  /** 畳 */
-  const tatami = (x: number, y: number, w: number, h: number, fuchi = "#4d6b4a") => { R(x, y, w, h, "#d9d7a0", INK, 0.6); R(x, y, w, 2.4, fuchi); R(x, y + h - 2.4, w, 2.4, fuchi); };
   /** 東西の壁・障子（高さ h。北から見えないように低く） */
   const kabe = (c0: number, c1: number, r: number, c = "#f8f2e4", h = 15) => { R(px(c0), py(r) - h, (c1 - c0) * U, h, c, INK, 0.7); R(px(c0), py(r) - h - 2, (c1 - c0) * U, 2.4, "#8f643d"); };
   /** 東西の御簾 */
@@ -87,8 +72,6 @@ export function drawSeiryoden(cv: HTMLCanvasElement, pick: string | null): void 
   /** 朱や黒の台 */
   const dai = (x: number, y: number, w: number, d: number, c = "#a8382c") => { for (const u of [x + 2, x + w - 2]) L([u, y + d], [u, y + d + 5], "#3a2a22", 1.8); R(x, y, w, d, c, INK, 0.7); R(x + 1.5, y + 1.5, w - 3, d - 3, "rgba(255,255,255,.14)"); };
   const sara = (x: number, y: number, c = "#fffaf0") => { O(x, y, 3.4, 1.9, "#fffdf6", INK, 0.5); O(x, y - 0.8, 1.7, 1, c); };
-  const S = (x: number, y: number, kinu: string, atama: "kanmuri" | "kami", s = 1.05) => suwaruAt(g, x, y, s * 1.22, kinu, atama);
-  const T = (x: number, y: number, o: Parameters<typeof hitoAt>[4], s = 1.05) => hitoAt(g, x, y, s * 1.2, o);
 
   withTarget(g, () => {
     // 庭
@@ -159,8 +142,7 @@ export function drawSeiryoden(cv: HTMLCanvasElement, pick: string | null): void 
     // 昼の御座
     R(px(1), py(5) - 18, 2 * U, 18, "#fffaf0", INK, 0.9); R(px(1), py(5) - 20, 2 * U, 2.6, "#8f643d"); misu(3, 4, 5);
     // 御帳台
-    { const x = px(1.5), y = py(5.55), w = 58, h = 46; R(x - 3, y + 30, w + 6, 18, "#3a2a22", INK); tatami(x, y + 28, w, 16, "#b8463a"); R(x, y, w, 30, "#f6e3e3", INK, 0.5);
-      for (const u of [x, x + w - 12]) { poly([[u, y], [u + 12, y], [u + (u === x ? 7 : 12), y + h - 8], [u + (u === x ? 0 : 5), y + h - 8]], "#d98a96", INK, 0.6); } R(x - 4, y - 6, w + 8, 9, "#c9566e", INK); for (let u = x + 4; u < x + w; u += 10) L([u, y - 5], [u, y + 2], "#f6e3e3", 1); }
+    michodai(px(1.5), py(5.55));
     // 大床子
     dai(px(1.42), py(7.1), 30, 10, "#3a2a22"); dai(px(2.14), py(7.1), 30, 10, "#3a2a22");
     // 平敷の御座と帝
@@ -199,17 +181,23 @@ export function drawSeiryoden(cv: HTMLCanvasElement, pick: string | null): void 
 
     // 選んだ所
     const p = HEYA.find((h) => h.id === pick);
-    if (p) { const [a, b, c, d] = p.r; g.strokeStyle = "#c4563c"; g.lineWidth = 3; g.strokeRect(px(a) + 1.5, py(b) + 1.5, (c - a) * U - 3, (d - b) * V - 3); }
+    if (p) waku(px(p.r[0]), py(p.r[1]), px(p.r[2]), py(p.r[3]));
     // 名札
-    g.font = '700 11.5px "Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif'; g.textBaseline = "middle";
     for (const h of HEYA) {
-      const na = h.na ?? [h.name]; if (!na.length) continue;
+      const na = h.na ?? [h.name];
       const haba = h.r[2] - h.r[0] === 1 && na.length === 1 && h.id !== "araumi" ? U - 8 : 999; // 1間の部屋の名は、となりにはみ出さない
-      const w = Math.min(haba, Math.max(...na.map((t) => g.measureText(t).width))) + 7, hh = na.length * 13 + 3, x = Math.min(px(h.r[0]) + 2, SEIRYO_W - w - 1), y = Math.max(1, py(h.r[1]) + (h.ny ?? -17));
-      R(x, y, w, hh, h.id === pick ? "#c4563c" : "rgba(255,252,243,.93)", "rgba(91,70,54,.6)", 0.6);
-      g.fillStyle = h.id === pick ? "#fff" : "#3d2f26"; na.forEach((t, i) => g.fillText(t, x + 3.5, y + 8.6 + i * 13, haba));
+      if (na.length) nafuda(px(h.r[0]) + 2, Math.max(1, py(h.r[1]) + (h.ny ?? -17)), na, h.id === pick, SEIRYO_W, haba);
     }
-    // 方角
-    O(17, 22, 12, 12, "rgba(255,252,243,.93)", INK, 0.8); poly([[17, 11], [20.5, 20], [13.5, 20]], "#c4563c", null); g.fillStyle = "#3d2f26"; g.fillText("北", 11.2, 27);
+    kita(17, 22);
   });
 }
+
+export const SEIRYODEN: Naka = {
+  title: "清涼殿の中",
+  lead: "天皇がふだん過ごす建物。屋根を外して見たところ。部屋を押すと、何をする所かがわかる。",
+  w: SEIRYO_W,
+  h: SEIRYO_H,
+  tokoro: HEYA,
+  at: heyaAt,
+  draw: drawSeiryoden,
+};
