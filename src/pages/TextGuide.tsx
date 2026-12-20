@@ -2,6 +2,7 @@ import { useParams, Link } from "react-router-dom";
 import { useState, useEffect, useRef } from "react";
 import { fetchJsonAsset } from "@/lib/fetchJson";
 import { logEvent } from "@/lib/learningEvents";
+import { GuideContent } from "@/components/GuideContent";
 
 type LoadError = "not-found" | "intercepted" | "network";
 
@@ -273,15 +274,7 @@ export default function TextGuide() {
 
         {isOpen && (
           <div className="pl-4 pb-4 space-y-4">
-            {gs.content?.map((p, i) => (
-              <p
-                key={i}
-                className="text-sm text-rw-ink/80 whitespace-pre-wrap"
-                style={{ lineHeight: 1.8 }}
-              >
-                {p}
-              </p>
-            ))}
+            {gs.content && <GuideContent content={gs.content} />}
 
             {gs.glossary && gs.glossary.length > 0 && (
               <div className="mt-4">
@@ -290,13 +283,13 @@ export default function TextGuide() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="bg-rw-primary-soft text-rw-primary">
-                        <th className="text-left px-3 py-2.5 font-black whitespace-nowrap text-[11px]">
+                        <th className="text-left px-2.5 py-2.5 font-black whitespace-nowrap text-[11px]">
                           語
                         </th>
-                        <th className="text-left px-3 py-2.5 font-black whitespace-nowrap text-[11px]">
+                        <th className="text-left px-2.5 py-2.5 font-black whitespace-nowrap text-[11px]">
                           読み
                         </th>
-                        <th className="text-left px-3 py-2.5 font-black text-[11px]">
+                        <th className="text-left px-2.5 py-2.5 font-black text-[11px]">
                           意味
                         </th>
                       </tr>
@@ -305,15 +298,15 @@ export default function TextGuide() {
                       {gs.glossary.map((entry, i) => (
                         <tr
                           key={i}
-                          className="border-t border-rw-rule"
+                          className="border-t border-rw-rule align-top"
                         >
-                          <td className="px-3 py-2.5 font-bold text-rw-ink whitespace-nowrap">
+                          <td className="px-2.5 py-2.5 font-bold text-rw-ink min-w-[5.5em]">
                             {entry.term}
                           </td>
-                          <td className="px-3 py-2.5 text-rw-ink-soft whitespace-nowrap">
+                          <td className="px-2.5 py-2.5 text-rw-ink-soft min-w-[5em]">
                             {entry.reading}
                           </td>
-                          <td className="px-3 py-2.5 text-rw-ink/80">
+                          <td className="px-2.5 py-2.5 text-rw-ink/80 min-w-[8em]">
                             {entry.meaning}
                           </td>
                         </tr>
