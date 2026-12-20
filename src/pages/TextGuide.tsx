@@ -3,6 +3,7 @@ import { useState, useEffect, useRef } from "react";
 import { fetchJsonAsset } from "@/lib/fetchJson";
 import { logEvent } from "@/lib/learningEvents";
 import { GuideContent } from "@/components/GuideContent";
+import { GUIDE_SECTION_KEYS as sectionKeys } from "@/lib/guideBlocks";
 
 type LoadError = "not-found" | "intercepted" | "network";
 
@@ -37,30 +38,40 @@ interface GuideData {
   title: string;
   source: string;
   sections: {
+    introduction?: GuideSection;
     background?: GuideSection;
+    author?: GuideSection;
+    reading?: GuideSection;
+    significance?: GuideSection;
     learningPoints?: GuideSection;
     characters?: GuideSection;
     poems?: PoemGuideSection;
   };
 }
 
-const sectionKeys = ["background", "poems", "learningPoints", "characters"] as const;
-
 type SectionKey = (typeof sectionKeys)[number];
 
 const sectionLabels: Record<SectionKey, string> = {
+  introduction: "作品紹介",
   background: "出典・背景",
+  author: "作者",
   poems: "歌ごとの解説",
   learningPoints: "学習ポイント",
+  reading: "読み方のポイント",
   characters: "登場人物・敬語",
+  significance: "文学的意義",
 };
 
 // 各セクションのインジケータカラー (学習根幹のレイヤーカラーを温存)
 const sectionIndicatorBg: Record<SectionKey, string> = {
+  introduction: "bg-layer-3",
   background: "bg-layer-3",
+  author: "bg-layer-3",
   poems: "bg-layer-2",
   learningPoints: "bg-kin",
+  reading: "bg-kin",
   characters: "bg-layer-4",
+  significance: "bg-layer-2",
 };
 
 /** 歌ごとの解説の1首。見出し（歌本文・歌人）を押すと中身が開く */
@@ -112,10 +123,14 @@ export default function TextGuide() {
   const [activeSection, setActiveSection] = useState<SectionKey>("background");
   const [openSections, setOpenSections] = useState<Set<SectionKey>>(new Set());
   const sectionRefs = useRef<Record<SectionKey, HTMLElement | null>>({
+    introduction: null,
     background: null,
+    author: null,
     poems: null,
     learningPoints: null,
+    reading: null,
     characters: null,
+    significance: null,
   });
 
   useEffect(() => {

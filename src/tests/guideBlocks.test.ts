@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
-import { parseGuideContent, type GuideBlock } from "@/lib/guideBlocks";
+import { GUIDE_SECTION_KEYS, parseGuideContent, type GuideBlock } from "@/lib/guideBlocks";
 
 const strings = (b: GuideBlock) =>
   b.kind === "table" ? [...b.headers, ...b.rows.flat()] : b.kind === "item" ? [b.mark, b.text] : [b.text];
@@ -51,6 +51,14 @@ describe("読解ガイドの本文", () => {
           if (b.kind === "table" && b.rows.some((r) => r.length !== b.headers.length)) bad.push(`${f} 列 ${b.headers}`);
           for (const t of strings(b)) if (/^\s*(#|>|\||- )|\||\*\*|\d0-(解説|文法)/m.test(t)) bad.push(`${f} ${t}`);
         }
+    expect(bad).toEqual([]);
+  });
+
+  it("ガイドにある節は、すべて画面に出す（中身は content か items に入れる）", () => {
+    const bad: string[] = [];
+    for (const { f, d } of guides)
+      for (const [k, s] of Object.entries(d.sections))
+        if (!(GUIDE_SECTION_KEYS as readonly string[]).includes(k) || !("content" in s || "items" in s)) bad.push(`${f} ${k}`);
     expect(bad).toEqual([]);
   });
 

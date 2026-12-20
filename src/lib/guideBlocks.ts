@@ -58,3 +58,15 @@ export function parseGuideContent(content: string[]): GuideBlock[] {
   const blocks = content.flatMap(parseGuideText);
   return blocks.filter((b, i) => b.kind !== "heading" || (blocks[i + 1] && blocks[i + 1].kind !== "heading"));
 }
+
+/** 画面に出す節と、その並び。ここに無い節は出ない（public/guides/*.json の節がすべてあることはテストで確かめる） */
+export const GUIDE_SECTION_KEYS = [
+  "introduction",
+  "background",
+  "author",
+  "poems",
+  "learningPoints",
+  "reading",
+  "characters",
+  "significance",
+] as const;
