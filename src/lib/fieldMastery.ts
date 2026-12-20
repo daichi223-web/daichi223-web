@@ -10,6 +10,7 @@ import bundledKobunQ from '@/data/kobunQ.v2.slim.json';
 import vocabIndex from '@/data/vocabIndex.json';
 import { loadLearningSnapshot, statsMapOf } from '@/lib/learningSnapshot';
 import { getQuizTypeCorrect, type QuizTypeStats } from '@/lib/quizTypeStats';
+import { useLearningVersion } from '@/hooks/useLearningVersion';
 import { CHAPTERS, chapterFor } from '@/utils/chapters';
 import { readPeakTiers, updatePeakTiers } from '@/lib/peakTiers';
 
@@ -223,6 +224,7 @@ export function useFieldMastery(): FieldMasteryResult & { loading: boolean; tota
   const [srsRows, setSrsRows] = useState<SrsBoxRow[]>([]);
   const [quizTypeStats, setQuizTypeStats] = useState<QuizTypeStats>({});
   const [loading, setLoading] = useState(true);
+  const learned = useLearningVersion(); // 保存が終わるたびに読み直す
 
   useEffect(() => {
     let cancelled = false;
@@ -255,7 +257,7 @@ export function useFieldMastery(): FieldMasteryResult & { loading: boolean; tota
       window.removeEventListener('focus', onRefresh);
       document.removeEventListener('visibilitychange', onRefresh);
     };
-  }, []);
+  }, [learned]);
 
   const result = useMemo(
     () => computeFieldMastery(stats, quizTypeStats, srsRows),

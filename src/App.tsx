@@ -15,7 +15,8 @@ import { QuizBackground } from './components/quiz/QuizBackground';
 import { QUIZ_BACKGROUND_COLORS, useQuizBackground, useQuizBackgroundColor } from './lib/quizBackground';
 import { readChatTeacher } from './lib/chatTeacher';
 import { recordAnswer } from './lib/wordStats';
-import { compositionLine, pickQuestions, type Bucket } from './lib/quizSelector';
+import { useLearningVersion } from './hooks/useLearningVersion';
+import { classify, compositionLine, pickQuestions, type Bucket } from './lib/quizSelector';
 import { shuffle } from './lib/shuffle';
 import { buildRetryRound, countScored } from './lib/quiz/retryRound';
 import { buildWordQuiz, type QuizQuestion, type ResolvedWordQuizType } from './lib/quiz/wordQuiz';
@@ -265,6 +266,8 @@ function App() {
   const [dueWordsCount, setDueWordsCount] = useState(0);
   // 今日の分に入る復習の数（範囲内だけ。ホームの「復習 N語 ＋ 新しく M語」に使う）
   const [todayDueCount, setTodayDueCount] = useState(0);
+  // 範囲に残っている未着手の数（範囲を解き終えたら「新しく」を出さない）
+  const [todayNewCount, setTodayNewCount] = useState(Infinity);
   // 今日の分の残り（今日解いた語の数だけ減る。範囲を替えても、今日解いた分は数える）
   const [todayRemaining, setTodayRemaining] = useState(TODAY_SIZE);
   // 長い空白のあとの「おかえり」: 空白日数と、箱4〜5からのウォームアップ語
@@ -394,6 +397,7 @@ function App() {
     return pool;
   };
 
+  const learned = useLearningVersion(); // 保存が終わるたびに、ホームの数を読み直す
   // ホーム表示時に学習履歴ベースの集計を取得
   // 2026-11-16：学習の記録はまとめ読み1回（word_stats と srs_state を同時に）にし、苦手・今日の復習・
   // 最後に解いた日・おかえりの語は手元で計算する（lib/learningSnapshot。前は項目ごとに DB を引いていた）。
@@ -417,6 +421,9 @@ function App() {
           setDueWordsCount(today.length);
           setTodayDueCount(todayInRange.length);
           setTodayRemaining(todayLeft(answeredTodayOf(snap, qids)));
+          const stats = statsMapOf(snap);
+          const boxes = boxesOf(snap);
+          setTodayNewCount(poolQids.filter((q) => classify(stats[q], boxes[q]) === 'new').length);
           setQuizRange(range);
           setWelcomeBack(gap != null && gap >= WELCOME_BACK_GAP_DAYS && warmup.length > 0 ? { gapDays: gap, warmup } : null);
         }
@@ -427,6 +434,7 @@ function App() {
           setDueWordsCount(0);
           setTodayDueCount(0);
           setTodayRemaining(TODAY_SIZE);
+          setTodayNewCount(Infinity);
           setWelcomeBack(null);
         }
       }
@@ -434,7 +442,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [showHome, allWords, wordRange.from, wordRange.to, categoryFilter]);
+  }, [showHome, allWords, wordRange.from, wordRange.to, categoryFilter, learned]);
 
   // 結果表示時に累計統計を取得
   useEffect(() => {
@@ -1525,7 +1533,7 @@ function App() {
             dueWordsCount={dueWordsCount}
             dataError={homeDataError}
             welcomeBack={welcomeBack ? { gapDays: welcomeBack.gapDays, warmupCount: welcomeBack.warmup.length } : null}
-            todayPreview={estimateToday(welcomeBack?.warmup.length ?? 0, todayDueCount, todayRemaining)}
+            todayPreview={estimateToday(welcomeBack?.warmup.length ?? 0, todayDueCount, todayRemaining, undefined, todayNewCount)}
             todayStarted={todayRemaining < TODAY_SIZE}
             quizRange={quizRange}
             onStartToday={() => void startTodaySession()}

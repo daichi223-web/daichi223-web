@@ -151,16 +151,20 @@ export function composeTodaySet<T>(input: ComposeInput<T>): TodaySet {
 
 /**
  * ホーム表示用: 今日の分の「復習 N語 ＋ 新しく M語」を、候補を引かずに見積もる。
- * 範囲に未着手の語が残っている前提（残っていなければ実際は復習が増える）。
+ * newCount＝範囲に残っている未着手の数。足りない分は、解いたことのある語なので復習に数える
+ * （2026-12-20。前は未着手が残っている前提で、範囲を解き終えても「新しく 7語」と出ていた）。
  */
 export function estimateToday(
   warmupCount: number,
   dueCount: number,
   size = TODAY_SIZE,
   minNew = minNewFor(size),
+  newCount = Infinity,
 ): { review: number; fresh: number } {
-  const review = Math.min(dueCount, Math.max(0, size - minNew - warmupCount));
-  return { review, fresh: Math.max(0, size - warmupCount - review) };
+  const room = Math.max(0, size - warmupCount);
+  const due = Math.min(dueCount, Math.max(0, room - Math.min(minNew, newCount)));
+  const fresh = Math.min(room - due, newCount);
+  return { review: room - fresh, fresh };
 }
 
 export type Growth = {

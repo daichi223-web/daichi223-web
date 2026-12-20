@@ -4,6 +4,7 @@
  * ほかのモジュールに依存しない（wordStats・srsEngine と learningSnapshot が互いを import しないため）。
  */
 let version = 0;
+const listeners = new Set<() => void>();
 
 export function learningVersion(): number {
   return version;
@@ -11,4 +12,13 @@ export function learningVersion(): number {
 
 export function bumpLearningVersion(): void {
   version += 1;
+  listeners.forEach((f) => f());
+}
+
+/** 記録が書かれるたびに呼ぶ。返り値でやめる（画面からは hooks/useLearningVersion を使う） */
+export function subscribeLearningVersion(f: () => void): () => void {
+  listeners.add(f);
+  return () => {
+    listeners.delete(f);
+  };
 }

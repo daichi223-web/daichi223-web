@@ -392,6 +392,8 @@ export default function HomeReiwa({
                     <div className="text-[11px] opacity-90 font-bold leading-tight truncate">
                       {todayDone
                         ? '今日の分は終わり'
+                        : todayPreview.fresh === 0 && !dataError
+                        ? `${rangeLabel} は全部解いた・復習 ${todayPreview.review}語`
                         : todayPreview.review > 0
                         ? `復習 ${todayPreview.review}語 ＋ 新しく ${todayPreview.fresh}語`
                         : `${rangeLabel} から、未着手を優先`}

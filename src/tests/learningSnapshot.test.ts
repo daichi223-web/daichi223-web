@@ -38,7 +38,7 @@ import {
   statsPageViewOf,
   type LearningSnapshot,
 } from '../lib/learningSnapshot';
-import { bumpLearningVersion } from '../lib/learningVersion';
+import { bumpLearningVersion, subscribeLearningVersion } from '../lib/learningVersion';
 
 const now = new Date('2026-11-16T03:00:00.000Z'); // 日本時間 12:00
 const ago = (h: number) => new Date(now.getTime() - h * 3600_000).toISOString();
@@ -166,5 +166,17 @@ describe('学習履歴（/stats）の集計', () => {
 
   it('記録が空なら全部空', () => {
     expect(statsPageViewOf({ stats: [], srs: [] }, words, now)).toEqual({ stats: {}, weakQids: [], dueQids: [], srsRows: [] });
+  });
+});
+
+describe('記録が書かれたことを画面へ知らせる', () => {
+  it('書くたびに呼び、やめたら呼ばない', () => {
+    let n = 0;
+    const stop = subscribeLearningVersion(() => { n += 1; });
+    bumpLearningVersion();
+    bumpLearningVersion();
+    stop();
+    bumpLearningVersion();
+    expect(n).toBe(2);
   });
 });

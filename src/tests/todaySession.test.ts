@@ -108,6 +108,12 @@ describe('estimateToday', () => {
     expect(estimateToday(0, 50, 0)).toEqual({ review: 0, fresh: 0 });
     expect(minNewFor(TODAY_SIZE)).toBe(MIN_NEW_PER_DAY);
   });
+  it('範囲に未着手が残っていなければ「新しく」は0、少なければその数だけ', () => {
+    expect(estimateToday(0, 50, 10, undefined, 0)).toEqual({ review: 10, fresh: 0 });
+    expect(estimateToday(0, 0, 10, undefined, 0)).toEqual({ review: 10, fresh: 0 });
+    expect(estimateToday(0, 50, 10, undefined, 2)).toEqual({ review: 8, fresh: 2 });
+    expect(estimateToday(5, 50, 10, undefined, 0)).toEqual({ review: 5, fresh: 0 });
+  });
   it('見込みと、実際に出す問題の内訳が同じ（残り1〜10語）', () => {
     const pool = items(40);
     const due = pool.slice(0, 12).map(key);

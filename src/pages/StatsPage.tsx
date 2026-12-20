@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { loadLearningSnapshot, statsPageViewOf } from '@/lib/learningSnapshot';
+import { useLearningVersion } from '@/hooks/useLearningVersion';
 import { readStreak, type StreakSnapshot } from '@/lib/streak';
 import bundledKobunQ from '@/data/kobunQ.v2.slim.json';
 import vocabIndex from '@/data/vocabIndex.json';
@@ -90,6 +91,19 @@ export default function StatsPage() {
   }, []);
 
   const lemmaIndex = useMemo(buildLemmaIndex, []);
+  const learned = useLearningVersion(); // 保存が終わるたびに数を読み直す
+
+  // まだ一度も解いていない単語を番号順に10語（1回分）。「これまでに解いた単語」を押すと出す＝解くと数が増える
+  // （2026-12-20 ユーザー指摘。前は解いたことのある語だけを出していて、何問解いても増えなかった）
+  const nextNewQids = useMemo(
+    () =>
+      (bundledKobunQ as Array<{ qid: string; group?: string | number }>)
+        .filter((w) => !stats[w.qid])
+        .sort((a, b) => Number(a.group) - Number(b.group))
+        .slice(0, 10)
+        .map((w) => w.qid),
+    [stats]
+  );
 
   // group → 集計エントリ。stats 変化に応じて再計算
   const groupAgg = useMemo(() => {
@@ -300,7 +314,7 @@ export default function StatsPage() {
     return () => {
       cancelled = true;
     };
-  }, [lemmaIndex]);
+  }, [lemmaIndex, learned]);
 
   const overall = useMemo(() => {
     let answered = 0;
@@ -353,7 +367,7 @@ export default function StatsPage() {
           </Link>
           <h1 className="text-2xl md:text-3xl font-black text-rw-ink mt-2 tracking-tight">学習履歴</h1>
           <p className="text-xs text-rw-ink-soft mt-1">
-            これまでに挑戦した単語の累計と、SRS の進行状況
+            これまでに解いた単語の数と、復習の進み具合
           </p>
         </header>
 
@@ -384,20 +398,17 @@ export default function StatsPage() {
             {/* ② 簡易表示 — 2 カード (挑戦単語 / 今日の復習)。累計正答率は単独セクションへ */}
             <section className="grid grid-cols-2 gap-2 mb-2">
               <SummaryCard
-                label="挑戦単語"
-                value={`${overall.uniqueWords}`}
+                label="これまでに解いた単語"
+                value={`${overall.uniqueWords}語`}
                 bg="var(--rw-primary-soft)"
                 fg="var(--rw-primary)"
-                to={
-                  overall.uniqueWords > 0
-                    ? `/?qid=${encodeURIComponent(Object.keys(stats).join(','))}`
-                    : undefined
-                }
-                hint={overall.uniqueWords > 0 ? 'タップで復習' : undefined}
+                // 全部解き終えた人には、今までどおり解いたことのある語から出す
+                to={`/?qid=${encodeURIComponent((nextNewQids.length > 0 ? nextNewQids : Object.keys(stats)).join(','))}`}
+                hint={nextNewQids.length > 0 ? '新しい単語を解く' : 'タップで復習'}
               />
               <SummaryCard
                 label="今日の復習"
-                value={`${dueQids.length}`}
+                value={`${dueQids.length}語`}
                 bg="color-mix(in srgb, var(--rw-tertiary) 25%, transparent)"
                 fg="var(--rw-tertiary)"
                 // 期限の古い順に10語（1回分）。解いた語は、正解でも不正解でも今日の数から減る
