@@ -120,10 +120,10 @@ describe('optionLabel（自分の吹き出し・正解に出す文字）', () =>
 });
 
 describe('buildThread 4択系（word-meaning / word-reverse / sentence-meaning / blank-fill）', () => {
-  it.each(CHOICE_TYPES)('%s 正解：自分の答え → 判定 ok → 核（罠は畳む）だけ。進める', (quizType) => {
+  it.each(CHOICE_TYPES)('%s 正解：自分の答え → 判定 ok → 核（罠は畳む）→ 例文と訳 → 意味マップ。進める', (quizType) => {
     const { bubbles, canAdvance } = buildThread(choice({ quizType, isCorrect: true }));
     expect(canAdvance).toBe(true);
-    expect(kinds(bubbles)).toEqual(['answer', 'verdict', 'core', 'senses']);
+    expect(kinds(bubbles)).toEqual(['answer', 'verdict', 'core', 'example', 'senses']);
     expect(bubbles[0]).toEqual({ side: 'me', kind: 'answer', text: optionLabel(HAZUKASHI, quizType) });
     const verdict = find(bubbles, 'verdict')!;
     expect(verdict.verdict).toBe('ok');
@@ -163,6 +163,15 @@ describe('buildThread 4択系（word-meaning / word-reverse / sentence-meaning /
     expect(sm.modern).toBe('たいへん立派な人である。');
   });
 
+  it('正解でも、不正解と同じ例文と訳を出す', () => {
+    for (const quizType of CHOICE_TYPES) {
+      const ok = find(buildThread(choice({ quizType, isCorrect: true })).bubbles, 'example')!;
+      const ng = find(buildThread(choice({ quizType, isCorrect: false })).bubbles, 'example')!;
+      expect(ok).toEqual(ng);
+      expect(ok.modern).toBe('たいへん立派な人である。');
+    }
+  });
+
   it('例文が渡されなければ語の第1例文を使い、訳も無ければ例文の吹き出しを出さない', () => {
     const fromWord = find(
       buildThread(choice({ quizType: 'word-meaning', isCorrect: false, exampleKobun: undefined, exampleModern: undefined })).bubbles,
@@ -187,7 +196,7 @@ describe('buildThread 4択系（word-meaning / word-reverse / sentence-meaning /
 
   it('核・罠・決め手・意味マップが無い語は、判定と例文だけ', () => {
     const ok = buildThread(choice({ quizType: 'word-meaning', isCorrect: true, word: PLAIN, selected: PLAIN, siblings: [] }));
-    expect(kinds(ok.bubbles)).toEqual(['answer', 'verdict']);
+    expect(kinds(ok.bubbles)).toEqual(['answer', 'verdict', 'example']);
     const ng = buildThread(choice({ quizType: 'word-meaning', isCorrect: false, word: PLAIN, siblings: [] }));
     expect(kinds(ng.bubbles)).toEqual(['answer', 'verdict', 'example']);
   });

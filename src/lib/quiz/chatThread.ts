@@ -254,8 +254,9 @@ export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdv
     });
   }
 
-  // 7. 例文（4択系の正解以外。sentence-meaning は本文が上のカードに出ているので訳だけ。記述は上の例文カードが訳を出す）
-  if (miss && !isWriting) {
+  // 7. 例文と訳（4択系。正解でも出す＝2026-12-20 ユーザー要望「正解を出す時に文の訳を」。
+  //    sentence-meaning は本文が上のカードに出ているので訳だけ。記述は上の例文カードが訳を出す）
+  if (!isWriting) {
     const lead = say('exampleLead', outcome.vars);
     const fallback = word.examples?.[0];
     const kobun = input.exampleKobun || fallback?.jp || undefined;
