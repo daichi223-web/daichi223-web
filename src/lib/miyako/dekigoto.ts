@@ -102,6 +102,9 @@ export const BASHO: readonly Basho[] = [
   { id: "shunzei", r: [26.1, 19.1, 26.9, 19.9], stage: "heian-sento", aki: [26.1, 19.1, 27.7, 20.6] },
   { id: "atsukane", r: [22.1, 12.1, 22.9, 12.9], stage: "heian-sento", aki: [22.1, 12.1, 23.4, 13.4] },
   { id: "akutagawa", r: [20.1, 1.1, 20.9, 1.9], stage: "heian-sento", aki: [20.1, 1.1, 21.4, 2.4] },
+  // 2026-12-20 暦と陰陽道。どちらの家も、原文に所は書かれない
+  { id: "monoimi", r: [30.1, 7.1, 30.9, 7.9], stage: "heian-sento", aki: [30.1, 7.1, 31.4, 8.6] },
+  { id: "tomonori", r: [26.1, 15.1, 26.9, 15.9], stage: "heian-sento", aki: [26.1, 15.1, 27.4, 16.4] },
   { id: "heichu", r: [22.1, 18.1, 22.9, 18.9], stage: "heian-sento", aki: [22.1, 18.1, 23.4, 19.4] },
   // 平城京。京の外の春日の里・春日野・佐保は、方角だけを合わせて置いた所。猿沢の池は興福寺の南（デジタル大辞泉・ブリタニカ）
   { id: "kasuga", r: [45.2, 13.2, 46.4, 14.4], stage: "heijo-sento", aki: [44.6, 13.2, 47.4, 15.6] },
@@ -576,6 +579,27 @@ export const DEKIGOTO: readonly Dekigoto[] = [
     kaisetsu: "平中は、女の前でうそ泣きをするため、水の小びんを持ち歩いた。気づいた妻が墨を入れ、顔は真っ黒になった。**「空泣き」の「空」は、うその、という意味。**",
     stage: "heian-sento", hour: "夜", mid: [22.5, 18.5], w: 1.4, mae: true,
     yaku: [{ e: "soranaki", at: [22.5, 18.5], s: 0.78 }, { e: "tomosu", at: [22.34, 18.16], akari: true, s: 0.75 }],
+  },
+  {
+    id: "monoimi", name: "物忌みの門", itsu: "昼", doko: "左京の、門を閉じた家", src: "枕草子",
+    miru: "門を閉じた家から、使いの人が文を持ったまま帰っていく",
+    kaisetsu: "手紙を届けに行った使いが、物忌みだからと断られ、そのまま持って帰ってきた。清少納言は、がっかりするものに数える。**物忌みの日は、門を閉じて家にこもり、人に会わない。**",
+    stage: "heian-sento", hour: "昼", mid: [30.72, 7.86], w: 1.9,
+    yaku: [{ e: "monoimi", at: [30.8, 7.6], s: 0.72 }, { e: "tsukai", at: [30.62, 8.3], to: [31.3, 8.3], sec: 14 }],
+  },
+  {
+    id: "tomonori", name: "方違えの夜の衣", itsu: "夜", doko: "三条の南の、知り合いの家", src: "古今和歌集",
+    miru: "泊まりに来た客に、家の主人が衣をかけている",
+    kaisetsu: "紀友則は、方違えに行った家で、主人に衣を借りた。翌朝、移り香が濃かったとよんだ歌をそえて返した。**方違えでは、出かける前の夜に、別の方角の家に泊まる。**",
+    stage: "heian-sento", hour: "夜", mid: [26.5, 15.5], w: 1.4, mae: true,
+    yaku: [{ e: "kinukase", at: [26.5, 15.5], s: 0.78 }, { e: "tomosu", at: [26.24, 15.76], akari: true, s: 0.8 }],
+  },
+  {
+    id: "jisou", name: "時を知らせる声", itsu: "夜", doko: "内裏の清涼殿", src: "枕草子",
+    miru: "暗い庭で、弓を持った役人が声を上げ、札に杭をさしている",
+    kaisetsu: "寒い夜中、役人が弓の弦を鳴らし、「時、丑三つ」などと知らせて回る。**一つの「時」は約2時間で、四つに分ける。丑三つは、午前2時から2時半ごろ。**",
+    stage: "dairi", hour: "夜", mid: dairi(606, 792), w: 0.74, mae: true,
+    yaku: [{ e: "jisou", at: dairi(616, 806), s: 0.5 }, { e: "taimatsu", at: dairi(566, 826), akari: true, s: 0.4 }],
   },
 ];
 

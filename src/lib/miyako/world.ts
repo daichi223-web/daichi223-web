@@ -49,7 +49,7 @@ import {
   rectOf,
 } from "./dairi";
 import { BASHO, basyoReady, miyakoOf } from "./dekigoto";
-import { AREBEI, ARE_IE, ARE_MON, HASHI, ITAMON, KEMURI, KUSAMURA, KUZURE, NOBE, TAKAGI, TAKE, TSUKA, TSUYUKUSA, YAMA } from "./dekigotoArt";
+import { AREBEI, ARE_IE, ARE_MON, HASHI, ITAMON, KEMURI, KUSAMURA, KUZURE, NOBE, TAKAGI, TAKE, TOJIMON, TSUKA, TSUYUKUSA, YAMA } from "./dekigotoArt";
 import { HEIJOKYU, kyuProgress, kyuRect, type Kyu } from "./heijokyu";
 import { isOji, sizeOf, zoneFrom, type Home, type Plot } from "./ie";
 import { homeParts, plotRect } from "./ieArt";
@@ -1262,18 +1262,18 @@ export function makeWorld(st: WorldState): World {
         add(x, y0 + 0.4, H(0.44, 0.3, { wz: 9, rh: 10, pz: 2, ...HIWA }));
         add(x0 + 0.1, y1 - 0.12, TREE.k);
       }
-      if (["ochikubo", "heichu", "atsukane"].includes(b.id)) {
+      if (["ochikubo", "heichu", "atsukane", "tomonori"].includes(b.id)) {
         oku(b.r);
         add(x, y0 + 0.4, H(0.44, 0.3, { wz: 9, rh: 10, pz: 2, ...HIWA }));
         if (b.id !== "atsukane") add(x1 - 0.06, y0 + 0.14, TREE.m);
       }
       // 南の塀の真ん中に、閉じた門
-      if (b.id === "kagero" || b.id === "shunzei") {
+      if (b.id === "kagero" || b.id === "shunzei" || b.id === "monoimi") {
         oku(b.r);
         for (const u of [x0, x + 0.17]) add(u, y1, ["wallx0.23", [-30, -20, 30, 20], () => wallSeg(0.23, "x")], u + y1 + 0.11);
-        add(x, y1, ITAMON("x"));
+        add(x, y1, b.id === "monoimi" ? TOJIMON : ITAMON("x"));
         add(x, y0 + 0.24, H(0.46, 0.26, { wz: 9, rh: 10, pz: 2, ...HIWA }));
-        add(x1 - 0.06, y0 + 0.5, TREE.k);
+        add(b.id === "monoimi" ? x0 + 0.06 : x1 - 0.06, y0 + 0.5, TREE.k);
       }
       if (b.id === "izumi") {
         oku(b.r);

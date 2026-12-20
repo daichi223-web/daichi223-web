@@ -14,6 +14,7 @@ export const SAKUHIN: readonly Sakuhin[] = [
   s("万葉集", "和歌集", 0, "奈良時代の末ごろ", "大伴家持がまとめたとされる", "二十巻、約四千五百首。天皇から東国の民まで、広い人々の歌を収める。"),
   s("竹取物語", "作り物語", 1, "平安時代の初め", "作者未詳", "竹から生まれたかぐや姫が、五人の貴公子と帝の求婚を退けて月へ帰る。"),
   s("伊勢物語", "歌物語", 1, "平安時代の前期から", "作者未詳", "在原業平と思われる「男」の一生を、歌を中心に語る約百二十五段。"),
+  s("古今和歌集", "和歌集", 1, "905年に命が下る", "紀貫之・紀友則ら撰", "天皇の命で作られた、最初の勅撰和歌集。約千百首を収める。"),
   s("土佐日記", "日記", 1, "935年ごろ", "紀貫之", "土佐の国守の任を終えた貫之が、都へ帰るまでの旅の日記。"),
   s("大和物語", "歌物語", 1, "950年ごろ", "作者未詳", "歌にまつわる短い話を百七十余り集める。『伊勢物語』と並ぶ歌物語。"),
   s("平中物語", "歌物語", 1, "960年代の前半ごろ", "作者未詳", "色好みで知られた平貞文の恋を、歌とともに語る三十九段。"),
@@ -40,9 +41,9 @@ export const SAKUHIN: readonly Sakuhin[] = [
 /** 古文常識のテーマ。図鑑を「常識」の順に並べるとき（1件に1つ） */
 export const TEMA: readonly (readonly [string, readonly string[]])[] = [
   ["恋と結婚", ["kyukon", "kazan-yumi", "nageki", "tachibana", "ochikubo"]],
-  ["宮中と官位", ["keisha", "okinamaro", "tosa", "jimoku", "yukinari", "uneme"]],
+  ["宮中と官位", ["keisha", "okinamaro", "tosa", "jimoku", "yukinari", "uneme", "jisou"]],
   ["身なりと人生の儀式", ["kuruma-arasoi", "mushimezuru", "motosuke", "uikoburi", "tsuchimikado-aki", "wakamurasaki"]],
-  ["信仰・占い・物の怪", ["bodaiko", "kazan-shukke", "ryoshu", "inu-seimei", "katatagae", "haiin", "sabauri", "ichi-heichu", "nue"]],
+  ["信仰・占い・物の怪", ["bodaiko", "kazan-shukke", "ryoshu", "inu-seimei", "katatagae", "haiin", "sabauri", "ichi-heichu", "nue", "monoimi", "tomonori"]],
   ["歌・物語・遊び", ["nekomata", "koroho", "oeyama", "monogatari", "utaawase", "kemari", "dakyu", "unagi", "tadanori", "atsukane"]],
   ["都と暮らし", ["genjo", "kimodameshi", "tsuiji", "nishinoichi", "taika", "akutagawa"]],
   ["古文の言葉", ["kinobori", "kochi", "ryunobori", "soranaki"]],

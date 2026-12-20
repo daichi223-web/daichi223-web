@@ -51,6 +51,8 @@ import { SEIRYODEN } from "@/lib/miyako/seiryoden";
 import { KOKYU } from "@/lib/miyako/kokyu";
 import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
+import { HOGAKU, hogaku, kanshi, kyureki, tenichi, tomaru, tsukiNoNa } from "@/lib/miyako/koyomi";
+import type { Pt } from "@/lib/miyako/art";
 import { JANRU, SAKUHIN, TEMA, TOKI, type Janru } from "@/lib/miyako/sakuhin";
 import { HONBUN } from "@/lib/miyako/dekigotoHonbun";
 import { getPublishedSlugs } from "@/lib/textPublications";
@@ -237,6 +239,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const [deki, setDeki] = useState<{ id: string; fresh: boolean } | null>(null);
   const [zukan, setZukan] = useState(false);
   const [naka, setNaka] = useState<Naka | null>(null); // 中を見ている建物
+  const [koyomi, setKoyomi] = useState(false); // 今日の暦
   const setSpot = useCallback((name: string | null) => {
     setDeki(null);
     setSpotOnly(name);
@@ -283,6 +286,21 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     () => (machi ? dekigotoNow({ capital, built: back ?? view.built, hour, rise, set, ms: nowMs }) : []),
     [machi, capital, back, view.built, hour, rise, set, nowMs],
   );
+  // 今日の暦：平安京で、住んでいる所（無ければ内裏のある大内裏）から見た方角を出す
+  const mannaka = (r: readonly [number, number, number, number]): Pt => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
+  const ikisaki = useMemo(
+    () =>
+      SITES.filter((s) => s.cap === "平安京" && !s.far && !s.fest && KYOTO_STAGES.findIndex((t) => t.id === s.id) < (back ?? view.built) && KYOTO_STAGES.some((t) => t.id === s.id))
+        .map((s) => ({ name: s.name, p: mannaka(s.r) })),
+    [back, view.built],
+  );
+  const hajime = useMemo(() => {
+    if (capital !== "平安京" || !founded) return null;
+    const tera = teraMode && myTera ? SITES.find((s) => s.cap === capital && s.name === myTera.name) : undefined;
+    if (tera) return { name: "わが寺", p: mannaka(tera.r) };
+    if (plot && !teraMode) return { name: "わが家", p: [plot.x + (plot.big ? 1 : 0.5), plot.y + (plot.big ? 1 : 0.5)] as Pt };
+    return { name: "大内裏", p: [16, 3] as Pt };
+  }, [capital, founded, teraMode, myTera, plot]);
   const onDeki = useRef((_: string) => {});
   onDeki.current = (id) => {
     const fresh = !found.includes(id);
@@ -532,8 +550,10 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
         )}
       </div>
 
-      <p
-        className={`absolute left-2.5 ${top ? "top-[124px]" : "top-[76px]"} rounded-md border border-rw-rule bg-rw-paper px-2.5 py-1.5 leading-tight`}
+      <button
+        type="button"
+        onClick={() => setKoyomi(true)}
+        className={`absolute left-2.5 ${top ? "top-[124px]" : "top-[76px]"} rounded-md border border-rw-rule bg-rw-paper px-2.5 py-1.5 text-left leading-tight`}
         data-testid="kyoto-clock"
       >
         <span className="block text-base font-black" style={SERIF}>
@@ -551,7 +571,10 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
                 ? "正解待ち"
                 : `仕事は日の出 ${hhmm(hourJst(sunrises(nowMs).next))}から`}
         </span>
-      </p>
+        <span className="mt-1 block border-t border-rw-rule pt-1 text-[12px] font-black" style={{ color: AI }}>
+          今日の暦 ›
+        </span>
+      </button>
 
       <div className="absolute inset-x-2.5 bottom-3 max-w-xl mx-auto pointer-events-none [&>*]:pointer-events-auto">
         <div className="flex justify-end mb-2 !pointer-events-none">
@@ -678,6 +701,15 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
         <Overlay label={naka.title} onClose={() => setNaka(null)} className="items-stretch">
           <NakaSheet naka={naka} from={spot} onClose={() => setNaka(null)} />
         </Overlay>
+      )}
+      {koyomi && (
+        <KoyomiSheet
+          ms={nowMs}
+          ie={hajime?.p ?? null}
+          ieName={hajime?.name ?? ""}
+          saki={hajime?.name === "大内裏" ? ikisaki.filter((s) => s.name !== "大内裏" && s.name !== "内裏") : hajime?.name === "わが寺" ? ikisaki.filter((s) => s.name !== myTera?.name) : ikisaki}
+          onClose={() => setKoyomi(false)}
+        />
       )}
       {zukan && (
         <ZukanSheet
@@ -1833,6 +1865,202 @@ function StageSheet({
         </Link>
       </div>
     </Overlay>
+  );
+}
+
+/** 今日の暦：旧暦の日付と月、天一神の方角（方塞がり）、行き先を選ぶと方違えの道 */
+function KoyomiSheet({
+  ms,
+  ie,
+  ieName,
+  saki,
+  onClose,
+}: {
+  ms: number;
+  /** どこから見るか（平安京で、天一神の図を出すときだけ） */
+  ie: Pt | null;
+  ieName: string;
+  /** 行き先：できている名所 */
+  saki: readonly { name: string; p: Pt }[];
+  onClose: () => void;
+}) {
+  const k = kyureki(ms),
+    e = kanshi(ms),
+    t = tenichi(ms),
+    m = k && tsukiNoNa(k.day);
+  const fusagu = useMemo(() => (ie && t.muki !== null ? saki.filter((s) => hogaku(ie, s.p) === t.muki) : []), [ie, saki, t.muki]);
+  const [erabu, setErabu] = useState<string | null>(null);
+  const iku = saki.find((s) => s.name === erabu) ?? fusagu[0];
+  const dame = !!iku && fusagu.includes(iku);
+  const yado = ie && iku && dame && t.muki !== null ? tomaru(ie, iku.p, t.muki) : null;
+  const made = new Date(ms + 9 * 3600e3 + (t.ato - 1) * 86400e3);
+  const hiMade = t.ato === 1 ? "今日まで" : `${made.getUTCMonth() + 1}月${made.getUTCDate()}日まで`;
+  const kiru = (w: string) => w.replace(/^(左京|右京) /, "$1の");
+  return (
+    <Overlay label="今日の暦" onClose={onClose} className="items-end">
+      <div className="mx-auto max-h-[92%] w-full max-w-xl overflow-auto bg-rw-paper px-4 pb-6" style={{ borderTop: `3px solid ${KIN}` }} data-testid="kyoto-koyomi">
+        <div className="sticky top-0 z-10 -mx-4 flex items-center bg-rw-paper px-4">
+          <h2 className="flex-1 text-base font-black" style={SERIF}>
+            今日の暦
+          </h2>
+          <button type="button" onClick={onClose} className="-mr-3 min-h-[48px] px-3 text-[13px] font-bold text-rw-ink-soft">
+            閉じる
+          </button>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            {k && (
+              <>
+                <p className="text-[24px] font-black leading-tight" style={SERIF}>
+                  {k.uruu && "閏"}
+                  {k.name}　{k.hi}
+                </p>
+                <p className="mt-0.5 text-[13px] font-bold text-rw-ink-soft">
+                  {k.yomi}。旧暦の{k.tsuki}で、季節は{k.kisetsu}
+                </p>
+              </>
+            )}
+            <p className="mt-0.5 text-[13px] font-bold text-rw-ink-soft">
+              {e.name}（{e.yomi}）の日
+            </p>
+          </div>
+          {k && <TsukiE day={k.day} />}
+        </div>
+        {m && (
+          <p className="mt-2 text-[14px] leading-relaxed">
+            <strong style={{ color: AI }}>{m.name}</strong>　{m.text}
+          </p>
+        )}
+        {ie && (
+          <section className="mt-3 border-t border-rw-rule pt-3">
+            <h3 className="text-[16px] font-black" style={SERIF}>
+              {t.muki === null ? "今日は、どの方角も塞がらない" : `${HOGAKU[t.muki]}が塞がっている`}
+            </h3>
+            <p className="mt-1 text-[14px] leading-relaxed">
+              {t.muki === null ? (
+                <>天一神（なかがみ）は{hiMade}天に上っている。どこへでも、まっすぐ出かけられる。</>
+              ) : (
+                <>
+                  天一神（なかがみ）が{hiMade}
+                  {HOGAKU[t.muki]}にいる。<strong style={{ color: AI }}>神のいる方角へ出かけるのをさけることを「方塞がり」という。</strong>
+                </>
+              )}
+            </p>
+            <HogakuE ie={ie} ieName={ieName} muki={t.muki} saki={saki} iku={iku} yado={yado} onPick={setErabu} />
+            {t.muki !== null && (
+              <label className="mt-2 flex items-center gap-2 text-[14px] font-black">
+                行き先
+                <select value={iku?.name ?? ""} onChange={(ev) => setErabu(ev.target.value)} className="min-h-[44px] min-w-0 flex-1 rounded-md border border-rw-rule bg-white px-2 text-[16px] font-bold">
+                  {!iku && <option value="">選ぶ</option>}
+                  {fusagu.length > 0 && (
+                    <optgroup label="塞がっている">
+                      {fusagu.map((s) => (
+                        <option key={s.name}>{s.name}</option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="まっすぐ行ける">
+                    {saki.filter((s) => !fusagu.includes(s)).map((s) => (
+                      <option key={s.name}>{s.name}</option>
+                    ))}
+                  </optgroup>
+                </select>
+              </label>
+            )}
+            {t.muki !== null && fusagu.length === 0 && (
+              <p className="mt-2 text-[14px] leading-relaxed">塞がった方角に、できている名所は無い。</p>
+            )}
+            {t.muki !== null && iku && (
+              <p className="mt-2 text-[14px] leading-relaxed" data-testid="katatagae">
+                {!dame ? (
+                  <>
+                    {iku.name}は{ieName}の{HOGAKU[hogaku(ie, iku.p)]}。塞がっていないので、まっすぐ行ける。
+                  </>
+                ) : yado ? (
+                  <>
+                    {iku.name}は塞がっている。前の夜に{kiru(addressOf({ x: Math.floor(yado[0]), y: Math.floor(yado[1]) }))}の知り合いの家へ行って泊まり、そこから向かう。
+                    <strong style={{ color: AI }}>これが「方違え」。</strong>
+                  </>
+                ) : (
+                  <>{iku.name}は塞がっている。神が動くのを待つ。</>
+                )}
+              </p>
+            )}
+          </section>
+        )}
+      </div>
+    </Overlay>
+  );
+}
+/** 今夜の月の形 */
+function TsukiE({ day }: { day: number }) {
+  const a = ((day - 1) / 29.53) * Math.PI * 2, // 朔が 0、望が π
+    r = 27,
+    x = Math.cos(a) * r,
+    migi = a <= Math.PI; // 満ちる間は右が光る
+  return (
+    <svg viewBox="0 0 72 72" className="h-[72px] w-[72px] shrink-0" role="img" aria-label="今夜の月の形">
+      <rect width="72" height="72" rx="10" fill="#2c3652" />
+      <circle cx="36" cy="36" r={r} fill="#47506b" />
+      <path d={`M36 ${36 - r}A${r} ${r} 0 0 ${migi ? 1 : 0} 36 ${36 + r}A${Math.abs(x).toFixed(2)} ${r} 0 0 ${x > 0 === migi ? 0 : 1} 36 ${36 - r}Z`} fill="#f7e7b4" />
+    </svg>
+  );
+}
+/** 都の図（上が北）。塞がった方角に色を付け、行き先までの道を引く */
+function HogakuE({ ie, ieName, muki, saki, iku, yado, onPick }: { ie: Pt; ieName: string; muki: number | null; saki: readonly { name: string; p: Pt }[]; iku?: { name: string; p: Pt }; yado: Pt | null; onPick: (name: string) => void }) {
+  const B = [-6, -13, 50, 45] as const;
+  const han = (d: number): string => {
+    const a = (d * Math.PI) / 180;
+    return `${(ie[0] + Math.sin(a) * 90).toFixed(2)},${(ie[1] - Math.cos(a) * 90).toFixed(2)}`;
+  };
+  // 名札：左右の端では内側へ寄せる
+  const fuda = (p: Pt, t: string, c: string, dy = -2, yoko = 0) => {
+    const w = t.length * 2.5 + 1.2,
+      x = Math.max(B[0] + w / 2 + 0.4, Math.min(B[2] - w / 2 - 0.4, p[0] + yoko * (w / 2 + 1.8)));
+    return (
+      <g key={t} pointerEvents="none">
+        <rect x={x - w / 2} y={p[1] + dy - 2.7} width={w} height={3.5} rx={0.7} fill="#fffdf6" stroke={c} strokeWidth={0.2} />
+        <text x={x} y={p[1] + dy} textAnchor="middle" fontSize={2.5} fontWeight={900} fill={c}>
+          {t}
+        </text>
+      </g>
+    );
+  };
+  const michi = iku && muki !== null ? [ie, ...(yado ? [yado] : []), iku.p] : [];
+  return (
+    <svg viewBox={`${B[0]} ${B[1]} ${B[2] - B[0]} ${B[3] - B[1]}`} className="mx-auto mt-2 block max-h-[46vh] w-full rounded-md border border-rw-rule bg-[#e6e7c9]" role="img" aria-label={muki === null ? "都の図。塞がった方角は無い" : `都の図。${ieName}から見て${HOGAKU[muki]}が塞がっている`}>
+      <rect x={0} y={-2} width={32} height={38} fill="#f7efda" stroke="#b9a67c" strokeWidth={0.3} />
+      {[4, 8, 12, 16, 20, 24, 28].map((v) => (
+        <g key={v} stroke="#dccfae" strokeWidth={v === 16 ? 0.9 : 0.25}>
+          <line x1={v} y1={v === 16 ? 8 : -2} x2={v} y2={36} />
+          {v !== 16 && <line x1={0} y1={v} x2={32} y2={v} />}
+        </g>
+      ))}
+      {[16, 32].map((v) => (
+        <line key={v} x1={0} y1={v} x2={32} y2={v} stroke="#dccfae" strokeWidth={0.25} />
+      ))}
+      <rect x={12} y={-2} width={8} height={10} fill="#e9d9b0" stroke="#b9a67c" strokeWidth={0.3} />
+      <path d="M34.5 -13L35 -3 35 15 34.5 18 33.2 21.5 33 45" fill="none" stroke="#9cc4d6" strokeWidth={1} />
+      {muki !== null && <polygon points={`${ie[0]},${ie[1]} ${han(muki * 45 - 22.5)} ${han(muki * 45)} ${han(muki * 45 + 22.5)}`} fill={SHU} fillOpacity={0.2} stroke={SHU} strokeWidth={0.25} strokeDasharray="0.9 0.6" />}
+      {(["北", "東", "南", "西"] as const).map((h, i) => (
+        <text key={h} x={[16, 48.2, 16, -4.4][i]} y={[-10.2, 17, 44.2, 17][i]} textAnchor="middle" fontSize={2.8} fontWeight={900} fill="#7a6a4c">
+          {h}
+        </text>
+      ))}
+      {saki.map((s) => (
+        <g key={s.name} onClick={() => onPick(s.name)} className="cursor-pointer">
+          <circle cx={s.p[0]} cy={s.p[1]} r={2.2} fill="transparent" />
+          <circle cx={s.p[0]} cy={s.p[1]} r={0.75} fill={muki !== null && hogaku(ie, s.p) === muki ? SHU : "#8b7b5c"} />
+        </g>
+      ))}
+      {michi.length > 1 && <polyline points={michi.map((p) => p.join(",")).join(" ")} fill="none" stroke={yado ? AI : "#2f6b52"} strokeWidth={0.8} strokeLinejoin="round" pointerEvents="none" />}
+      <circle cx={ie[0]} cy={ie[1]} r={1.1} fill={AI} />
+      {yado && <circle cx={yado[0]} cy={yado[1]} r={1.1} fill="#fffdf6" stroke={AI} strokeWidth={0.6} pointerEvents="none" />}
+      {iku && muki !== null && <circle cx={iku.p[0]} cy={iku.p[1]} r={1.1} fill={yado ? SHU : "#2f6b52"} pointerEvents="none" />}
+      {iku && muki !== null && fuda(iku.p, iku.name, yado ? SHU : "#2f6b52", iku.p[1] < ie[1] ? -2 : 4.6)}
+      {yado && iku && fuda(yado, "泊まる家", AI, 0.9, yado[0] * 2 < ie[0] + iku.p[0] ? -1 : 1)}
+      {fuda(ie, ieName, AI, iku && iku.p[1] < ie[1] ? 4.6 : -2)}
+    </svg>
   );
 }
 

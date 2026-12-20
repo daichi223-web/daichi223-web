@@ -782,6 +782,64 @@ function tatami() {
   akeru("#e9d8a6");
   for (const k of [-0.3, 0, 0.3]) line(P(k, -0.44), P(k, 0.44), "#7c8b57", 1.5);
 }
+/** 簾に「物忌」の札をかけた縁 */
+function monoimi() {
+  const S = (u: number, z: number): Pt => P(u, 0, z);
+  poly([S(-0.34, 2), S(0.34, 2), S(0.34, 27), S(-0.34, 27)], "#b3bc78", INK, 0.7);
+  for (let z = 4; z < 27; z += 1.9) line(S(-0.34, z), S(0.34, z), "rgba(70,84,36,.5)", 0.5);
+  for (const u of [-0.18, 0.18]) line(S(u, 2), S(u, 27), "#8f3f36", 0.9);
+  for (const u of [-0.34, 0.34]) line(S(u, 0), S(u, 28), C.ki, 1.9);
+  line(S(-0.37, 28), S(0.37, 28), C.ki, 2.4);
+  poly([S(-0.07, 8), S(0.09, 8), S(0.09, 22), S(-0.07, 22)], "#fffdf6", INK, 0.6);
+  const [x, y] = S(0.01, 15);
+  g.save();
+  g.transform(1, 0.5, 0, 1, x, y);
+  g.fillStyle = INK;
+  g.font = '900 5.4px "Yu Mincho","Hiragino Mincho ProN",serif';
+  g.textAlign = "center";
+  g.fillText("物", 0, -0.8);
+  g.fillText("忌", 0, 5);
+  g.restore();
+}
+/** 文を持ったまま帰る使い */
+function tsukai() {
+  hito({ kinu: "#b98a45", kaburi: "eboshi" });
+  ude("#b98a45", [2, -9], [6.4, -8.6]);
+  poly([[6, -12.4], [10.6, -11.6], [10.2, -7.6], [5.6, -8.4]], "#fffdf6", INK, 0.5);
+  line([7.4, -11.2], [7.1, -9.2], "#7c7368", 0.5);
+  line([8.9, -10.9], [8.6, -8.9], "#7c7368", 0.5);
+}
+/** 方違えの夜、客に衣をかける主人 */
+function kinukase() {
+  tatami();
+  box(-0.4, -0.14, -0.24, 0.02, 0, 5, "#b3472f", "#8f3726", "#c9634a");
+  oku(P(0.14, -0.24), 1.2, () => hito({ kinu: "#6f5a3c", kaburi: "eboshi" }));
+  // 広げた薄い衣（客の後ろから肩へ）
+  const [x, y] = P(0.12, -0.05);
+  curve([[x - 15, y - 13], [x - 6, y - 17], [x + 6, y - 17], [x + 15, y - 13], [x + 13, y - 5], [x + 6, y - 8], [x, y - 7], [x - 6, y - 8], [x - 13, y - 5]], "rgba(214,232,214,.82)", INK, 0.6);
+  for (const u of [-6, 0, 6]) line([x + u, y - 15.5], [x + u * 1.15, y - 8], "rgba(90,120,96,.5)", 0.5);
+  for (const u of [-5, 5]) oval(x + u, y - 16.6, 1.1, 1.1, KAO, INK, 0.4);
+  oku(P(0.1, 0.14), 1.25, () => suwaru("#46597f", "kanmuri"));
+}
+/** 時の簡（時刻の札）に杭をさし、声を上げる役人 */
+function jisou() {
+  line([9, 2], [9, -27], "#6b4a30", 2);
+  poly([[3, -27], [15, -27], [15, -9], [3, -9]], "#f3e6c4", INK, 0.8);
+  for (let i = 0; i < 4; i++) {
+    line([3.6, -23 + i * 4.2], [14.4, -23 + i * 4.2], "rgba(91,70,54,.45)", 0.4);
+    if (i < 3) line([6, -24.6 + i * 4.2], [9.6, -24.6 + i * 4.2], INK, 0.9);
+  }
+  line([11.8, -16.4], [17.4, -18], "#b3472f", 1.5);
+  hito({ kinu: "#3f5570", kaburi: "kanmuri", warai: true });
+  ude("#3f5570", [2, -9], [8.6, -14.6]);
+  g.beginPath();
+  g.moveTo(-6, -17);
+  g.quadraticCurveTo(-12, -8, -6, 1);
+  g.strokeStyle = "#6b3d22";
+  g.lineWidth = 1.2;
+  g.stroke();
+  line([-6, -17], [-6, 1], "#efe6d0", 0.5);
+}
 /** 夜も縫い物をする姫君と、せき立てる継母 */
 function nuihime() {
   tatami();
@@ -1195,6 +1253,10 @@ const E = {
   kura: [[-48, -62, 48, 34], kura] as E1,
   mamoru: [[-12, -26, 12, 6], mamoru] as E1,
   soranaki: [[-56, -40, 56, 32], soranaki] as E1,
+  monoimi: [[-30, -50, 30, 22], monoimi] as E1,
+  tsukai: [[-12, -26, 14, 6], tsukai] as E1,
+  kinukase: [[-56, -44, 56, 32], kinukase] as E1,
+  jisou: [[-16, -32, 22, 6], jisou] as E1,
   ajiro: [KB, () => kuruma(true)] as E1,
   birouge: [KB, () => kuruma(false)] as E1,
 };
@@ -1390,6 +1452,15 @@ export const ITAMON = (dir: "x" | "y"): Art =>
     const [w, d] = muki(0.27, 0.13);
     roof(-w, -d, w, d, 25, 7, dir, 0, C.hiwada, C.hiwadaD, { n: 5, rw: 1.8 });
   });
+/** 扉を閉じた板ぶきの門（東西の塀） */
+export const TOJIMON: Art = art("tojimon", [-24, -52, 24, 14], () => {
+  for (const u of [-0.17, 0.17]) box(u - 0.035, -0.035, u + 0.035, 0.035, 0, 25, "#8a6240", "#6b4a32");
+  poly([P(-0.135, 0, 1), P(0.135, 0, 1), P(0.135, 0, 24), P(-0.135, 0, 24)], "#a97c50", INK, 0.7);
+  for (const u of [-0.09, -0.045, 0.045, 0.09]) line(P(u, 0, 1), P(u, 0, 24), "rgba(70,44,24,.4)", 0.5);
+  line(P(0, 0, 1), P(0, 0, 24), INK, 0.9);
+  line(P(-0.1, 0, 12), P(0.1, 0, 12), "#5b3c24", 2);
+  roof(-0.27, -0.13, 0.27, 0.13, 25, 7, "x", 0, C.hiwada, C.hiwadaD, { n: 5, rw: 1.8 });
+});
 /** 土塀のくずれた土 */
 export const KUZURE: Art = art("kuzure", [-18, -14, 18, 12], () => {
   for (const [x, y, w, h, c] of [
