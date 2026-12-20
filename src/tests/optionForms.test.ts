@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  baseForm, conjugate, detectForm, exampleFittedLabels, textAfterBlank, translationBlank,
+  baseForm, conjugate, detectForm, dictionaryLabels, exampleFittedLabels, textAfterBlank, translationBlank,
 } from '../lib/quiz/optionForms';
 import slimJson from '../data/kobunQ.v2.slim.json';
 
@@ -234,5 +234,24 @@ describe('活用の崩れの修正（2026-11-11 05-katsuyo-bug の A〜G。誤�
     expect(baseForm('しっ、静かに', '感動詞')).toEqual({ prefix: '', core: 'しっ、静かに' });
     expect(baseForm('しっ、静かに')).toEqual({ prefix: '', core: 'しっ' }); // pos 不明は従来どおり
     expect(labelsFor('268-1', 0, ['278-1'])['278-1']).toBe('しっ、静かに');
+  });
+});
+
+describe('dictionaryLabels（この語の意味を選ぶ：後ろの注記を外す）', () => {
+  const opts = (...qids: string[]) => qids.map((q) => Q.get(q)!);
+  it('注記は外し、前の（ ）と「〜ない」などの続きは残す', () => {
+    expect(dictionaryLabels(opts('27-2', '154-2', '158-2', '58-1'))).toEqual({
+      '27-2': '言い尽くせない', '154-2': 'お見〜になる', '158-2': 'お思い〜になる', '58-1': 'あてにする',
+    });
+    expect(dictionaryLabels(opts('41-2', '4-4', '292-2', '27-1'))).toEqual({});
+  });
+  it('外すと同じ文字が並ぶときは外さない', () => {
+    expect(dictionaryLabels(opts('157-1', '67-6', '27-2'))).toEqual({ '27-2': '言い尽くせない' });
+  });
+  it('全部の語で、空にならない', () => {
+    for (const w of slim) {
+      const l = dictionaryLabels([w])[w.qid];
+      if (l !== undefined) expect(l, w.qid).toMatch(/[^〜～（）]/);
+    }
   });
 });

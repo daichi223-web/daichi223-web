@@ -20,7 +20,7 @@ import {
   repairDistractors,
 } from '../senseEquivalence';
 import { lookupExampleContext, type ExampleContext, type ExampleContextMap } from '../exampleContext';
-import { exampleFittedLabels } from './optionForms';
+import { dictionaryLabels, exampleFittedLabels } from './optionForms';
 import { buildChoices, type QRow } from './choices';
 import { blankSurface, kogoBlankPlan } from './kogoForms';
 
@@ -43,7 +43,7 @@ export interface QuizQuestion {
   jpBlank?: string; // blank-fill: 〔　　　〕入りの例文 (Excel原本の手作業空欄)
   exampleMark?: [number, number][]; // 実戦例文に付いてきた対象語の位置（exampleKobun に対する）
   exampleContext?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（sentence-meaning で表示）
-  optionLabels?: Record<string, string>; // 選択肢の文字（qid → 文字）。例文から意味＝訳の活用に合わせた形（lib/quiz/optionForms）、空欄＝空欄に入る古語の活用した形（lib/quiz/kogoForms）
+  optionLabels?: Record<string, string>; // 選択肢の文字（qid → 文字）。例文から意味＝訳の活用に合わせた形（lib/quiz/optionForms）、語の意味＝後ろの注記を外した辞書の形（同）、空欄＝空欄に入る古語の活用した形（lib/quiz/kogoForms）
   retry?: boolean; // セッションの最後の「もう一度」（lib/quiz/retryRound。SRS・正答数は進めない）
 }
 
@@ -338,7 +338,11 @@ export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
       exampleContext: qType === 'sentence-meaning' && ctx && (ctx.before || ctx.after || ctx.note) ? ctx : undefined,
       // 例文から意味を選ぶ: 選択肢は訳なので例文の訳の活用に合わせる（正解＝訳の穴の言葉、誤答＝同じ活用形。助動詞の訳は足さない）
       optionLabels:
-        qType === 'sentence-meaning' ? exampleFittedLabels(options, prep.correctWord, prep.exampleModern) : kogoLabels,
+        qType === 'sentence-meaning'
+          ? exampleFittedLabels(options, prep.correctWord, prep.exampleModern)
+          : qType === 'word-meaning'
+            ? dictionaryLabels(options)
+            : kogoLabels,
     });
   }
 

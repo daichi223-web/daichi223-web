@@ -146,6 +146,26 @@ export function baseForm(senseNorm: string | undefined, pos?: string): { prefix:
   return core ? { prefix, core } : null;
 }
 
+// 後ろの（ ）を外すと意味が分からなくなるもの（しるし「〜もしるく（そのとおりに）」は（ ）の中が訳）
+const KEEP_NOTE: readonly string[] = ['292-2'];
+
+/**
+ * 「この語の意味を選ぶ」の選択肢の文字：辞書の形から、後ろの注記（本動詞・四段・「言ふもおろかなり」など）を外す
+ * （2026-12-20 教員の指摘「選択肢の（）はどういうこと？」。「例文から意味を選ぶ」は前から外している）。
+ * 「まったく（〜ない）」のように訳の続きを示すものと、外すと同じ文字が並ぶものは残す。戻り値は文字が変わる qid だけ。
+ */
+export function dictionaryLabels(options: OptionWord[]): Record<string, string> {
+  const bare = options.map((o) => {
+    const norm = o.senseNorm ?? '';
+    return (KEEP_NOTE.includes(o.qid) ? norm : norm.replace(/[（(](?![〜～])[^（）()]*[）)]$/, '').trim()) || norm;
+  });
+  const out: Record<string, string> = {};
+  options.forEach((o, i) => {
+    if (bare[i] !== (o.senseNorm ?? '') && bare.filter((b) => b === bare[i]).length === 1) out[o.qid] = bare[i];
+  });
+  return out;
+}
+
 /** 訳の穴の言葉（〔 〕の中）。複数あれば「～」でつなぐ（同じ言葉が2回なら1つ。「順序～順序」にしない）。無ければ null */
 export function translationBlank(translation: string | undefined): string | null {
   const parts = [...(translation ?? '').matchAll(/〔\s*(.+?)\s*〕/g)].map((m) => m[1].trim()).filter(Boolean);

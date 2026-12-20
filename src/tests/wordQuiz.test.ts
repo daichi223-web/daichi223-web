@@ -219,7 +219,7 @@ describe('buildWordQuiz（単語クイズの出題の組み立て）', () => {
     expect(questions[4].options).toEqual([]);
     // 例文から意味を選ぶ：選択肢の文字を例文の訳の活用に合わせる
     expect(questions[1].optionLabels).toBeTruthy();
-    expect(questions[0].optionLabels).toBeUndefined();
+    expect(questions[0].optionLabels).toEqual({}); // 語の意味：外す注記のある選択肢だけ入る
   });
 
   it('箱が取れなかったら、基本例文のまま・箱1の問い方で出す', () => {
