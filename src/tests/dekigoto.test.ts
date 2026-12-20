@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BASHO, DEKIGOTO, addFound, basyoReady, dekigotoNow, inSeason, miyakoOf, readFound, tokoro } from "@/lib/miyako/dekigoto";
+import { HONBUN } from "@/lib/miyako/dekigotoHonbun";
 import { guideOf } from "@/lib/miyako/guide";
 import { plotsOf } from "@/lib/miyako/world";
 import { KYOTO_STAGES } from "@/lib/kyoto";
@@ -22,6 +23,15 @@ describe("出来事の表", () => {
     for (const d of DEKIGOTO) {
       expect(d.kaisetsu.split("**"), d.name).toHaveLength(3);
       expect(d.kaisetsu.length, d.name).toBeLessThanOrEqual(134);
+    }
+  });
+  it("どの出来事にも、元の本文・訳・くわしい解説がある", () => {
+    expect(Object.keys(HONBUN).sort()).toEqual(DEKIGOTO.map((d) => d.id).sort());
+    for (const d of DEKIGOTO) {
+      const h = HONBUN[d.id];
+      expect(h.hon.length, d.name).toBeLessThanOrEqual(62);
+      expect(h.kuwa.length, d.name).toBeLessThanOrEqual(170);
+      expect(h.yaku, d.name).toBeTruthy();
     }
   });
   it("本文へ飛ぶ教材は、その作品の教材として索引にある", () => {

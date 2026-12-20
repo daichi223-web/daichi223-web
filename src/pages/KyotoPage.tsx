@@ -51,6 +51,7 @@ import { SEIRYODEN } from "@/lib/miyako/seiryoden";
 import { KOKYU } from "@/lib/miyako/kokyu";
 import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
+import { HONBUN } from "@/lib/miyako/dekigotoHonbun";
 import { getPublishedSlugs } from "@/lib/textPublications";
 import {
   CAPS,
@@ -552,9 +553,9 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
 
       <div className="absolute inset-x-2.5 bottom-3 max-w-xl mx-auto pointer-events-none [&>*]:pointer-events-auto">
         <div className="flex justify-end mb-2 !pointer-events-none">
-          {/* 低い画面では横に並べ、図鑑の読み返し（絵つきで札が高い）のあいだは出さない＝右上のボタンに重ねない */}
+          {/* 低い画面では横に並べる。出来事の解説は高いので、そのあいだは出さない＝右上のボタンに重ねない */}
           <div
-            className={`grid gap-1.5 pointer-events-auto [@media(max-height:800px)]:grid-flow-col ${deki?.pic ? "[@media(max-height:800px)]:hidden" : ""}`}
+            className={`grid gap-1.5 pointer-events-auto [@media(max-height:800px)]:grid-flow-col ${deki ? "hidden" : ""}`}
           >
             <MapButton
               label="大きくする"
@@ -803,7 +804,7 @@ function DekigotoPic({ e, className }: { e: Dekigoto; className: string }) {
   return <canvas ref={cv} role="img" aria-label={e.miru} className={className} />;
 }
 
-/** 見つけた出来事の解説：出来事と、常識を一言 */
+/** 見つけた出来事の解説：出来事と常識を一言、元の本文の一節。「くわしく」で訳とくわしい解説が開く */
 function DekigotoCard({
   e,
   fresh,
@@ -821,6 +822,7 @@ function DekigotoCard({
   onZukan: () => void;
   onClose: () => void;
 }) {
+  const h = HONBUN[e.id];
   // 教材は、公開中のときだけ本文へ行ける
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -832,7 +834,7 @@ function DekigotoCard({
   }, [e]);
   return (
     <section
-      className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      className="relative max-h-[74vh] overflow-y-auto overscroll-contain rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
       style={{ borderTop: `3px solid ${AI}` }}
       data-testid="kyoto-dekigoto"
       aria-live="polite"
@@ -872,6 +874,39 @@ function DekigotoCard({
           ),
         )}
       </p>
+      {h && (
+        <>
+          <blockquote className="mt-2 border-l-[3px] border-[#dcb75e] pl-2.5 text-[14.5px] leading-relaxed" style={SERIF} data-testid="honbun">
+            {h.hon}
+            <cite className="block text-[12px] not-italic text-rw-ink-soft">
+              『{e.src}』{h.maki}
+            </cite>
+          </blockquote>
+          <details
+            className="group mt-1"
+            onToggle={(ev) => {
+              // 開いたら、元の本文と訳が並んで見える所まで送る
+              const d = ev.currentTarget,
+                card = d.closest("section"),
+                hon = d.previousElementSibling as HTMLElement | null;
+              if (d.open && card && hon) card.scrollTop = hon.offsetTop - 10;
+            }}
+          >
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center text-[13px] font-black [&::-webkit-details-marker]:hidden">
+              <span className="mr-1.5" aria-hidden>
+                <span className="group-open:hidden">▶</span>
+                <span className="hidden group-open:inline">▼</span>
+              </span>
+              くわしく
+            </summary>
+            <p className="text-[14px] leading-relaxed">
+              <span className="mr-1.5 text-[12px] font-black text-rw-ink-soft">訳</span>
+              {h.yaku}
+            </p>
+            <p className="mt-1.5 text-[14px] leading-relaxed">{h.kuwa}</p>
+          </details>
+        </>
+      )}
       <div className="mt-1 flex flex-wrap gap-x-5 text-[13px] font-black">
         {open && (
           <Link
