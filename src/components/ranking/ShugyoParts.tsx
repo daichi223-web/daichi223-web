@@ -5,6 +5,7 @@ import { useChatTeacher } from '@/lib/chatTeacher';
 import { usePortraitTone } from '@/lib/portraitTone';
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from '@/lib/teachers';
 import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, SUMI, type ShugyoStep } from '@/lib/shugyo';
+import { YAMA_ART, YAMA_TINT } from '@/lib/shugyoArt';
 import { rokujiOf, scoldLevelOf, scoldLine, type Rokuji } from '@/lib/shugyoLife';
 import { GYO, GYO_KINDS, RYUGI_PASS, doneCounts, gyoView, type GyoKind, type GyoState } from '@/lib/gyo';
 
@@ -236,6 +237,7 @@ function MountainArt({ curN, sel, onSel, sky }: { curN: number; sel: number; onS
   const line = (to: number) => pts.slice(0, to).map((p) => `${p.x},${p.y}`).join(' ');
   const night = sky === 'night';
   const [top, bottom] = SKY[sky];
+  const tint = YAMA_TINT[sky];
   const named = new Set<string>();
   return (
     <svg viewBox="0 0 340 430" className="w-full h-auto block" role="group" aria-label="修行の山道">
@@ -246,33 +248,18 @@ function MountainArt({ curN, sel, onSel, sky }: { curN: number; sel: number; onS
         </linearGradient>
       </defs>
       <rect width="340" height="430" fill="url(#shugyo-sky)" />
-      {night ? (
+      <polygon points="-10,430 -10,250 60,130 186,60 290,130 350,250 350,430" fill={night ? '#2f4436' : '#7f9d6c'} />
+      {/* 寺の下の端が、いちばん上の段のすぐ上に来る位置と大きさ */}
+      <image href={YAMA_ART} x="-2" y="-38" width="376" height="470" preserveAspectRatio="none" />
+      {tint && <rect width="340" height="430" fill={tint.color} opacity={tint.opacity} style={{ mixBlendMode: 'multiply' }} />}
+      {night && (
         <g fill="#fff">
-          <circle cx="282" cy="46" r="15" fill="#f6efc9" />
-          <circle cx="276" cy="42" r="13" fill={top} />
-          {[[40, 30], [90, 70], [210, 24], [310, 110], [24, 120], [150, 50]].map(([x, y]) => (
-            <circle key={`${x}-${y}`} cx={x} cy={y} r="1.3" opacity=".8" />
+          <path d="M296 22 A12 12 0 1 1 284.5 37.4 A10.5 10.5 0 0 0 296 22 Z" fill="#f6efc9" />
+          {[[40, 30], [90, 62], [128, 18], [236, 22], [24, 74], [150, 44], [318, 76]].map(([x, y]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="1.3" opacity=".85" />
           ))}
         </g>
-      ) : (
-        <circle cx="282" cy="52" r="16" fill={sky === 'dusk' ? '#f7a15f' : '#fff3c4'} opacity=".95" />
       )}
-      <polygon points="-10,430 60,250 120,170 170,40 225,150 290,230 350,300 350,430" fill={night ? '#2f4436' : '#7f9d6c'} />
-      <polygon points="-10,430 30,330 90,290 150,300 210,260 270,300 350,280 350,430" fill={night ? '#26392d' : '#6a8a5c'} />
-      {[[40, 360], [300, 340], [64, 300], [262, 250], [118, 220]].map(([x, y]) => (
-        <g key={`p${x}`} transform={`translate(${x} ${y})`} fill={night ? '#1d2c22' : '#3f6146'}>
-          <polygon points="0,-22 -10,0 10,0" />
-          <polygon points="0,-14 -12,6 12,6" />
-          <rect x="-1.5" y="6" width="3" height="6" fill="#5a4630" />
-        </g>
-      ))}
-      {night && <rect width="340" height="430" fill="#0b1020" opacity=".18" />}
-      {/* 山の上の寺 */}
-      <g transform={`translate(${pts[15].x} ${pts[15].y - 16})`}>
-        <rect x="-22" y="-14" width="44" height="14" fill="#b9472f" />
-        <polygon points="-32,-14 0,-32 32,-14" fill="#3b3b44" />
-        <rect x="-6" y="-9" width="12" height="9" fill={night ? '#f5d77a' : '#4a2c22'} />
-      </g>
       <polyline points={line(pts.length)} fill="none" stroke={night ? '#8d7b60' : '#d9c39a'} strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
       <polyline points={line(curN)} fill="none" stroke={SUMI} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
       {pts.map(({ s, x, y }) => {
