@@ -193,7 +193,7 @@ describe('空欄補充の全例文（kobun-blanks.json × slim）', () => {
         }
       }
     }
-    expect(total).toBe(1264);
+    expect(total).toBe(1263); // 2026-12-20: めす 167-3 の第2例文を外した（-1）
     // 2026-12-12 時点の対象は 522 件（四段121・下二段48・ク145・シク118・ナリ90）
     expect(fitted).toBeGreaterThan(500);
   });
