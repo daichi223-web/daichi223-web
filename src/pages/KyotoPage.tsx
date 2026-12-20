@@ -460,9 +460,10 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       >
         <canvas
           ref={mini}
+          data-no-pull
           aria-hidden
-          className="rounded-md border-2 border-rw-paper shadow pointer-events-none"
-          style={{ width: 112, height: 66 }}
+          className="rounded-md border-2 border-rw-paper shadow cursor-pointer"
+          style={{ width: 112, height: 66, touchAction: "none" }}
         />
         {machi && (
           <button

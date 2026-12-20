@@ -159,6 +159,8 @@ export class MiyakoScene {
     cv.addEventListener("pointerup", this.onUp);
     cv.addEventListener("pointercancel", this.onUp);
     cv.addEventListener("wheel", this.onWheel, { passive: false });
+    mini.addEventListener("pointerdown", this.onMini);
+    mini.addEventListener("pointermove", this.onMini);
     this.raf = requestAnimationFrame(this.loop);
   }
 
@@ -170,6 +172,8 @@ export class MiyakoScene {
     this.cv.removeEventListener("pointerup", this.onUp);
     this.cv.removeEventListener("pointercancel", this.onUp);
     this.cv.removeEventListener("wheel", this.onWheel);
+    this.mini.removeEventListener("pointerdown", this.onMini);
+    this.mini.removeEventListener("pointermove", this.onMini);
     this.layer.width = this.layer.height = 0;
     clearSprites();
   }
@@ -430,6 +434,20 @@ export class MiyakoScene {
     e.preventDefault();
     const [x, y] = this.local(e);
     this.zoom(e.deltaY < 0 ? 1.12 : 0.89, x, y);
+  };
+
+  /** 小さな全体図：押した所へ移り、なぞると付いて動く */
+  private onMini = (e: PointerEvent): void => {
+    const m = this.mini;
+    if (e.type === "pointerdown") m.setPointerCapture(e.pointerId);
+    else if (!m.hasPointerCapture(e.pointerId)) return;
+    const r = m.getBoundingClientRect(),
+      b = this.bounds();
+    const x = ((e.clientX - r.left - m.clientLeft) / m.clientWidth) * MINI_W,
+      y = ((e.clientY - r.top - m.clientTop) / m.clientHeight) * MINI_H;
+    this.cam.x = (b[0] + b[2]) / 2 + (x - MINI_W / 2) / this.miniK;
+    this.cam.y = (b[1] + b[3]) / 2 + (y - MINI_H / 2) / this.miniK;
+    this.clamp();
   };
 
   // ---- 描く ----
