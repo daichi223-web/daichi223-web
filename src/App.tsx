@@ -32,12 +32,13 @@ import {
   boxesOf,
   weakWordsOf,
   todayReviewOf,
+  answeredTodayOf,
   lastActivityOf,
   warmupWordsOf,
 } from './lib/learningSnapshot';
 import { recordQuizTypeCorrect } from './lib/quizTypeStats';
 import { logEvent, markQuestionShown } from './lib/learningEvents';
-import { composeTodaySet, estimateToday, countGrowth, growthLine, type TodayParts } from './lib/todaySession';
+import { composeTodaySet, estimateToday, countGrowth, growthLine, minNewFor, todayLeft, TODAY_SIZE, type TodayParts } from './lib/todaySession';
 import { getActiveQuizRange, type QuizRange } from './lib/quizRange';
 import { nextWordRange } from './lib/quiz/nextRange';
 import { readStreak } from './lib/streak';
@@ -264,6 +265,8 @@ function App() {
   const [dueWordsCount, setDueWordsCount] = useState(0);
   // 今日の分に入る復習の数（範囲内だけ。ホームの「復習 N語 ＋ 新しく M語」に使う）
   const [todayDueCount, setTodayDueCount] = useState(0);
+  // 今日の分の残り（今日解いた語の数だけ減る。範囲を替えても、今日解いた分は数える）
+  const [todayRemaining, setTodayRemaining] = useState(TODAY_SIZE);
   // 長い空白のあとの「おかえり」: 空白日数と、箱4〜5からのウォームアップ語
   const [welcomeBack, setWelcomeBack] = useState<{ gapDays: number; warmup: string[] } | null>(null);
   // 「今日の分」: 出題した qid・開始時の箱（終了画面の成長1行用）・内訳
@@ -413,6 +416,7 @@ function App() {
           setWeakWordsCount(weak.length);
           setDueWordsCount(today.length);
           setTodayDueCount(todayInRange.length);
+          setTodayRemaining(todayLeft(answeredTodayOf(snap, qids)));
           setQuizRange(range);
           setWelcomeBack(gap != null && gap >= WELCOME_BACK_GAP_DAYS && warmup.length > 0 ? { gapDays: gap, warmup } : null);
         }
@@ -422,6 +426,7 @@ function App() {
           setWeakWordsCount(0);
           setDueWordsCount(0);
           setTodayDueCount(0);
+          setTodayRemaining(TODAY_SIZE);
           setWelcomeBack(null);
         }
       }
@@ -654,7 +659,12 @@ function App() {
     const boxes: Record<string, number> = boxesOf(snap);
     // 範囲内の語で期限の古い順に取る（前は全語で上限まで取ってから範囲で絞っていたので、範囲内の復習が欠けることがあった）
     const due: string[] = todayReviewOf(snap, pool.map((w) => w.qid));
+    // 途中でやめた日は残りの語数だけ出す。終わったあと・もう1セット・小テスト範囲は10問
+    const left = todayLeft(answeredTodayOf(snap, allWords.map((w) => w.qid)));
+    const size = again || rangeOverride || left === 0 ? TODAY_SIZE : left;
     const set = composeTodaySet({
+      size,
+      minNew: minNewFor(size),
       warmup,
       due,
       pool,
@@ -1515,7 +1525,8 @@ function App() {
             dueWordsCount={dueWordsCount}
             dataError={homeDataError}
             welcomeBack={welcomeBack ? { gapDays: welcomeBack.gapDays, warmupCount: welcomeBack.warmup.length } : null}
-            todayPreview={estimateToday(welcomeBack?.warmup.length ?? 0, todayDueCount)}
+            todayPreview={estimateToday(welcomeBack?.warmup.length ?? 0, todayDueCount, todayRemaining)}
+            todayStarted={todayRemaining < TODAY_SIZE}
             quizRange={quizRange}
             onStartToday={() => void startTodaySession()}
             onStartQuizRange={(r) => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { composeTodaySet, estimateToday, countGrowth, growthLine, TODAY_SIZE } from '../lib/todaySession';
+import { composeTodaySet, estimateToday, countGrowth, growthLine, minNewFor, todayLeft, MIN_NEW_PER_DAY, TODAY_SIZE } from '../lib/todaySession';
 import type { ItemStat } from '../lib/quizSelector';
 
 type Item = { qid: string; group: number };
@@ -101,6 +101,21 @@ describe('estimateToday', () => {
     expect(estimateToday(0, 50)).toEqual({ review: 3, fresh: 7 });
     expect(estimateToday(1, 10)).toEqual({ review: 2, fresh: 7 });
     expect(estimateToday(5, 10)).toEqual({ review: 0, fresh: 5 });
+  });
+  it('今日解いた分だけ減り、10語解いたら0になる', () => {
+    expect([0, 4, 10, 25].map(todayLeft)).toEqual([10, 6, 0, 0]);
+    expect(estimateToday(0, 50, 6)).toEqual({ review: 1, fresh: 5 });
+    expect(estimateToday(0, 50, 0)).toEqual({ review: 0, fresh: 0 });
+    expect(minNewFor(TODAY_SIZE)).toBe(MIN_NEW_PER_DAY);
+  });
+  it('見込みと、実際に出す問題の内訳が同じ（残り1〜10語）', () => {
+    const pool = items(40);
+    const due = pool.slice(0, 12).map(key);
+    for (let size = 1; size <= TODAY_SIZE; size++) {
+      const r = composeTodaySet({ warmup: [], due, pool, key, order, stats: {}, size, minNew: minNewFor(size), now, rng: seeded() });
+      expect(r.qids).toHaveLength(size);
+      expect({ review: r.parts.review, fresh: r.parts.fresh }).toEqual(estimateToday(0, due.length, size));
+    }
   });
 });
 

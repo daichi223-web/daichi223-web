@@ -400,6 +400,9 @@ export default function StatsPage() {
                 value={`${dueQids.length}`}
                 bg="color-mix(in srgb, var(--rw-tertiary) 25%, transparent)"
                 fg="var(--rw-tertiary)"
+                // 期限の古い順に10語（1回分）。解いた語は、正解でも不正解でも今日の数から減る
+                to={dueQids.length > 0 ? `/?qid=${encodeURIComponent(dueQids.slice(0, 10).join(','))}` : undefined}
+                hint={dueQids.length > 0 ? 'タップで復習' : undefined}
               />
             </section>
 

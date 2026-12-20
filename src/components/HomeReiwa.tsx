@@ -52,6 +52,8 @@ type Props = {
   welcomeBack?: { gapDays: number; warmupCount: number } | null;
   // 今日の分の見込み: 復習（期限到来・上限つき）と補充（範囲からおまかせ）の語数
   todayPreview: { review: number; fresh: number };
+  // 今日もう解き始めているか（残りの語数に「あと」を付ける。残り0なら「終わり」）
+  todayStarted: boolean;
   // 教員が設定した小テスト範囲（無ければ null）
   quizRange?: QuizRange | null;
   onStartToday: () => void;
@@ -78,6 +80,7 @@ export default function HomeReiwa({
   dataError = false,
   welcomeBack = null,
   todayPreview,
+  todayStarted,
   quizRange = null,
   onStartToday,
   onStartQuizRange,
@@ -168,6 +171,7 @@ export default function HomeReiwa({
       : '範囲未指定';
   // 今日の分の語数（おかえり語は別に足す）
   const todayTotal = todayPreview.review + todayPreview.fresh;
+  const todayDone = todayStarted && todayTotal === 0 && !welcomeBack;
   // 小テスト範囲（期日を過ぎたものは出さない）
   const quizRangeLine = quizRange ? quizRangeHeadline(quizRange) : null;
 
@@ -386,19 +390,22 @@ export default function HomeReiwa({
                       今日の分
                     </div>
                     <div className="text-[11px] opacity-90 font-bold leading-tight truncate">
-                      {todayPreview.review > 0
+                      {todayDone
+                        ? '今日の分は終わり'
+                        : todayPreview.review > 0
                         ? `復習 ${todayPreview.review}語 ＋ 新しく ${todayPreview.fresh}語`
                         : `${rangeLabel} から、未着手を優先`}
                     </div>
                     <div className="flex items-baseline gap-1 mt-1.5">
+                      {todayStarted && <span className="text-xs opacity-90">あと</span>}
                       <span className="text-3xl font-black">{todayTotal}</span>
-                      <span className="text-xs opacity-90">語・2〜3分</span>
+                      <span className="text-xs opacity-90">{todayStarted ? '語' : '語・2〜3分'}</span>
                     </div>
                   </>
                 )}
               </div>
               <div className="mt-2 inline-block self-start bg-rw-paper text-rw-primary text-xs font-black px-3.5 py-1.5 rounded-full tracking-wide group-hover:translate-x-1 transition-transform">
-                {welcomeBack ? 'おかえり ▶' : '今日の分 ▶'}
+                {welcomeBack ? 'おかえり ▶' : todayDone ? 'もう1セット ▶' : todayStarted ? 'つづき ▶' : '今日の分 ▶'}
               </div>
             </div>
           </div>

@@ -137,6 +137,13 @@ export function todayReviewOf(s: LearningSnapshot, qids: string[], now: Date = n
     .map((r) => r.qid);
 }
 
+/** 今日解いた語の数（qids の中だけ）。ホームの「今日の分」の残りを出すのに使う（2026-12-20） */
+export function answeredTodayOf(s: LearningSnapshot, qids: string[], now: Date = new Date()): number {
+  const want = new Set(qids);
+  const today0 = Date.parse(startOfToday(now));
+  return s.srs.filter((r) => want.has(r.qid) && time(r.lastReview) >= today0).length;
+}
+
 /** 最後に復習した日時（getLastActivity と同じ。単語に限らず全部の行から）。未学習なら null */
 export function lastActivityOf(s: LearningSnapshot): Date | null {
   let max = NaN;
@@ -185,7 +192,8 @@ export function statsPageViewOf(
   return {
     stats,
     weakQids: weakWordsOf(s, known),
-    dueQids: dueAmongOf(s, known, now),
+    // 今日解いた語は数えない。間違えた語（箱1）はすぐ期限が来るので、入れると解いても減らない（2026-12-20 ユーザー指摘）
+    dueQids: todayReviewOf(s, known, now, Infinity),
     srsRows: s.srs.filter((r) => want.has(r.qid)).map((r) => ({ qid: r.qid, box: r.box })),
   };
 }

@@ -22,6 +22,10 @@ import { classify, pickQuestions, RANGE_NEW_SHARE, type ItemStat, type Bucket } 
 export const TODAY_SIZE = 10;
 /** 復習が溜まっていても毎日入れる新しい語（未着手）の数（10問中7語） */
 export const MIN_NEW_PER_DAY = Math.ceil(TODAY_SIZE * RANGE_NEW_SHARE);
+/** 問題数が size のときの新しい語の枠（10問なら MIN_NEW_PER_DAY と同じ） */
+export const minNewFor = (size: number): number => Math.ceil(size * RANGE_NEW_SHARE);
+/** 今日の分の残り（今日解いた語の数だけ減る。2026-12-20 ユーザー指摘「今日の単語をやっても減らない」） */
+export const todayLeft = (answeredToday: number): number => Math.max(0, TODAY_SIZE - answeredToday);
 
 export type TodayParts = {
   /** おかえりウォームアップ（覚えていた語） */
@@ -153,7 +157,7 @@ export function estimateToday(
   warmupCount: number,
   dueCount: number,
   size = TODAY_SIZE,
-  minNew = MIN_NEW_PER_DAY,
+  minNew = minNewFor(size),
 ): { review: number; fresh: number } {
   const review = Math.min(dueCount, Math.max(0, size - minNew - warmupCount));
   return { review, fresh: Math.max(0, size - warmupCount - review) };

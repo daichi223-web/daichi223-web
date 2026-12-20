@@ -32,6 +32,7 @@ import {
   dueAmongOf,
   weakWordsOf,
   todayReviewOf,
+  answeredTodayOf,
   lastActivityOf,
   warmupWordsOf,
   statsPageViewOf,
@@ -85,6 +86,13 @@ describe('まとめ読みからの計算（今までの問い合わせと同じ�
     // 一度も復習していない語（last_review が無い）は、期限が来ていれば入る
     const s2: LearningSnapshot = { stats: [], srs: [{ qid: '7-1', box: 1, nextReview: ago(1), lastReview: null }] };
     expect(todayReviewOf(s2, words, now)).toEqual(['7-1']);
+  });
+
+  it('今日解いた語の数：単語だけ。正解でも不正解でも数える', () => {
+    const row = (qid: string, box: number, lastReview: string | null) => ({ qid, box, nextReview: now.toISOString(), lastReview });
+    const s: LearningSnapshot = { stats: [], srs: [row('1-1', 1, ago(1)), row('2-1', 2, ago(2)), row('3-1', 2, ago(30)), row('4-1', 1, null), row('drill', 2, ago(1))] };
+    expect(answeredTodayOf(s, words, now)).toBe(2);
+    expect(answeredTodayOf({ stats: [], srs: [] }, words, now)).toBe(0);
   });
 
   it('最後に解いた日時：文法ドリルも含めた全部の行のいちばん新しいもの', () => {
@@ -151,7 +159,7 @@ describe('学習履歴（/stats）の集計', () => {
     expect(Object.keys(v.stats).sort()).toEqual(['1-1', '2-1', '3-1']);
     expect(v.stats['2-1']).toEqual({ correct: 3, incorrect: 2, lastSeen: ago(50) });
     expect(v.weakQids).toEqual(['2-1', '3-1']); // 苦手＝箱1が先頭、続けて誤答率40%以上
-    expect(v.dueQids.sort()).toEqual(['2-1', '3-1', '4-1']); // next_review <= 今。日付の無い行は入らない
+    expect(v.dueQids).toEqual(['3-1', '2-1']); // 期限の古い順。4-1 は今日解いたので、期限が来ていても数えない
     expect(v.srsRows.map((r) => r.qid)).toEqual(['1-1', '2-1', '3-1', '4-1', '5-1', '6-1']);
     expect(v.srsRows.find((r) => r.qid === '5-1')).toEqual({ qid: '5-1', box: 4 });
   });
