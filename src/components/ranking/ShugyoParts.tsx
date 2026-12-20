@@ -5,7 +5,7 @@ import { useChatTeacher } from '@/lib/chatTeacher';
 import { usePortraitTone } from '@/lib/portraitTone';
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from '@/lib/teachers';
 import { SHUGYO_GROUP_LABEL, SHUGYO_STEPS, SUMI, type ShugyoStep } from '@/lib/shugyo';
-import { YAMA_ART, YAMA_TINT } from '@/lib/shugyoArt';
+import { YAMA_TINT, gyoArt, soArt, yamaArt } from '@/lib/shugyoArt';
 import { rokujiOf, scoldLevelOf, scoldLine, type Rokuji } from '@/lib/shugyoLife';
 import { GYO, GYO_KINDS, RYUGI_PASS, doneCounts, gyoView, type GyoKind, type GyoState } from '@/lib/gyo';
 
@@ -16,7 +16,14 @@ const SERIF = { fontFamily: '"Noto Serif JP", "Yu Mincho", serif' };
 const CARD = 'mt-3 rounded-2xl border border-rw-rule bg-rw-paper';
 const shortGroup = (s: ShugyoStep) => SHUGYO_GROUP_LABEL[s.group].replace(/（.*）/, '');
 
-/** いまの段と、師の言葉 */
+/** 飾りの絵。読めないときは何も出さない */
+function Art({ src, className, width, height }: { src: string; className: string; width: number; height: number }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  if (failed === src) return null;
+  return <img src={src} alt="" width={width} height={height} decoding="async" onError={() => setFailed(src)} className={className} />;
+}
+
+/** いまの段（段のまとまりごとの僧の姿）と、師の言葉 */
 export function NowCard({ cur, idle }: { cur: ShugyoStep; idle: number | null }) {
   return (
     <div className="rounded-2xl border-2 px-4 py-3" style={{ borderColor: SUMI, background: 'var(--rw-paper)' }} data-testid="shugyo-now">
@@ -28,10 +35,15 @@ export function NowCard({ cur, idle }: { cur: ShugyoStep; idle: number | null })
           {shortGroup(cur)}
         </span>
       </div>
-      <p className="mt-0.5 text-[24px] font-black text-rw-ink leading-tight" style={SERIF}>
-        {cur.name}
-      </p>
-      <p className="mt-0.5 text-[12.5px] leading-relaxed text-rw-ink">{cur.note}</p>
+      <div className="mt-1 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[24px] font-black text-rw-ink leading-tight" style={SERIF}>
+            {cur.name}
+          </p>
+          <p className="mt-0.5 text-[12.5px] leading-relaxed text-rw-ink">{cur.note}</p>
+        </div>
+        <Art src={soArt(cur.n)} width={112} height={112} className="h-[112px] w-[112px] shrink-0 rounded-xl border border-rw-rule object-cover" />
+      </div>
       <ShiBubble idle={idle} />
     </div>
   );
@@ -133,6 +145,7 @@ export function NextStepCard({
                     className="flex min-h-[92px] flex-col rounded-xl border-2 px-2.5 py-2 text-left"
                     style={{ borderColor: k === x ? SUMI : 'var(--rw-rule)' }}
                   >
+                    <Art src={gyoArt(x)} width={160} height={90} className="mb-1.5 aspect-video h-auto w-full rounded-lg object-cover" />
                     <span className="flex items-center gap-1.5">
                       <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-black text-white" style={{ background: SUMI, ...SERIF }} aria-hidden>
                         {GYO[x].name[0]}
@@ -250,7 +263,7 @@ function MountainArt({ curN, sel, onSel, sky }: { curN: number; sel: number; onS
       <rect width="340" height="430" fill="url(#shugyo-sky)" />
       <polygon points="-10,430 -10,250 60,130 186,60 290,130 350,250 350,430" fill={night ? '#2f4436' : '#7f9d6c'} />
       {/* 寺の下の端が、いちばん上の段のすぐ上に来る位置と大きさ */}
-      <image href={YAMA_ART} x="-2" y="-38" width="376" height="470" preserveAspectRatio="none" />
+      <image href={yamaArt(sky)} x="-2" y="-38" width="376" height="470" preserveAspectRatio="none" />
       {tint && <rect width="340" height="430" fill={tint.color} opacity={tint.opacity} style={{ mixBlendMode: 'multiply' }} />}
       {night && (
         <g fill="#fff">
