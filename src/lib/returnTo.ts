@@ -16,6 +16,9 @@ export function quizUrlWithReturn(qids: string[], returnTo: string | null): stri
   return returnTo ? `/?${q}&back=${encodeURIComponent(returnTo)}` : `/?${q}`;
 }
 
+/** 学習履歴。ここから始めたクイズは、終わったあと学習履歴へ戻せる（2026-12-20） */
+export const STATS_PATH = "/stats";
+
 /** 単語カード（/word/<見出し語>）のパスか。見出し語の1区切りだけを通す（?back= や # は付いていてよい） */
 function isWordCardPath(raw: string): boolean {
   const path = raw.split(/[?#]/)[0];
@@ -32,15 +35,19 @@ export function safeReturnPath(raw: string | null | undefined): string | null {
   if (raw.startsWith("//") || /[\\\s]/.test(raw)) return null;
   if (raw.startsWith("/read/texts/")) return raw;
   if (isWordCardPath(raw)) return raw;
+  if (raw === STATS_PATH) return raw;
   return null;
 }
 
 /** クイズの画面の「戻る」ボタンの文字。戻り先が単語カードなら「単語カード」、それ以外（教材）は今までどおり */
-export function returnLabels(returnTo: string | null | undefined): { short: string; long: string; title: string } {
-  if (returnTo && isWordCardPath(returnTo)) {
-    return { short: "単語カードへ", long: "単語カードに戻る", title: "単語クイズを開いた単語カードに戻る" };
+export function returnLabels(returnTo: string | null | undefined): { icon: string; short: string; long: string; title: string } {
+  if (returnTo === STATS_PATH) {
+    return { icon: "📊", short: "学習履歴へ", long: "学習履歴に戻る", title: "単語クイズを開いた学習履歴に戻る" };
   }
-  return { short: "教材へ", long: "教材に戻る", title: "単語クイズを開いた教材に戻る" };
+  if (returnTo && isWordCardPath(returnTo)) {
+    return { icon: "📖", short: "単語カードへ", long: "単語カードに戻る", title: "単語クイズを開いた単語カードに戻る" };
+  }
+  return { icon: "📖", short: "教材へ", long: "教材に戻る", title: "単語クイズを開いた教材に戻る" };
 }
 
 /** 教材画面の hash（#t=トークンID）から戻り先の語を取り出す */
@@ -124,13 +131,13 @@ export function wordCardUrlWithBack(lemma: string, back: string | null | undefin
 
 /**
  * 単語カードの戻るリンクの行き先と文字。
- * back が教材のパス（/read/texts/…。#t= つき可）なら「← 教材に戻る」、無い・それ以外なら今までどおり「← 単語」（単語ホーム）。
+ * back が教材のパス（/read/texts/…。#t= つき可）なら「← 教材に戻る」、無い・それ以外なら「← 単語一覧」。
  * 通すパスの判定は文法道場の単元ページと同じ（safeDojoBackPath）。そのうち教材だけを使う。
  */
 export function wordCardBack(raw: string | null | undefined): { path: string; label: string } {
   const path = safeDojoBackPath(raw);
   if (path && path.split(/[?#]/)[0].startsWith("/read/texts/")) return { path, label: "← 教材に戻る" };
-  return { path: VOCAB_HOME, label: "← 単語" };
+  return { path: VOCAB_HOME, label: "← 単語一覧" };
 }
 
 /**

@@ -335,7 +335,7 @@ export default function VocabCard() {
       <QuizBackground pattern={background} color={backgroundColor} />
       <div className="relative z-[1] max-w-2xl mx-auto px-4 py-6" style={{ paddingBottom: FLOATING_BACK_SPACE }}>
         {/* 右下の戻る（右手の親指で押せる所）。単語一覧から来たら一覧の同じ所へ戻る */}
-        <FloatingBackButton to={back.path} label={back.label.replace(/^←\s*/, "") + "へ戻る"} historyBack />
+        <FloatingBackButton to={back.path} label={back.label.replace(/^←\s*/, "") + "へ戻る"} caption="戻る" historyBack />
         <header className="mb-4">
           <Link to={back.path} className="text-sm font-semibold text-rw-ink-soft hover:text-rw-ink transition-colors">
             {back.label}

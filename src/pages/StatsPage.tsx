@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigationType } from 'react-router-dom';
 import { loadLearningSnapshot, statsPageViewOf } from '@/lib/learningSnapshot';
 import { useLearningVersion } from '@/hooks/useLearningVersion';
+import { quizUrlWithReturn, STATS_PATH } from '@/lib/returnTo';
 import { readStreak, type StreakSnapshot } from '@/lib/streak';
 import bundledKobunQ from '@/data/kobunQ.v2.slim.json';
 import vocabIndex from '@/data/vocabIndex.json';
@@ -88,6 +89,14 @@ export default function StatsPage() {
 
   useEffect(() => {
     setStreak(readStreak());
+  }, []);
+
+  // クイズから「学習履歴に戻る」で来たときは上から見せる（前の画面の位置のままだと、増えた数が画面の外になる）。
+  // ブラウザの「戻る」のときは、ブラウザに任せる
+  const navType = useNavigationType();
+  useEffect(() => {
+    if (navType !== 'POP') window.scrollTo(0, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const lemmaIndex = useMemo(buildLemmaIndex, []);
@@ -363,7 +372,7 @@ export default function StatsPage() {
       <div className="max-w-2xl mx-auto px-5 py-6">
         <header className="mb-6">
           <Link to="/" className="text-sm text-rw-ink-soft hover:text-rw-ink transition-colors">
-            ← クイズに戻る
+            ← ホーム
           </Link>
           <h1 className="text-2xl md:text-3xl font-black text-rw-ink mt-2 tracking-tight">学習履歴</h1>
           <p className="text-xs text-rw-ink-soft mt-1">
@@ -403,7 +412,7 @@ export default function StatsPage() {
                 bg="var(--rw-primary-soft)"
                 fg="var(--rw-primary)"
                 // 全部解き終えた人には、今までどおり解いたことのある語から出す
-                to={`/?qid=${encodeURIComponent((nextNewQids.length > 0 ? nextNewQids : Object.keys(stats)).join(','))}`}
+                to={quizUrlWithReturn(nextNewQids.length > 0 ? nextNewQids : Object.keys(stats), STATS_PATH)}
                 hint={nextNewQids.length > 0 ? '新しい単語を解く' : 'タップで復習'}
               />
               <SummaryCard
@@ -412,7 +421,7 @@ export default function StatsPage() {
                 bg="color-mix(in srgb, var(--rw-tertiary) 25%, transparent)"
                 fg="var(--rw-tertiary)"
                 // 期限の古い順に10語（1回分）。解いた語は、正解でも不正解でも今日の数から減る
-                to={dueQids.length > 0 ? `/?qid=${encodeURIComponent(dueQids.slice(0, 10).join(','))}` : undefined}
+                to={dueQids.length > 0 ? quizUrlWithReturn(dueQids.slice(0, 10), STATS_PATH) : undefined}
                 hint={dueQids.length > 0 ? 'タップで復習' : undefined}
               />
             </section>
@@ -546,7 +555,7 @@ export default function StatsPage() {
                             return tappable ? (
                               <Link
                                 key={tier}
-                                to={`/?qid=${encodeURIComponent(qids.join(','))}`}
+                                to={quizUrlWithReturn(qids, STATS_PATH)}
                                 className="block px-1 -mx-1 rounded hover:bg-rw-paper active:scale-[0.99] transition no-underline"
                                 title={`★${tier} ${TIER_LABELS[tier]} の ${count} 語をクイズに出題`}
                               >
@@ -697,7 +706,7 @@ export default function StatsPage() {
                   </h2>
                   {weakQids.length > 0 && (
                     <Link
-                      to={`/?qid=${encodeURIComponent(weakQids.join(','))}`}
+                      to={quizUrlWithReturn(weakQids, STATS_PATH)}
                       className="text-[11px] font-black px-3 py-1 rounded-full no-underline transition-colors"
                       style={{
                         background: 'var(--rw-ink)',
@@ -739,7 +748,7 @@ export default function StatsPage() {
                         </div>
                         {/* この語だけ復習 */}
                         <Link
-                          to={`/?qid=${encodeURIComponent(row.qid)}`}
+                          to={quizUrlWithReturn([row.qid], STATS_PATH)}
                           className="text-[10px] font-black rounded-full px-2 py-1 shrink-0 no-underline"
                           style={{ background: 'var(--rw-ink)', color: 'var(--rw-paper)' }}
                           title={`「${meta?.lemma ?? row.qid}」だけ復習`}
@@ -769,7 +778,7 @@ export default function StatsPage() {
                     return (
                       <Link
                         key={row.group}
-                        to={`/?qid=${encodeURIComponent(row.qids.join(','))}`}
+                        to={quizUrlWithReturn(row.qids, STATS_PATH)}
                         className="bg-rw-paper border border-rw-rule rounded-xl px-3 py-2.5 flex items-center gap-3 no-underline text-rw-ink hover:bg-rw-primary-soft active:scale-[0.99] transition cursor-pointer"
                         title={`「${row.lemma}」のクイズへ`}
                       >
@@ -1041,7 +1050,7 @@ function Heatmap({ groups }: { groups: GroupEntry[] }) {
         return (
           <Link
             key={g.group}
-            to={`/?qid=${encodeURIComponent(g.qids.join(','))}`}
+            to={quizUrlWithReturn(g.qids, STATS_PATH)}
             title={`${g.lemma} (${g.category}) · 練習${g.total}回 / 正解${g.correct}・誤答${g.incorrect}${g.mastered ? ' · MASTER' : ''}`}
             className="aspect-square rounded-[3px] no-underline transition-transform hover:scale-110"
             style={{ background: bg, ...ringStyle }}

@@ -190,6 +190,12 @@ function App() {
       adjustedRange.to = adjustedRange.from;
     }
     setWordRange(adjustedRange);
+    // 語を絞った出題（今日の分・苦手復習・学習履歴のカードなど）の途中でも、選んだ範囲の語で作り直す
+    // （2026-12-20 ユーザー指摘「範囲を変えたのに元のまま」。絞り込みが残っていると、下の作り直しが走らなかった）
+    setQuizQidFilter(null);
+    setCategoryFilter((c) => (c.length > 0 ? [] : c));
+    setQuizMode('normal');
+    setTodaySession(null);
   }, []);
 
   const handlePolysemyRangeChange = useCallback((newRange: {from?: number; to?: number}) => {
@@ -337,6 +343,9 @@ function App() {
     if (!ch) return;
     const next = new URLSearchParams(searchParams);
     next.delete('chapter');
+    // 学習履歴の「本日の学び」から来たら、学習履歴へ戻せるようにする（2026-12-20）
+    setReturnTo(safeReturnPath(searchParams.get('back')));
+    next.delete('back');
     setSearchParams(next, { replace: true });
     setWordRange({ from: ch.start, to: ch.end });
     setCategoryFilter([]); // 章絞り込み時はカテゴリは外す (範囲のみで出題)

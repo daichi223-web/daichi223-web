@@ -61,11 +61,18 @@ describe("単語カードから単語クイズへ：戻り先", () => {
     expect(safeReturnPath(got)).toBe(back);
   });
   it("戻るボタンの文字：単語カードなら「単語カード」、教材なら今までどおり「教材」", () => {
-    expect(returnLabels(card)).toEqual({ short: "単語カードへ", long: "単語カードに戻る", title: "単語クイズを開いた単語カードに戻る" });
+    expect(returnLabels(card)).toEqual({ icon: "📖", short: "単語カードへ", long: "単語カードに戻る", title: "単語クイズを開いた単語カードに戻る" });
     expect(returnLabels(`${card}?back=%2Fread%2Ftexts%2Fabc`).short).toBe("単語カードへ");
-    const text = { short: "教材へ", long: "教材に戻る", title: "単語クイズを開いた教材に戻る" };
+    const text = { icon: "📖", short: "教材へ", long: "教材に戻る", title: "単語クイズを開いた教材に戻る" };
     expect(returnLabels("/read/texts/abc#t=s1-t2")).toEqual(text);
     expect(returnLabels(null)).toEqual(text);
+  });
+  it("学習履歴から始めたクイズは学習履歴へ戻る（/stats だけを通す）", () => {
+    const got = new URLSearchParams(quizUrlWithReturn(["1-1", "1-2"], "/stats").slice(2));
+    expect(got.get("qid")).toBe("1-1,1-2");
+    expect(safeReturnPath(got.get("back"))).toBe("/stats");
+    expect(returnLabels("/stats").long).toBe("学習履歴に戻る");
+    expect(safeReturnPath("/stats/../teacher")).toBeNull();
   });
 });
 
@@ -80,7 +87,7 @@ describe("単語カード：戻り先", () => {
     expect(wordCardBack(got)).toEqual({ path: "/read/texts/97a9d9174a?layer=2#t=s1-t20", label: "← 教材に戻る" });
   });
   it("教材から来たときだけ「← 教材に戻る」。無い・教材以外・通せない値は今までどおり「← 単語」", () => {
-    const home = { path: "/vocab", label: "← 単語" };
+    const home = { path: "/vocab", label: "← 単語一覧" };
     expect(wordCardBack("/read/texts/abc")).toEqual({ path: "/read/texts/abc", label: "← 教材に戻る" });
     expect(wordCardBack(null)).toEqual(home);
     expect(wordCardBack("")).toEqual(home);
@@ -160,7 +167,7 @@ describe("文法道場の単元ページ：戻り先", () => {
     expect(drillUrlFromReference("jodoshi-mu", null)).toBe("/read/grammar/jodoshi-mu");
   });
   it("単語カードの戻り先は文法道場の経路を受けない（今のまま）", () => {
-    expect(wordCardBack("/read/grammar/list")).toEqual({ path: "/vocab", label: "← 単語" });
+    expect(wordCardBack("/read/grammar/list")).toEqual({ path: "/vocab", label: "← 単語一覧" });
   });
   it("単元ページの URL に戻り先を付ける（無ければ今までと同じ URL）。付けた値は受け取る側でそのまま読める", () => {
     expect(topicUrlWithBack("jodoshi-mu", null)).toBe("/read/grammar/jodoshi-mu");

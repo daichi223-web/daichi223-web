@@ -10,10 +10,13 @@ import { useNavigate } from "react-router-dom";
 export function FloatingBackButton({
   to,
   label,
+  caption,
   historyBack = false,
 }: {
   to: string;
   label: string;
+  /** 矢印の下に出す行き先（2026-12-20 ユーザー指摘「どこにいくのかわかりにくい」） */
+  caption: string;
   historyBack?: boolean;
 }) {
   const navigate = useNavigate();
@@ -29,10 +32,11 @@ export function FloatingBackButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="fixed z-30 right-4 flex items-center justify-center rounded-full border-2 border-rw-ink bg-rw-paper text-rw-ink shadow-lg active:scale-95 transition-transform print:hidden"
+      className="fixed z-30 right-4 flex flex-col items-center justify-center rounded-full border-2 border-rw-ink bg-rw-paper text-rw-ink shadow-lg active:scale-95 transition-transform print:hidden"
       style={{ width: 56, height: 56, bottom: "max(16px, calc(env(safe-area-inset-bottom) + 12px))" }}
     >
-      <span aria-hidden className="text-[26px] font-black leading-none">←</span>
+      <span aria-hidden className="text-[20px] font-black leading-none">←</span>
+      <span aria-hidden className="mt-0.5 text-[11px] font-bold leading-none">{caption}</span>
     </button>
   );
 }

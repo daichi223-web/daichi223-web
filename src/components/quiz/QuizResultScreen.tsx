@@ -349,7 +349,7 @@ export function QuizResultScreen({
                     className="w-full font-black py-3.5 px-4 rounded-full bg-rw-ink text-rw-paper transition-transform active:scale-95 tracking-wider"
                     style={{ boxShadow: '0 4px 0 var(--rw-primary)' }}
                   >
-                    今日はここまで（ホームへ）
+                    ホームに戻る
                   </button>
                   <button
                     onClick={onAnotherSet}
@@ -369,7 +369,7 @@ export function QuizResultScreen({
                     onClick={() => onNavigate('/vocab')}
                     className="w-full font-bold py-3 px-4 rounded-full bg-transparent text-rw-ink-soft border-2 border-rw-rule hover:bg-rw-primary-soft transition-colors"
                   >
-                    単語のホーム（単語一覧）へ
+                    単語一覧へ
                   </button>
                 </>
               ) : (
@@ -380,7 +380,7 @@ export function QuizResultScreen({
                       className="w-full font-black py-3.5 px-4 rounded-full bg-rw-ink text-rw-paper transition-transform active:scale-95 tracking-wider"
                       style={{ boxShadow: '0 4px 0 var(--rw-primary)' }}
                     >
-                      📖 {returnLabels(returnTo).long}
+                      {returnLabels(returnTo).icon} {returnLabels(returnTo).long}
                     </button>
                   )}
                   {!returnTo && nextRangeForEnd && (
@@ -399,14 +399,14 @@ export function QuizResultScreen({
                       : "w-full font-black py-3.5 px-4 rounded-full bg-rw-ink text-rw-paper transition-transform active:scale-95 tracking-wider"}
                     style={returnTo || nextRangeForEnd ? undefined : { boxShadow: '0 4px 0 var(--rw-primary)' }}
                   >
-                    {returnTo ? "もう一度解く ▶" : "同じ範囲を繰り返す ▶"}
+                    {quizMode !== 'normal' ? '同じ単語をもう一度 ▶' : '同じ範囲を繰り返す ▶'}
                   </button>
                   {currentMode === 'word' && (
                     <button
                       onClick={() => onNavigate('/vocab')}
                       className="w-full font-bold py-3.5 px-4 rounded-full bg-rw-paper text-rw-ink border-2 border-rw-rule hover:bg-rw-primary-soft transition-colors"
                     >
-                      単語のホーム（単語一覧）へ
+                      単語一覧へ
                     </button>
                   )}
                   <button

@@ -30,7 +30,7 @@ export function QuizToolbar({ showHome, returnTo, searchLemma, showTeacher, onRe
           title={returnLabels(returnTo).title}
         >
           {/* 戻り先が単語カードのときは「単語カードへ」（2026-11-06） */}
-          📖<span className="ml-1">{returnLabels(returnTo).short}</span>
+          {returnLabels(returnTo).icon}<span className="ml-1">{returnLabels(returnTo).short}</span>
         </button>
       )}
       {!showHome && (
@@ -54,7 +54,8 @@ export function QuizToolbar({ showHome, returnTo, searchLemma, showTeacher, onRe
         className="bg-purple-600 hover:bg-purple-700 text-white font-bold py-1.5 px-2 md:px-3 rounded-lg shadow-lg transition-colors text-xs md:text-sm"
         title={searchLemma ? `「${searchLemma}」を検索` : '単語・例文・教材を検索'}
       >
-        🔍<span className="ml-1">{searchLemma ? `「${searchLemma}」` : '検索'}</span>
+        {/* 戻り先のボタンがあるときは幅が足りないので、スマホでは語を出さない */}
+        🔍<span className={`ml-1 ${!showHome && returnTo ? 'hidden sm:inline' : ''}`}>{searchLemma ? `「${searchLemma}」` : '検索'}</span>
       </a>
       <a
         href="/read"
@@ -72,7 +73,7 @@ export function QuizToolbar({ showHome, returnTo, searchLemma, showTeacher, onRe
       </a>
       <button
         onClick={onOpenIndex}
-        className="bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 px-2 md:px-3 rounded-lg shadow-lg transition-colors text-xs md:text-sm"
+        className="whitespace-nowrap bg-blue-500 hover:bg-blue-600 text-white font-bold py-1.5 px-2 md:px-3 rounded-lg shadow-lg transition-colors text-xs md:text-sm"
       >
         索引
       </button>

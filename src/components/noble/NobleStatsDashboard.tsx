@@ -403,7 +403,7 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
             return (
               <Link
                 key={g.id}
-                to={`/?chapter=${g.chapterId}`}
+                to={`/?chapter=${g.chapterId}&back=${encodeURIComponent('/stats')}`}
                 className="flex items-center gap-2.5 py-2 border-b last:border-b-0 no-underline text-rw-ink hover:bg-rw-primary-soft/30 transition"
                 style={{ borderColor: 'rgba(106,82,53,0.12)', textDecoration: 'none' }}
               >

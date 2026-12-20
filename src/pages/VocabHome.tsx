@@ -198,7 +198,7 @@ export default function VocabHome() {
     <div className="min-h-dvh bg-rw-bg">
       <div className="max-w-2xl mx-auto px-5 py-6" style={{ paddingBottom: FLOATING_BACK_SPACE }}>
         {/* 右下の戻る（右手の親指で押せる所）。左上の「← ホーム」と同じくホームへ */}
-        <FloatingBackButton to="/" label="ホームへ戻る" />
+        <FloatingBackButton to="/" label="ホームへ戻る" caption="ホーム" />
         <header className="mb-3">
           <Link to="/" className="text-sm font-semibold text-rw-ink-soft hover:text-rw-ink transition-colors">
             ← ホーム
