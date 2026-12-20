@@ -50,6 +50,7 @@ import type { Naka } from "@/lib/miyako/naka";
 import { SEIRYODEN } from "@/lib/miyako/seiryoden";
 import { KOKYU } from "@/lib/miyako/kokyu";
 import { SHISHINDEN } from "@/lib/miyako/shishinden";
+import toshodaijiMp4 from "@/assets/douga/toshodaiji.mp4";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
 import { HOGAKU, hogaku, kanshi, kyureki, tenichi, tomaru, tsukiNoNa } from "@/lib/miyako/koyomi";
 import type { Pt } from "@/lib/miyako/art";
@@ -239,6 +240,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const [deki, setDeki] = useState<{ id: string; fresh: boolean } | null>(null);
   const [zukan, setZukan] = useState(false);
   const [naka, setNaka] = useState<Naka | null>(null); // 中を見ている建物
+  const [douga, setDouga] = useState<string | null>(null); // 動画を見ている段階
   const [koyomi, setKoyomi] = useState(false); // 今日の暦
   const setSpot = useCallback((name: string | null) => {
     setDeki(null);
@@ -664,6 +666,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             built={back ?? view.built}
             bldgDone={old ? 0 : bldgDone}
             onNaka={setNaka}
+            onDouga={setDouga}
             onLook={() => {
               const s = siteOfStage("dairi", "平安京");
               if (s) scene.current?.lookSite(s);
@@ -710,6 +713,16 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
           saki={hajime?.name === "大内裏" ? ikisaki.filter((s) => s.name !== "大内裏" && s.name !== "内裏") : hajime?.name === "わが寺" ? ikisaki.filter((s) => s.name !== myTera?.name) : ikisaki}
           onClose={() => setKoyomi(false)}
         />
+      )}
+      {douga && DOUGA[douga] && (
+        <Overlay label="建ったころの姿" onClose={() => setDouga(null)} className="items-center px-5">
+          <div className="mx-auto w-full max-w-md rounded-lg bg-rw-paper px-3 pt-1.5 pb-1 text-center" style={{ border: `3px solid ${KIN}` }}>
+            <Douga id={douga} onDame={() => setDouga(null)} />
+            <button type="button" onClick={() => setDouga(null)} className="min-h-[48px] w-full text-[14px] font-black">
+              閉じる
+            </button>
+          </div>
+        </Overlay>
       )}
       {zukan && (
         <ZukanSheet
@@ -1173,6 +1186,7 @@ function SpotCard({
   bldgDone,
   onLook,
   onNaka,
+  onDouga,
   onClose,
 }: {
   capital: KyotoCapital;
@@ -1183,6 +1197,8 @@ function SpotCard({
   onLook: () => void;
   /** 建物の中を見る */
   onNaka: (naka: Naka) => void;
+  /** 建ったころの姿の動画を見る（段階の id） */
+  onDouga: (id: string) => void;
   /** 完成した段階の数 */
   built: number;
   onClose: () => void;
@@ -1252,6 +1268,11 @@ function SpotCard({
         </button>
       </div>
       <p className="mt-1 text-[14px] leading-relaxed">{g.text}</p>
+      {DOUGA[id] && no <= built && (
+        <button type="button" onClick={() => onDouga(id)} className="mt-1 mr-4 min-h-[44px] text-[13px] font-black underline underline-offset-4">
+          建ったころの姿を動画で見る
+        </button>
+      )}
       {g.now && (
         <p className="mt-1.5 text-[12px] leading-relaxed text-rw-ink-soft">
           <span className="font-black">今</span>　{g.now}
@@ -2064,6 +2085,38 @@ function HogakuE({ ie, ieName, muki, saki, iku, yado, onPick }: { ie: Pt; ieName
   );
 }
 
+/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/toshodaiji-3d/ */
+const DOUGA: Partial<Record<string, { src: string; label: string; note: string[] }>> = {
+  toshodaiji: {
+    src: toshodaijiMp4,
+    label: "建ったころの唐招提寺の金堂。本尊の前から引いて、全体を見る",
+    note: ["金堂は、鑑真が亡くなったあとに建った。", "映像は想像による復元。"],
+  },
+};
+/** 動画と一言。音は無い。終わったあとに押すともう一度。読めないときは onDame */
+function Douga({ id, onDame }: { id: string; onDame: () => void }) {
+  const d = DOUGA[id]!;
+  return (
+    <figure className="mt-1.5">
+      <video
+        src={d.src}
+        autoPlay
+        muted
+        playsInline
+        preload="auto"
+        onError={onDame}
+        onClick={(e) => {
+          if (e.currentTarget.paused) void e.currentTarget.play();
+        }}
+        aria-label={d.label}
+        data-testid="kyoto-douga"
+        className="block w-full aspect-video rounded-md bg-rw-ink"
+      />
+      <figcaption className="mt-1.5 text-[12px] leading-snug text-rw-ink-soft">{d.note.map((t) => <span key={t} className="block">{t}</span>)}</figcaption>
+    </figure>
+  );
+}
+
 /** 完成の知らせ。選んでいる先生が、決まった文で伝える */
 function DoneCard({
   stage,
@@ -2082,6 +2135,9 @@ function DoneCard({
   const [teacher] = useChatTeacher();
   const [tone] = usePortraitTone();
   const site = siteOfStage(stage.id, stage.capital);
+  // 動きを減らす設定の端末と、動画が読めないときは、今までの絵
+  const [e, setE] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const douga = !e && !!DOUGA[stage.id];
   const moved = world.capital !== stage.capital;
   useEffect(() => {
     if (!cv.current || !site) return;
@@ -2094,7 +2150,7 @@ function DoneCard({
       },
       site,
     );
-  }, []);
+  }, [douga]);
   return (
     <Overlay
       label="完成の知らせ"
@@ -2108,8 +2164,10 @@ function DoneCard({
         <p className="text-[12px] font-black" style={{ color: SHU }}>
           完成
         </p>
-        {site && (
-          <canvas ref={cv} aria-hidden className="w-full h-[190px] mt-1.5" />
+        {douga ? (
+          <Douga id={stage.id} onDame={() => setE(true)} />
+        ) : (
+          site && <canvas ref={cv} aria-hidden className="w-full h-[190px] mt-1.5" />
         )}
         <h2 className="mt-3 text-lg font-black leading-snug" style={SERIF}>
           {stage.done}
