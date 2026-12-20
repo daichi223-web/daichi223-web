@@ -49,11 +49,12 @@ import {
   rectOf,
 } from "./dairi";
 import { BASHO, basyoReady, miyakoOf } from "./dekigoto";
-import { AREBEI, ARE_IE, ARE_MON, HASHI, ITAMON, KEMURI, KUSAMURA, KUZURE, NOBE, TAKAGI, TAKE, TOJIMON, TSUKA, TSUYUKUSA, YAMA } from "./dekigotoArt";
+import { AREBEI, ARE_IE, ARE_MON, HASHI, IORI_E, ITAMON, KEMURI, KUSAMURA, KUZURE, NOBE, TAKAGI, TAKE, TOJIMON, TSUKA, TSUYUKUSA, YAMA } from "./dekigotoArt";
 import { HEIJOKYU, kyuProgress, kyuRect, type Kyu } from "./heijokyu";
 import { isOji, sizeOf, zoneFrom, type Home, type Plot } from "./ie";
 import { homeParts, plotRect } from "./ieArt";
 import { MY_TERA, type TeraTier } from "./tera";
+import { IORI, MY_IORI, ioriOf } from "./iori";
 import { H, small, type Art } from "./parts";
 
 export type Site = {
@@ -92,6 +93,8 @@ export type WorldState = {
   home?: Home | null;
   /** 出家した人の住む寺（tera.ts。name＝名所の名・tier＝寺での立場）。あれば家の代わりに描く */
   tera?: { name: string; tier: TeraTier } | null;
+  /** 住んでいる山里の庵（iori.ts の id。都に住んでいれば null）。無ければ山里への札も出さない */
+  iori?: string | null;
 };
 type Walk = {
   a: Pt;
@@ -136,7 +139,8 @@ export type Cloud = {
   t: string;
 };
 /** min＝この大きさ以上に寄ったときだけ出す小さい名札、max＝そこまで寄ったら消す */
-export type Label = { p: Pt; t: string; now: boolean; min?: number; max?: number; mine?: boolean };
+/** sub＝都の外への札に書く方角と距離（横書きの板にする） */
+export type Label = { p: Pt; t: string; sub?: string; now: boolean; min?: number; max?: number; mine?: boolean };
 /** 自分の家の名札 */
 export const MY_HOME = "わが家";
 /** 都の外の雲林院・町の中の家の名札が出る大きさ */
@@ -1431,6 +1435,20 @@ export function makeWorld(st: WorldState): World {
       labels.push({ p: P(tx, ty, home.tier >= 4 ? 16 * sizeOf(home) : 6), t: MY_HOME, now: false, mine: true });
     }
 
+    // 山里の庵
+    const iori = st.capital === "平安京" ? ioriOf(st.iori) : undefined;
+    if (iori) {
+      const [x, y] = iori.p;
+      for (const [u, v, w] of [[-1.9, -1.5, 96], [0.9, -2.3, 104], [2.1, -0.7, 84]] as const) add(x + u, y + v, YAMA(w));
+      for (const [u, v, a] of [[-1.05, 0.1, TREE.m], [0.95, 0.25, TREE.m], [-0.8, 0.75, TAKE], [-0.95, 0.62, TAKE], [0.9, 0.8, KUSAMURA], [0.2, 1.05, KUSAMURA], [-0.3, 1.1, TSUYUKUSA]] as const) add(x + u, y + v, a);
+      add(x, y, IORI_E);
+      lamps.push(P(x + 0.28, y, 11));
+      labels.push({ p: P(x, y, 44), t: MY_IORI, now: false, mine: true });
+    }
+    // 都の外の山里への札（住んでいる所には出さない）
+    if (st.capital === "平安京" && st.iori !== undefined)
+      for (const i of IORI) if (i !== iori) labels.push({ p: P(...i.p), t: i.name, sub: `${i.muki} 約${i.km}km`, now: false });
+
     // 出家した人の寺：自分の坊（立場2から）と、寺の長の坊（立場3）を寺の北側に足し、名札「わが寺」を付ける
     const tera = st.tera;
     const ts = tera ? sites.find((x) => x.name === tera.name && on(x.id)) : undefined;
@@ -1504,6 +1522,7 @@ export function makeWorld(st: WorldState): World {
 
   // 野の木と、都の外の雲
   const [x0, y0, x1, y1] = cap.bounds;
+  const an = st.capital === "平安京" ? ioriOf(st.iori)?.p : undefined;
   for (let i = 0; i < ((x1 - x0) * (y1 - y0)) / 4.7; i++) {
     const x = x0 + R() * (x1 - x0),
       y = y0 + R() * (y1 - y0);
@@ -1526,6 +1545,7 @@ export function makeWorld(st: WorldState): World {
           : R() < 0.4 || bloom(x, y)
             ? TREE.s
             : TREE.w;
+    if (an && Math.hypot(x - an[0], y - an[1]) < 1.6) continue;
     if (!basho.some((b) => inR(b.r, x, y, 0.5) || (b.aki && inR(b.aki, x, y, 0.2)))) add(x, y, t);
   }
   let k = 0;
@@ -1538,7 +1558,9 @@ export function makeWorld(st: WorldState): World {
       const m = b.no || b.aki ? 130 : 60;
       return Math.abs(p[0] - q[0]) < w / 2 + m && Math.abs(p[1] - q[1]) < w * 0.2 + m;
     });
-    if (!over) clouds.push({ p, w, n: 1, sp: 20, seed: 200 + k, t: "" });
+    // 住んでいる山里の庵と、そのまわりにも掛けない
+    const q = an && P(...an);
+    if (!over && !(q && Math.abs(p[0] - q[0]) < w / 2 + 170 && Math.abs(p[1] - q[1]) < w * 0.2 + 170)) clouds.push({ p, w, n: 1, sp: 20, seed: 200 + k, t: "" });
     k++;
   };
   for (const e of [5, 12, 19])

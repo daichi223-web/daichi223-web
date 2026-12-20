@@ -53,6 +53,9 @@ import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import rajomonMp4 from "@/assets/douga/rajomon.mp4";
 import toshodaijiMp4 from "@/assets/douga/toshodaiji.mp4";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
+import { IORI, MY_IORI, ioriOf, readIori, writeIori, type Iori } from "@/lib/miyako/iori";
+import { kisetsuOf } from "@/lib/miyako/iorie";
+import { IORI_NAKA } from "@/lib/miyako/yamazato";
 import { HOGAKU, hogaku, kanshi, kyureki, tenichi, tomaru, tsukiNoNa } from "@/lib/miyako/koyomi";
 import type { Pt } from "@/lib/miyako/art";
 import { JANRU, SAKUHIN, TEMA, TOKI, type Janru } from "@/lib/miyako/sakuhin";
@@ -262,6 +265,8 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const step = teacher ? shugyoStepOf(score) : shugyoStepOf(score, gyo.done.length);
   const [teras, setTeras] = useState(readTeras);
   const [teraPick, setTeraPick] = useState(false);
+  const [ioriId, setIoriId] = useState(readIori);
+  const [ioriPick, setIoriPick] = useState(false);
   const cv = useRef<HTMLCanvasElement>(null);
   const mini = useRef<HTMLCanvasElement>(null);
   const scene = useRef<MiyakoScene | null>(null);
@@ -275,13 +280,16 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const canTera = terasFor(capital, back ?? view.built);
   const myTera = canTera.find((t) => t.name === teras[capital]);
   const teraTier = teraTierOf(step.n, !!myTera?.big);
+  // 山里の庵は平安京だけ。都の家や寺はそのまま残る
+  const ioriOk = capital === "平安京" && founded && !old;
+  const myIori = ioriOk ? ioriOf(ioriId) : undefined;
   const world = useMemo<WorldState>(() => {
     const home = plot && !picking && !teraMode ? { ...plot, tier } : null;
     const tera = teraMode && myTera ? { name: myTera.name, tier: teraTier } : null;
     return back !== null
       ? { capital: kyotoBefore(back), built: back, wood: 0, men: 0, stock: 0, home, tera }
-      : { capital: nowCapital, built: view.built, wood, men, stock, home, tera };
-  }, [back, nowCapital, view.built, wood, men, stock, plot, picking, tier, teraMode, myTera, teraTier]);
+      : { capital: nowCapital, built: view.built, wood, men, stock, home, tera, iori: myIori?.id ?? null };
+  }, [back, nowCapital, view.built, wood, men, stock, plot, picking, tier, teraMode, myTera, teraTier, myIori]);
 
   // 町の出来事は今の都で見つける。平安京へ移ったあとは、あゆみで戻った平城京でも見つけられる
   const machi = founded && !picking && (!old || (!playing && capital !== nowCapital));
@@ -322,7 +330,12 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       mini.current,
       drawn.current,
       first.current,
-      setSpot,
+      (name) => {
+        // 山里への札を押したら、住む所を選ぶ画面にする
+        const fuda = IORI.some((i) => i.name === name);
+        setIoriPick(fuda);
+        setSpot(fuda ? null : name);
+      },
       setPick,
       (id) => onDeki.current(id),
     );
@@ -363,12 +376,35 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   };
   const goHome = () => {
     if (!plot) return;
+    setIoriPick(false);
     setSpot(MY_HOME);
     scene.current?.lookPlot(plot);
   };
+  const goIori = (i: Iori) => {
+    setIoriPick(false);
+    setTeraPick(false);
+    setSpot(MY_IORI);
+    scene.current?.lookIori(i.p);
+  };
+  const sumuIori = (id: string | null) => {
+    writeIori(id);
+    setIoriId(id);
+    const i = ioriOf(id);
+    if (i) goIori(i);
+    else if (teraMode && myTera) goTera(myTera);
+    else if (plot) goHome();
+    else setSpot(null);
+  };
+  const pickIori = ioriOk
+    ? () => {
+        setSpot(null);
+        setIoriPick(true);
+      }
+    : undefined;
   const siteOfTera = (t: Tera) => SITES.find((s) => s.cap === t.capital && s.name === t.name);
   const goTera = (t: Tera) => {
     setTeraPick(false);
+    setIoriPick(false);
     setSpot(MY_TERA);
     const s = siteOfTera(t);
     if (s) scene.current?.lookSite(s);
@@ -525,7 +561,12 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             ))}
           </div>
         )}
-        {founded && !old && !picking && !teraMode && (
+        {founded && !old && !picking && myIori && (
+          <button type="button" onClick={() => goIori(myIori)} className="min-h-[44px] rounded-md px-3 text-[13px] font-black text-white" style={{ background: IORI_IRO }}>
+            わが庵へ
+          </button>
+        )}
+        {founded && !old && !picking && !teraMode && !myIori && (
           <button
             type="button"
             onClick={() => (plot ? goHome() : startPick(false))}
@@ -535,7 +576,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             {plot ? "わが家へ" : "家を建てる"}
           </button>
         )}
-        {founded && !old && !picking && teraMode && canTera.length > 0 && (
+        {founded && !old && !picking && teraMode && !myIori && canTera.length > 0 && (
           <button
             type="button"
             onClick={() => {
@@ -583,7 +624,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
         <div className="flex justify-end mb-2 !pointer-events-none">
           {/* 低い画面では横に並べる。出来事の解説は高いので、そのあいだは出さない＝右上のボタンに重ねない */}
           <div
-            className={`grid gap-1.5 pointer-events-auto [@media(max-height:800px)]:grid-flow-col ${deki ? "hidden" : ""}`}
+            className={`grid gap-1.5 pointer-events-auto [@media(max-height:800px)]:grid-flow-col ${deki || ioriPick ? "hidden" : spot === MY_IORI ? "[@media(max-height:800px)]:hidden" : ""}`}
           >
             <MapButton
               label="大きくする"
@@ -635,6 +676,17 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             onPick={liveIn}
             onCancel={() => setTeraPick(false)}
           />
+        ) : ioriPick && ioriOk ? (
+          <IoriPickCard now={myIori?.id ?? null} onPick={(i) => sumuIori(i.id)} onCancel={() => setIoriPick(false)} />
+        ) : spot === MY_IORI && myIori ? (
+          <IoriCard
+            iori={myIori}
+            shukke={teraMode}
+            onNaka={() => setNaka(IORI_NAKA[myIori.id]!(kisetsuOf(nowMs), hour < rise || hour >= set))}
+            onMove={() => pickIori?.()}
+            onBack={() => sumuIori(null)}
+            onClose={() => setSpot(null)}
+          />
         ) : spot === MY_TERA && myTera && teraMode ? (
           <TeraCard
             tera={myTera}
@@ -644,6 +696,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             next={nextTeraText(step.n, myTera.big)}
             preview={!!teacher}
             onMove={old || canTera.length < 2 ? undefined : () => setTeraPick(true)}
+            onIori={myIori ? undefined : pickIori}
             onClose={() => setSpot(null)}
           />
         ) : spot === MY_HOME && plot && !teraMode ? (
@@ -657,6 +710,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             garden={me.n >= DAIJO && !bigOk ? parts : null}
             onMove={old ? undefined : () => startPick(!!plot.big)}
             onBig={old || plot.big || !bigOk ? undefined : () => startPick(true)}
+            onIori={myIori ? undefined : pickIori}
             onClose={() => setSpot(null)}
           />
         ) : spot && guideOf(capital, spot) ? (
@@ -1434,6 +1488,102 @@ function TeraPickCard({
   );
 }
 
+/** 山里の色 */
+const IORI_IRO = "#6b5a2c";
+
+/** 山里の庵を結ぶ所を選ぶ */
+function IoriPickCard({ now, onPick, onCancel }: { now: string | null; onPick: (i: Iori) => void; onCancel: () => void }) {
+  return (
+    <section className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg" style={{ borderTop: `3px solid ${IORI_IRO}` }} data-testid="kyoto-iori-pick">
+      <p className="text-[12px] font-bold text-rw-ink-soft">都を離れて、山里に住む。点数や位は変わらず、いつでも都へ戻れる。住む所を選ぶ</p>
+      <div className="mt-2 grid max-h-[42vh] gap-1.5 overflow-y-auto">
+        {IORI.map((i) => (
+          <button
+            key={i.id}
+            type="button"
+            onClick={() => onPick(i)}
+            aria-pressed={i.id === now}
+            className="min-h-[44px] rounded-lg border-2 px-3 py-1.5 text-left"
+            style={{ borderColor: i.id === now ? IORI_IRO : "var(--rw-rule)" }}
+          >
+            <span className="text-[15px] font-black" style={SERIF}>
+              {i.name}
+            </span>
+            <span className="ml-2 text-[12px] font-bold text-rw-ink-soft">
+              都の{i.muki} 約{i.km}km
+            </span>
+            <span className="block text-[11.5px] font-bold text-rw-ink-soft">{i.yukari}</span>
+          </button>
+        ))}
+      </div>
+      <button type="button" onClick={onCancel} className="mt-2 h-11 rounded-lg border border-rw-rule px-4 text-sm font-black">
+        やめる
+      </button>
+    </section>
+  );
+}
+
+/** 住んでいる庵 */
+function IoriCard({
+  iori,
+  shukke,
+  onNaka,
+  onMove,
+  onBack,
+  onClose,
+}: {
+  iori: Iori;
+  shukke: boolean;
+  onNaka: () => void;
+  onMove: () => void;
+  onBack: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <section className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg" style={{ borderTop: `3px solid ${IORI_IRO}` }} data-testid="kyoto-iori" aria-live="polite">
+      <div className="flex items-start gap-2">
+        <h2 className="flex-1 leading-tight">
+          <span className="block text-[11px] font-bold text-rw-ink-soft">
+            都の{iori.muki} 約{iori.km}km
+          </span>
+          <span className="text-lg font-black" style={SERIF}>
+            {MY_IORI}
+          </span>
+          <span className="ml-2 text-[13px] font-bold">
+            {iori.name}（{iori.yomi}）
+          </span>
+        </h2>
+        <button type="button" onClick={onClose} aria-label="説明を閉じる" className="-mr-2 -mt-1.5 shrink-0 w-11 h-11 text-lg font-black text-rw-ink-soft">
+          ×
+        </button>
+      </div>
+      <p className="mt-1 text-[14px] leading-relaxed">{iori.text}</p>
+      <blockquote className="mt-2 border-l-[3px] border-[#dcb75e] pl-2.5 text-[14.5px] leading-relaxed" style={SERIF}>
+        {iori.hon[0]}
+        <span className="block text-[12.5px] text-rw-ink-soft">
+          {iori.hon[1]}（{iori.hon[2]}）
+        </span>
+      </blockquote>
+      {(shukke || iori.id !== "uji") && (
+        <p className="mt-2 text-[12.5px] leading-relaxed text-rw-ink-soft">
+          {shukke ? "寺に入った僧が、もう一度寺を離れて山里などにこもることを「遁世」という。" : "出家しないまま山里に住む人もいた。『源氏物語』の八の宮がそうである。"}
+        </p>
+      )}
+      <button type="button" onClick={onNaka} className="mt-2 h-11 w-full rounded-lg text-sm font-black text-white" style={{ background: IORI_IRO }}>
+        庵の中を見る
+      </button>
+      <div className="mt-1 flex flex-wrap gap-x-5 text-[13px] font-black">
+        <button type="button" onClick={onMove} className="min-h-[44px] underline underline-offset-4">
+          ほかの山里へ移る
+        </button>
+        <button type="button" onClick={onBack} className="min-h-[44px] underline underline-offset-4">
+          都へ戻る
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /** 住んでいる寺：寺での立場・修行の段と、その寺の説明 */
 function TeraCard({
   tera,
@@ -1443,8 +1593,11 @@ function TeraCard({
   next,
   preview,
   onMove,
+  onIori,
   onClose,
 }: {
+  /** 山里の庵を選ぶ（平安京だけ） */
+  onIori?: () => void;
   tera: Tera;
   step: string;
   tierName: string;
@@ -1497,6 +1650,11 @@ function TeraCard({
             ほかの寺へ移る
           </button>
         )}
+        {onIori && (
+          <button type="button" onClick={onIori} className="min-h-[44px] underline underline-offset-4">
+            山里に庵を結ぶ
+          </button>
+        )}
       </div>
     </section>
   );
@@ -1513,8 +1671,11 @@ function HomeCard({
   garden,
   onMove,
   onBig,
+  onIori,
   onClose,
 }: {
+  /** 山里の庵を選ぶ（平安京だけ） */
+  onIori?: () => void;
   address: string;
   rank: string;
   land: string;
@@ -1579,6 +1740,11 @@ function HomeCard({
           className="mt-1 min-h-[44px] text-[13px] font-black underline underline-offset-4"
         >
           ほかの土地へ移る
+        </button>
+      )}
+      {onIori && (
+        <button type="button" onClick={onIori} className="mt-1 ml-5 min-h-[44px] text-[13px] font-black underline underline-offset-4">
+          山里に庵を結ぶ
         </button>
       )}
     </section>

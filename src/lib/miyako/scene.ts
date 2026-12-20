@@ -52,6 +52,8 @@ const SERIF = '"Noto Serif JP","Yu Mincho",serif';
 const PEOPLE_SCALE = 0.42;
 /** タップとみなす動きと長さ */
 const TAP_PX = 8;
+/** 山里への札の幅 */
+const FUDA_W = 88;
 const TAP_MS = 600;
 /** 出来事の人や物は小さいので、押せる所をこの大きさまで広げる（px） */
 const DEKI_PX = 36;
@@ -197,7 +199,8 @@ export class MiyakoScene {
       old.built !== st.built ||
       old.capital !== st.capital ||
       old.home?.x !== st.home?.x ||
-      old.home?.y !== st.home?.y
+      old.home?.y !== st.home?.y ||
+      old.iori !== st.iori
     )
       this.drawMini();
     this.dirty = this.stale = true;
@@ -211,6 +214,9 @@ export class MiyakoScene {
   }
   lookSite(s: Site): void {
     this.look([(s.r[0] + s.r[2]) / 2, (s.r[1] + s.r[3]) / 2], s.bldg ? DAIRI_SCALE : 1.25);
+  }
+  lookIori(p: Pt): void {
+    this.look(p, HOME_SCALE / 1.2);
   }
   lookPlot(p: Plot, picking = false): void {
     const n = sizeOf(p);
@@ -363,8 +369,12 @@ export class MiyakoScene {
       if (a.min) {
         if (!this.tags.has(a)) continue; // 重なって出していない名札
       }
-      const [x, y] = toScreen(a.p),
-        h = [...a.t.replace(/（.*）/, "")].length * (a.now ? 15 : a.min ? 11 : 13) + 13;
+      const [x, y] = toScreen(a.p);
+      if (a.sub) {
+        if (Math.abs(px - this.fudaX(x)) < FUDA_W / 2 && py > y - 44 && py < y + 4) return a.t;
+        continue;
+      }
+      const h = [...a.t.replace(/（.*）/, "")].length * (a.now ? 15 : a.min ? 11 : 13) + 13;
       if (Math.abs(px - x) < 18 && py > y - h - 6 && py < y + 4)
         return clean(a.t);
     }
@@ -671,7 +681,8 @@ export class MiyakoScene {
     const open = this.dekiAt.filter((o) => this.deki.some((e) => e.mae && e.id === o.id));
     for (const a of W.labels) {
       if (!this.shows(a)) continue;
-      const x = (a.p[0] - cam.x) * cam.s + vw / 2,
+      const x0 = (a.p[0] - cam.x) * cam.s + vw / 2,
+        x = a.sub ? this.fudaX(x0) : x0,
         y = (a.p[1] - cam.y) * cam.s + cy;
       if (!(x > -30 && x < vw + 30 && y > 40 && y < vh + 60)) continue;
       if (a.min) {
@@ -965,11 +976,12 @@ export class MiyakoScene {
     const s = this.cam.s;
     if (a.min) return s >= a.min;
     if (a.max && s >= a.max) return false;
-    return s >= PEOPLE_SCALE || a.now || !!a.mine;
+    return s >= PEOPLE_SCALE || a.now || !!a.mine || !!a.sub;
   }
 
   /** 名札：縦書きの短冊（工事中は朱） */
   private drawTag(x: number, y: number, a: Label): void {
+    if (a.sub) return this.drawFuda(x, y, a.t, a.sub);
     const g = this.ctx,
       ch = [...a.t.replace(/（.*）/, "")],
       fs = a.now ? 14 : a.min ? 10 : 12;
@@ -990,6 +1002,31 @@ export class MiyakoScene {
     ch.forEach((c, i) =>
       g.fillText(c, X + w / 2, Y + 4 + (i + 0.86) * (fs + 1)),
     );
+  }
+
+  /** 全体を見ているときは、左右の端で切れる札を画面の内側へ寄せる */
+  private fudaX(x: number): number {
+    const k = FUDA_W / 2 + 4;
+    return this.cam.s < PEOPLE_SCALE && x > -k && x < this.vw + k ? Math.max(k, Math.min(this.vw - k, x)) : x;
+  }
+  /** 都の外の山里への札：杭に打った横書きの板 */
+  private drawFuda(x: number, y: number, t: string, sub: string): void {
+    const g = this.ctx;
+    g.fillStyle = "#6b4a32";
+    g.fillRect(x - 2, y - 10, 4, 12);
+    g.fillStyle = "#f3e2b8";
+    g.strokeStyle = "#6b5a2c";
+    g.lineWidth = 1.2;
+    g.beginPath();
+    g.rect(x - FUDA_W / 2, y - 42, FUDA_W, 33);
+    g.fill();
+    g.stroke();
+    g.fillStyle = "#3d2f26";
+    g.textAlign = "center";
+    g.font = `800 13px ${SERIF}`;
+    g.fillText(t, x, y - 27);
+    g.font = `700 10px ${SERIF}`;
+    g.fillText(sub, x, y - 14);
   }
 
   // ---- 小さな全体図 ----
