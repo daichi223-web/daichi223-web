@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react";
 import type { Naka } from "@/lib/miyako/naka";
 
 const SERIF = { fontFamily: '"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif' };
-export default function NakaSheet({ naka, onClose }: { naka: Naka; onClose: () => void }) {
+export default function NakaSheet({ naka, from, onClose }: { naka: Naka; from?: string | null; onClose: () => void }) {
   const cv = useRef<HTMLCanvasElement>(null);
-  const [id, setId] = useState<string | null>(null);
+  const [id, setId] = useState<string | null>(() => (from && naka.tokoro.find((t) => t.name.startsWith(from))?.id) || null); // 地図で押した建物が絵にあれば、それから
   useEffect(() => {
     const draw = () => cv.current && naka.draw(cv.current, id);
     draw();

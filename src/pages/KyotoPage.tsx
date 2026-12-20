@@ -48,6 +48,7 @@ import { DAIRI, dairiProgress } from "@/lib/miyako/dairi";
 import NakaSheet from "@/components/NakaSheet";
 import type { Naka } from "@/lib/miyako/naka";
 import { SEIRYODEN } from "@/lib/miyako/seiryoden";
+import { KOKYU } from "@/lib/miyako/kokyu";
 import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
 import { getPublishedSlugs } from "@/lib/textPublications";
@@ -673,7 +674,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
 
       {naka && (
         <Overlay label={naka.title} onClose={() => setNaka(null)} className="items-stretch">
-          <NakaSheet naka={naka} onClose={() => setNaka(null)} />
+          <NakaSheet naka={naka} from={spot} onClose={() => setNaka(null)} />
         </Overlay>
       )}
       {zukan && (
@@ -970,8 +971,12 @@ function ZukanSheet({
   );
 }
 
-/** 中を見られる建物 */
-const NAKA: Partial<Record<string, Naka>> = { 清涼殿: SEIRYODEN, 紫宸殿: SHISHINDEN };
+/** 中を見られる建物。後宮の十二の殿舎は、どれからも後宮の絵へ */
+const NAKA: Partial<Record<string, Naka>> = {
+  清涼殿: SEIRYODEN,
+  紫宸殿: SHISHINDEN,
+  ...Object.fromEntries("弘徽殿 登華殿 貞観殿 常寧殿 承香殿 宣耀殿 麗景殿 飛香舎 凝華舎 襲芳舎 昭陽舎 淑景舎".split(" ").map((n) => [n, KOKYU])),
+};
 
 /** 押した名所の説明 */
 function SpotCard({
@@ -1075,7 +1080,7 @@ function SpotCard({
       )}
       {naka && (no <= built || nth < bldgDone) && (
         <button type="button" onClick={() => onNaka(naka)} className="mt-1 mr-4 min-h-[44px] text-[13px] font-black underline underline-offset-4">
-          中を見る
+          {naka.osu ?? "中を見る"}
         </button>
       )}
       {name === "内裏" && no <= built + 1 && (

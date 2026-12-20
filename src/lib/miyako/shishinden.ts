@@ -3,8 +3,8 @@
  * 根拠は E:/A2A/_work/kobun-machi/shishinden-research.md（日本国語大辞典・世界大百科事典・ニッポニカ・大辞泉ほか）。
  * 並び順と、桜が東・橘が西は確か。庭とまわりの殿舎は縮めてあり、南階の幅、木の立つ所、陣の座の形は推定。高御座は大極殿の物なので描かない
  */
-import { INK, line as L, poly, withTarget, type Pt } from "./art";
-import { fude, junbi, type Naka, type Tokoro } from "./naka";
+import { INK, line as L, poly, withTarget } from "./art";
+import { fude, junbi, sagasu, type Basho, type Naka } from "./naka";
 
 const W = 390, H = 612;
 /** 紫宸殿の左の端と1間の幅。11列（西廂・母屋9間・東廂） */
@@ -13,9 +13,6 @@ const cx = (c: number) => X0 + c * U;
 /** 北廂の北・賢聖障子・母屋の南・南廂の南・簀子の南 */
 const Y = { kita: 34, shoji: 88, moya: 192, minami: 234, sunoko: 246 };
 const M = cx(5.5); // 建物の真ん中
-type Waku = readonly [number, number, number, number];
-/** fuda は名札の位置。名札の無い所は押したときだけ枠が出る */
-type Basho = Tokoro & { r: Waku; fuda?: Pt; tate?: boolean };
 /** 重なる所は、先に書いたほうが勝つ */
 export const SHISHIN: readonly Basho[] = [
   { id: "rodai", name: "露台", yomi: "ろだい", r: [M - 40, 0, M + 40, 22], fuda: [M - 38, 3], text: "紫宸殿と北の仁寿殿の間にある、屋根のない板敷き。『大鏡』の肝試しで、道兼はこのあたりで怖くなって引き返した。" },
@@ -42,15 +39,12 @@ export const SHISHIN: readonly Basho[] = [
   { id: "shomei", name: "承明門", yomi: "しょうめいもん", r: [M - 52, 530, M + 52, H], fuda: [M - 20, 534], text: "紫宸殿の南の正面にある門。『大鏡』の肝試しでは、花山天皇が道長に、この門から出て大極殿へ行けと命じた。" },
   { id: "nantei", name: "南庭", yomi: "なんてい（だんてい）", r: [44, Y.sunoko, 346, 534], fuda: [M - 16, 496], text: "紫宸殿の前の、白い砂の庭。白馬の節会では馬が引かれ、踏歌の節会では舞妓が歌い舞った。相撲も行われた。", more: ["白馬の節会（あおうまのせちえ）", "正月七日に馬を見る行事。"] },
 ];
-/** 名札の上なら、その名の所。でなければ、押した所 */
-export const shishinAt = (x: number, y: number): Basho | undefined =>
-  SHISHIN.find(({ name, fuda: f, tate }) => f && x >= f[0] && x < f[0] + (tate ? 15 : name.length * 11.5 + 7) && y >= f[1] && y < f[1] + (tate ? name.length * 12 + 3 : 16)) ??
-  SHISHIN.find(({ r }) => x >= r[0] && x < r[2] && y >= r[1] && y < r[3]);
+export const shishinAt = (x: number, y: number) => sagasu(SHISHIN, x, y);
 
 export function drawShishinden(cv: HTMLCanvasElement, pick: string | null): void {
   const g = junbi(cv, W, H);
   if (!g) return;
-  const { R, O, path, michodai, S, T, nafuda, waku, kita } = fude(g);
+  const { R, O, path, michodai, S, T, tono, ki, nafuda, waku, kita } = fude(g);
   const ita = (x0: number, y0: number, x1: number, y1: number, yoko = false) => {
     if (yoko) for (let y = y0 + 6; y < y1; y += 6) L([x0, y], [x1, y], "rgba(107,74,50,.26)", 0.6);
     else for (let x = x0 + 6; x < x1; x += 6) L([x, y0], [x, y1], "rgba(107,74,50,.26)", 0.6);
@@ -59,35 +53,6 @@ export function drawShishinden(cv: HTMLCanvasElement, pick: string | null): void
     O(x, y, 3, 1.5, "rgba(60,45,30,.25)");
     R(x - 1.9, y - h, 3.8, h, "#b07f4e", INK, 0.6);
     O(x, y - h, 1.9, 0.9, "#d9b07c", INK, 0.5);
-  };
-  /** 屋根のままの建物（南北に長い棟・東西に長い棟） */
-  const tono = (x: number, y: number, w: number, h: number, kabe = 14) => {
-    const yoko = w > h, m = Math.min(w, h) / 2, c1 = "#93704f", c2 = "#775739";
-    R(x + 3, y + h - 2, w - 6, kabe, "#f8f2e4", INK, 0.7);
-    for (let u = x + 6; u <= x + w - 5; u += (w - 12) / Math.max(2, Math.round(w / 13))) R(u - 1.2, y + h - 2, 2.4, kabe, "#c4563c");
-    const a: Pt = yoko ? [x + m, y + m] : [x + m, y + m], b: Pt = yoko ? [x + w - m, y + m] : [x + m, y + h - m];
-    if (yoko) {
-      poly([[x, y], [x + w, y], b, a], c2, INK, 0.7);
-      poly([[x, y + h], [x + w, y + h], b, a], c1, INK, 0.7);
-      poly([[x, y], a, [x, y + h]], c2, INK, 0.7);
-      poly([[x + w, y], b, [x + w, y + h]], c2, INK, 0.7);
-      for (let u = x + 8; u < x + w - 4; u += 8) L([u, y + h - 1], [Math.min(b[0], Math.max(a[0], u)), y + m], "rgba(60,40,25,.28)", 0.6);
-    } else {
-      poly([[x, y], a, b, [x, y + h]], c1, INK, 0.7);
-      poly([[x + w, y], a, b, [x + w, y + h]], c2, INK, 0.7);
-      poly([[x, y], [x + w, y], a], c2, INK, 0.7);
-      poly([[x, y + h], [x + w, y + h], b], c1, INK, 0.7);
-      for (let v = y + 8; v < y + h - 4; v += 8) for (const e of [x + 1, x + w - 1]) L([e, v], [x + m, Math.min(b[1], Math.max(a[1], v))], "rgba(60,40,25,.28)", 0.6);
-    }
-    path([a, b], "#5c4230", 3);
-  };
-  /** 木の幹と、葉や花のかたまり */
-  const ki = (x: number, y: number, c: readonly string[], mi: string | null) => {
-    O(x, y + 1, 17, 5, "rgba(60,45,30,.16)");
-    path([[x, y], [x - 1, y - 20], [x - 11, y - 34]], "#7a5638", 4.5);
-    path([[x - 1, y - 18], [x + 11, y - 33]], "#7a5638", 3);
-    ([[-15, -36, 12], [13, -35, 13], [-1, -46, 15], [-8, -30, 10], [8, -27, 10]] as const).forEach(([u, v, q], i) => O(x + u, y + v, q, q * 0.82, c[i % c.length]));
-    for (let i = 0; i < 15; i++) { const q = i * 2.4, d = 3 + ((i * 7) % 11); O(x - 1 + Math.cos(q) * d * 1.75, y - 37 + Math.sin(q) * d * 1.05, mi ? 2.3 : 1.9, mi ? 2.3 : 1.7, mi ?? "#fff5f4", mi ? INK : null, 0.4); }
   };
   /** 弓を持つ武官 */
   const bukan = (x: number, y: number, c: string, s: 1 | -1) => {
