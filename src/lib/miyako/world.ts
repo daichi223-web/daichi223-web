@@ -1141,6 +1141,8 @@ export function makeWorld(st: WorldState): World {
       mushi: "#efe2bd", ki: "#dccf9c", nakagawa: "#efe2bd", tsuiji: "#e2d3a4",
       haiin: "#bfc08a", sanjo: "#efe2bd", jimoku: "#efe2bd", kobai: "#e6dcb0", rokujo: "#e9dcb0",
       kasuga: "#dccf9c", kasugano: "#cdd292", saho: "#efe2bd", nishiichi: "#efdfb9",
+      higashiichi: "#efdfb9", ochikubo: "#efe2bd", kagero: "#efe2bd", izumi: "#dccf9c", higuchi: "#dcc79a",
+      shunzei: "#efe2bd", atsukane: "#efe2bd", akutagawa: "#bfc08a", heichu: "#efe2bd",
     };
     /** 北と西だけの塀（庭の場面を隠さない） */
     const oku = ([x0, y0, x1, y1]: Rect) => {
@@ -1260,6 +1262,28 @@ export function makeWorld(st: WorldState): World {
         add(x, y0 + 0.4, H(0.44, 0.3, { wz: 9, rh: 10, pz: 2, ...HIWA }));
         add(x0 + 0.1, y1 - 0.12, TREE.k);
       }
+      if (["ochikubo", "heichu", "atsukane"].includes(b.id)) {
+        oku(b.r);
+        add(x, y0 + 0.4, H(0.44, 0.3, { wz: 9, rh: 10, pz: 2, ...HIWA }));
+        if (b.id !== "atsukane") add(x1 - 0.06, y0 + 0.14, TREE.m);
+      }
+      // 南の塀の真ん中に、閉じた門
+      if (b.id === "kagero" || b.id === "shunzei") {
+        oku(b.r);
+        for (const u of [x0, x + 0.17]) add(u, y1, ["wallx0.23", [-30, -20, 30, 20], () => wallSeg(0.23, "x")], u + y1 + 0.11);
+        add(x, y1, ITAMON("x"));
+        add(x, y0 + 0.24, H(0.46, 0.26, { wz: 9, rh: 10, pz: 2, ...HIWA }));
+        add(x1 - 0.06, y0 + 0.5, TREE.k);
+      }
+      if (b.id === "izumi") {
+        oku(b.r);
+        add(x - 0.04, y0 + 0.38, H(0.44, 0.26, { wz: 9, rh: 10, pz: 2, cL: C.kaya, cD: C.kayaD }));
+        add(x0 + 0.06, y0 + 0.2, TREE.m);
+      }
+      if (b.id === "higuchi")
+        for (const [u, v, k] of [[0.22, 0.2, 1], [0.6, 0.18, 4], [0.2, 0.6, 3], [0.6, 0.56, 2]] as const) add(x0 + u, y0 + v, [`h${k}`, [-26, -30, 26, 16], () => house(k)]);
+      if (b.id === "akutagawa")
+        for (const [u, v] of [[0.06, 0.3], [0.1, 0.66], [0.74, 0.2], [0.8, 0.5], [0.4, 0.8], [0.6, 0.06]]) add(x0 + u, y0 + v, KUSAMURA);
       if (b.id === "jimoku") {
         oku(b.r);
         for (const u of [x0, x + 0.17]) add(u, y1, ["wallx0.23", [-30, -20, 30, 20], () => wallSeg(0.23, "x")], u + y1 + 0.11);

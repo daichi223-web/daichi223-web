@@ -47,7 +47,7 @@ export type Dekigoto = {
   /** この段階ができたら起こる */
   stage: string;
   hour?: "昼" | "夜";
-  season?: "冬" | "葵祭の前" | "年の初め" | "梅のころ" | "桜のころ" | "春" | "夏";
+  season?: "冬" | "葵祭の前" | "年の初め" | "梅のころ" | "桜のころ" | "春" | "夏" | "秋";
   /** 図鑑の絵の真ん中と、広さ（町） */
   mid: Pt;
   w: number;
@@ -91,6 +91,18 @@ export const BASHO: readonly Basho[] = [
   { id: "kobai", r: [24.1, 17.1, 24.9, 17.9], stage: "heian-sento", aki: [24.1, 17.1, 25.4, 18.4] },
   // 光源氏の六条院＝源氏物語の中の邸。六条のあたりに置く
   { id: "rokujo", r: [29.1, 25.1, 30.9, 26.9], stage: "heian-sento", aki: [29.1, 25.1, 31.4, 27.4] },
+  // 2026-12-20 に足した12件の場所。原文に所の書かれないもの（落窪・蜻蛉・和泉・敦兼・空泣き・芥川）は、自由に置いた
+  { id: "higashiichi", r: [20.1, 28.1, 21.9, 28.9], stage: "ichi", aki: [20.1, 28.1, 22.4, 29.6] },
+  { id: "ochikubo", r: [28.1, 7.1, 28.9, 7.9], stage: "heian-sento", aki: [28.1, 7.1, 29.4, 8.4] },
+  { id: "kagero", r: [25.1, 3.1, 25.9, 3.9], stage: "heian-sento", aki: [25.1, 3.1, 26.9, 5] },
+  { id: "izumi", r: [28.1, 3.1, 28.9, 3.9], stage: "heian-sento", aki: [28.1, 3.1, 29.4, 4.4] },
+  // 樋口小路（y 21）と富小路（x 31）の角の北西
+  { id: "higuchi", r: [30.1, 20.1, 30.9, 20.9], stage: "heian-sento" },
+  // 五条大路（y 20）の北
+  { id: "shunzei", r: [26.1, 19.1, 26.9, 19.9], stage: "heian-sento", aki: [26.1, 19.1, 27.7, 20.6] },
+  { id: "atsukane", r: [22.1, 12.1, 22.9, 12.9], stage: "heian-sento", aki: [22.1, 12.1, 23.4, 13.4] },
+  { id: "akutagawa", r: [20.1, 1.1, 20.9, 1.9], stage: "heian-sento", aki: [20.1, 1.1, 21.4, 2.4] },
+  { id: "heichu", r: [22.1, 18.1, 22.9, 18.9], stage: "heian-sento", aki: [22.1, 18.1, 23.4, 19.4] },
   // 平城京。京の外の春日の里・春日野・佐保は、方角だけを合わせて置いた所。猿沢の池は興福寺の南（デジタル大辞泉・ブリタニカ）
   { id: "kasuga", r: [45.2, 13.2, 46.4, 14.4], stage: "heijo-sento", aki: [44.6, 13.2, 47.4, 15.6] },
   { id: "sarusawa", r: [40.8, 12.4, 42.6, 13.5], stage: "kofukuji", name: "猿沢の池", aki: [40, 12.1, 43.6, 15] },
@@ -456,6 +468,115 @@ export const DEKIGOTO: readonly Dekigoto[] = [
       { e: "unagi", at: [35.6, 2.3] }, { e: "yase", at: [36.08, 2.26] }, { e: "oke", at: [35.75, 2.62] }, { e: "naraon", at: [35.35, 2.35] },
     ],
   },
+  // ---- 文学史の棚をうめる12件（2026-12-20） ----
+  {
+    id: "ichi-heichu", name: "市で見そめた女", itsu: "昼", doko: "東市の南", src: "平中物語",
+    miru: "市の店先で、簾の向こうの女に、男が文をさし出している",
+    kaisetsu: "平中は、市で見そめた娘と結ばれた。だが上司や上皇の供、方塞がりで何日も行けず、娘は尼になった。**方塞がりは、行く方角に神がいて行けないこと。**",
+    stage: "ichi", hour: "昼", mid: [21, 28.45], w: 2,
+    yaku: [
+      { e: "sukikage", at: [20.8, 28.35] }, { e: "fumi", at: [21.14, 28.56] },
+      { e: "onna", at: [21.62, 28.42] }, { e: "warawa", at: [21.75, 28.66] },
+    ],
+  },
+  {
+    id: "ochikubo", name: "縫ひ物をする姫君", itsu: "夜", doko: "中納言の邸", src: "落窪物語", text: "431b9a342b",
+    miru: "夜ふけの部屋で、姫君が着物を縫わされている",
+    kaisetsu: "継母は姫君を床の低い部屋に住まわせ、「落窪の君」と呼ばせて、夜も着物を縫わせた。**婿の衣装を用意するのは、妻の家の仕事。**",
+    stage: "heian-sento", hour: "夜", mid: [28.5, 7.5], w: 1.4, mae: true,
+    yaku: [{ e: "nuihime", at: [28.5, 7.5], s: 0.78 }, { e: "tomosu", at: [28.26, 7.74], akari: true, s: 0.85 }],
+  },
+  {
+    id: "nageki", name: "嘆きつつ", itsu: "夜", doko: "道綱の母の家", src: "蜻蛉日記", text: "0213bea23e",
+    miru: "閉まった門を、牛車で来た男がたたいている",
+    kaisetsu: "ほかの女のもとへ通う夫の兼家が、明け方に来て門をたたいた。作者は開けさせず、翌朝、歌を送った。**当時は、夫が妻の家に通う結婚が多かった。**",
+    stage: "heian-sento", hour: "夜", mid: [25.7, 3.95], w: 1.9,
+    yaku: [
+      { e: "nyobo", at: [25.42, 3.66], s: 0.9 }, { e: "tataku", at: [25.68, 4.0] },
+      { e: "ushiguruma", at: [26.45, 4.04] }, { e: "otoko", at: [25.22, 4.14] },
+      { e: "taimatsu", at: [25.1, 4.16], akari: true, s: 0.7 },
+    ],
+  },
+  {
+    id: "tachibana", name: "橘の花", itsu: "夏（6〜8月）の昼", doko: "和泉式部の家", src: "和泉式部日記", text: "0fa06efdfe",
+    miru: "垣根のそばの少年が、縁の女の人に白い花の枝を見せている",
+    kaisetsu: "亡くなった宮に仕えていた少年が、宮の弟からの橘の花を届けに来た。新しい恋の始まり。**橘の花の香りは、昔の恋人を思い出させるものとされた。**",
+    stage: "heian-sento", hour: "昼", season: "夏", mid: [28.66, 3.66], w: 1.6,
+    yaku: [{ e: "hashii", at: [28.46, 3.52] }, { e: "kakine", at: [29.16, 3.62] }, { e: "tachibana", at: [28.78, 4.0] }],
+  },
+  {
+    id: "tsuchimikado-aki", name: "土御門殿の秋", itsu: "秋（9〜11月）の昼", doko: "土御門殿", src: "紫式部日記", text: "068cd465f4",
+    miru: "木々の色づいた邸の庭で、僧たちが経をよんでいる",
+    kaisetsu: "藤原道長の邸で、娘の彰子が出産を待つ。木々が色づき、僧の読経が昼も夜も続く。**お産のとき、后は内裏を出て実家へもどる。**",
+    stage: "tsuchimikado", hour: "昼", season: "秋", mid: [31.5, 1.05], w: 1.6,
+    yaku: [
+      { e: "momiji", at: [31.14, 1.1], s: 0.8 }, { e: "momiji", at: [31.84, 0.8], s: 0.75 },
+      { e: "dokyo", at: [31.36, 0.94], s: 0.9 }, { e: "dokyo", at: [31.56, 0.94], s: 0.9 }, { e: "dokyo", at: [31.76, 0.94], s: 0.9 },
+      { e: "nyobo", at: [31.2, 0.86], s: 0.8 },
+    ],
+  },
+  {
+    id: "wakamurasaki", name: "若紫やさぶらふ", itsu: "冬（12〜2月）の夜", doko: "土御門殿", src: "紫式部日記",
+    miru: "祝いの席で、酔った貴族が几帳の向こうの女房をのぞいている",
+    kaisetsu: "皇子の祝いの夜、藤原公任が「若紫はいるか」と紫式部をさがした。『源氏物語』は、もう読まれていた。**生まれて五十日目の祝いを「五十日」といい、子に餅をふくませる。**",
+    stage: "tsuchimikado", hour: "夜", season: "冬", mid: [31.47, 0.75], w: 1.4, mae: true,
+    yaku: [{ e: "ika", at: [31.47, 0.75], s: 0.8 }, { e: "tomosu", at: [31.1, 0.68], akari: true, s: 0.8 }],
+  },
+  {
+    id: "taika", name: "安元の大火", itsu: "夜", doko: "東南の樋口富小路", src: "方丈記", text: "76758ae087",
+    miru: "家々が燃え、人々が荷物を持って逃げていく",
+    kaisetsu: "風の強い夜、都の東南から出た火が西北へ広がり、都の三分の一が焼けたという。火が出たのは、戌の時。**戌の時は、午後8時ごろ。**",
+    stage: "heian-sento", hour: "夜", mid: [30.3, 20.65], w: 2.2,
+    yaku: [
+      { e: "nimochi", at: [30.6, 21.02], to: [29.4, 21.02], sec: 9 }, { e: "onna2", at: [30.3, 21.04], to: [29.1, 21.04], sec: 10 },
+      { e: "warawa", at: [30.5, 21.06], to: [29.3, 21.06], sec: 10 }, { e: "otoko", at: [29.9, 20.6], flip: true },
+      { e: "honoo", at: [30.3, 20.36], akari: true, s: 0.8 }, { e: "honoo", at: [30.68, 20.62], akari: true }, { e: "honoo", at: [30.7, 20.22], akari: true, s: 0.7 },
+    ],
+  },
+  {
+    id: "tadanori", name: "忠度の都落ち", itsu: "夜", doko: "五条の俊成の家", src: "平家物語", text: "4c8f90856b",
+    miru: "門の前で、鎧の武士が老人に巻物をさし出している",
+    kaisetsu: "都を落ちる平忠度が引き返し、歌の師の俊成に、自分の歌の巻物を預けた。**天皇や上皇の命で作る歌集が「勅撰集」。歌が入るのは、大きな名誉だった。**",
+    stage: "heian-sento", hour: "夜", mid: [26.85, 19.95], w: 1.9,
+    yaku: [
+      { e: "okina3", at: [26.5, 20.0] }, { e: "makimono", at: [26.76, 20.06] }, { e: "karauma", at: [27.2, 20.0] },
+      { e: "musha", at: [27.5, 20.04] }, { e: "taimatsu", at: [26.24, 20.1], akari: true, s: 0.7 },
+    ],
+  },
+  {
+    id: "nue", name: "鵺退治", itsu: "夜", doko: "内裏の紫宸殿", src: "平家物語",
+    miru: "御殿の上の黒い雲に怪物がいて、武士が矢を向けている",
+    kaisetsu: "夜ごと黒い雲が御殿をおおい、帝がおびえた。源頼政が雲へ矢を放つと、怪物が落ちてきた。**「鵺」は夜に鳴く鳥、トラツグミのこと。声が不吉とされた。**",
+    stage: "dairi", hour: "夜", mid: dairi(670, 830), w: 1.15, mae: true,
+    yaku: [
+      { e: "nue", at: dairi(760, 800), s: 0.32, akari: true }, { e: "yorimasa", at: dairi(645, 925), s: 0.5 },
+      { e: "otoko", at: dairi(590, 960), s: 0.45 }, { e: "taimatsu", at: dairi(565, 975), akari: true, s: 0.42 },
+    ],
+  },
+  {
+    id: "atsukane", name: "敦兼の北の方", itsu: "夜", doko: "左京の敦兼の家", src: "古今著聞集", text: "956e5deab8",
+    miru: "白菊の庭に向かって、縁の男が笛を吹いている",
+    kaisetsu: "妻は夫の顔をきらい、口もきかなくなった。静かな月の夜、夫が篳篥を吹いて歌うと、妻の心はもとにもどった。**篳篥は、雅楽で使う竹の縦笛。**",
+    stage: "heian-sento", hour: "夜", mid: [22.5, 12.5], w: 1.4,
+    yaku: [{ e: "hichiriki", at: [22.5, 12.56], s: 0.85 }],
+  },
+  {
+    id: "akutagawa", name: "芥川", itsu: "夜", doko: "大内裏の東", src: "伊勢物語", text: "3d0d7bf6ee",
+    miru: "雷の鳴る中、弓を持った男が古い倉の戸口を守っている",
+    kaisetsu: "男が女を盗み出したが、雷雨の夜、あれはてた倉の中で、女は鬼に食われてしまった。**矢を入れて身につける道具を「胡簶」という。**",
+    stage: "heian-sento", hour: "夜", mid: [20.56, 1.3], w: 2,
+    yaku: [
+      { e: "kura", at: [20.42, 1.42], s: 0.8 }, { e: "mamoru", at: [20.86, 1.78] },
+      { e: "raiun", at: [21.25, 1.45], akari: true, s: 0.62 },
+    ],
+  },
+  {
+    id: "soranaki", name: "平中の空泣き", itsu: "夜", doko: "平中の家", src: "古本説話集",
+    miru: "顔が真っ黒になった男が鏡を見ている。屏風のかげで妻が笑う",
+    kaisetsu: "平中は、女の前でうそ泣きをするため、水の小びんを持ち歩いた。気づいた妻が墨を入れ、顔は真っ黒になった。**「空泣き」の「空」は、うその、という意味。**",
+    stage: "heian-sento", hour: "夜", mid: [22.5, 18.5], w: 1.4, mae: true,
+    yaku: [{ e: "soranaki", at: [22.5, 18.5], s: 0.78 }, { e: "tomosu", at: [22.34, 18.16], akari: true, s: 0.75 }],
+  },
 ];
 
 export const dekigotoOf = (id: string): Dekigoto | undefined => DEKIGOTO.find((d) => d.id === id);
@@ -464,7 +585,7 @@ const stageNo = (id: string) => KYOTO_STAGES.findIndex((s) => s.id === id) + 1;
 export const basyoReady = (stage: string, built: number): boolean => stageNo(stage) > 0 && stageNo(stage) <= built;
 
 const JST = 9 * 3600e3;
-/** 冬＝12〜2月。年の初め＝1〜2月（国司の決まる春の除目のころ）。梅のころ＝2月。桜のころ＝4月の前半。春＝3〜5月。夏＝6〜8月。葵祭の前＝5月1日〜14日（今の葵祭は5月15日）。日本時間で数える */
+/** 冬＝12〜2月。年の初め＝1〜2月（国司の決まる春の除目のころ）。梅のころ＝2月。桜のころ＝4月の前半。春＝3〜5月。夏＝6〜8月。秋＝9〜11月。葵祭の前＝5月1日〜14日（今の葵祭は5月15日）。日本時間で数える */
 export function inSeason(season: Dekigoto["season"], ms: number): boolean {
   if (!season) return true;
   const t = new Date(ms + JST),
@@ -475,6 +596,7 @@ export function inSeason(season: Dekigoto["season"], ms: number): boolean {
   if (season === "桜のころ") return m === 4 && t.getUTCDate() <= 15;
   if (season === "春") return m >= 3 && m <= 5;
   if (season === "夏") return m >= 6 && m <= 8;
+  if (season === "秋") return m >= 9 && m <= 11;
   return m === 5 && t.getUTCDate() <= 14;
 }
 /** どちらの都の話か */

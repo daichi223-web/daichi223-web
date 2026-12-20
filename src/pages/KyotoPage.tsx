@@ -51,6 +51,7 @@ import { SEIRYODEN } from "@/lib/miyako/seiryoden";
 import { KOKYU } from "@/lib/miyako/kokyu";
 import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
+import { JANRU, SAKUHIN, TEMA, TOKI, type Janru } from "@/lib/miyako/sakuhin";
 import { HONBUN } from "@/lib/miyako/dekigotoHonbun";
 import { getPublishedSlugs } from "@/lib/textPublications";
 import {
@@ -233,7 +234,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const [spot, setSpotOnly] = useState<string | null>(null); // 説明を出している名所
   // 町で見つける出来事（lib/miyako/dekigoto.ts）。deki＝解説を出している1件
   const [found, setFound] = useState(readFound);
-  const [deki, setDeki] = useState<{ id: string; fresh: boolean; pic: boolean } | null>(null);
+  const [deki, setDeki] = useState<{ id: string; fresh: boolean } | null>(null);
   const [zukan, setZukan] = useState(false);
   const [naka, setNaka] = useState<Naka | null>(null); // 中を見ている建物
   const setSpot = useCallback((name: string | null) => {
@@ -288,7 +289,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     if (fresh) setFound(addFound(id, found));
     setSpotOnly(null);
     setTeraPick(false);
-    setDeki({ id, fresh, pic: false });
+    setDeki({ id, fresh });
   };
   // 地図は1回だけ作り、進みが変わったら中身を替える
   const drawn = useRef(world);
@@ -595,7 +596,6 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             key={deki.id}
             e={dekigotoOf(deki.id)!}
             fresh={deki.fresh}
-            pic={deki.pic}
             count={found.length}
             onZukan={() => setZukan(true)}
             onClose={() => setDeki(null)}
@@ -681,13 +681,9 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       {zukan && (
         <ZukanSheet
           found={found}
+          ima={okiteiru.map((d) => d.id)}
           built={view.built}
           onClose={() => setZukan(false)}
-          onPick={(id) => {
-            setZukan(false);
-            setSpotOnly(null);
-            setDeki({ id, fresh: false, pic: true });
-          }}
         />
       )}
       {sheet && (
@@ -791,7 +787,6 @@ function Bar({
 
 /** 図鑑の絵の町（都がぜんぶできた姿）。都ごとに1度作って使い回す */
 const zukanWorld = new Map<KyotoCapital, ReturnType<typeof makeWorld>>();
-const MIYAKO: readonly KyotoCapital[] = ["平城京", "平安京"];
 function DekigotoPic({ e, className }: { e: Dekigoto; className: string }) {
   const cv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -804,24 +799,8 @@ function DekigotoPic({ e, className }: { e: Dekigoto; className: string }) {
   return <canvas ref={cv} role="img" aria-label={e.miru} className={className} />;
 }
 
-/** 見つけた出来事の解説：出来事と常識を一言、元の本文の一節。「くわしく」で訳とくわしい解説が開く */
-function DekigotoCard({
-  e,
-  fresh,
-  pic,
-  count,
-  onZukan,
-  onClose,
-}: {
-  e: Dekigoto;
-  /** いま初めて見つけた */
-  fresh: boolean;
-  /** 図鑑から読み返すときは、場面の絵も出す */
-  pic: boolean;
-  count: number;
-  onZukan: () => void;
-  onClose: () => void;
-}) {
+/** 出来事の文：解説と常識、元の本文の一節、くわしく、教材へのリンク */
+function DekigotoBun({ e }: { e: Dekigoto }) {
   const h = HONBUN[e.id];
   // 教材は、公開中のときだけ本文へ行ける
   const [open, setOpen] = useState(false);
@@ -833,36 +812,7 @@ function DekigotoCard({
     };
   }, [e]);
   return (
-    <section
-      className="relative max-h-[74vh] overflow-y-auto overscroll-contain rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
-      style={{ borderTop: `3px solid ${AI}` }}
-      data-testid="kyoto-dekigoto"
-      aria-live="polite"
-    >
-      {pic && <DekigotoPic e={e} className="mb-2 block h-36 w-full rounded-md [@media(max-height:800px)]:h-20" />}
-      <div className="flex items-start gap-2">
-        <h2 className="flex-1 leading-tight">
-          {fresh && (
-            <span className="block text-[12px] font-black" style={{ color: SHU }}>
-              見つけた。図鑑に入った（{count}/{DEKIGOTO.length}）
-            </span>
-          )}
-          <span className="text-lg font-black" style={SERIF}>
-            {e.name}
-          </span>
-          <span className="ml-2 whitespace-nowrap text-[12px] font-bold text-rw-ink-soft">
-            {e.src}
-          </span>
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="解説を閉じる"
-          className="-mr-2 -mt-1.5 shrink-0 w-11 h-11 text-lg font-black text-rw-ink-soft"
-        >
-          ×
-        </button>
-      </div>
+    <>
       <p className="mt-1 text-[14px] leading-relaxed">
         {e.kaisetsu.split("**").map((t, i) =>
           i % 2 ? (
@@ -907,15 +857,64 @@ function DekigotoCard({
           </details>
         </>
       )}
+      {open && (
+        <Link
+          to={`/read/texts/${e.text}`}
+          className="inline-flex min-h-[44px] items-center text-rw-ink underline underline-offset-4"
+        >
+          本文を読む
+        </Link>
+      )}
+    </>
+  );
+}
+/** 見つけた出来事の解説：出来事と常識を一言、元の本文の一節。「くわしく」で訳とくわしい解説が開く */
+function DekigotoCard({
+  e,
+  fresh,
+  count,
+  onZukan,
+  onClose,
+}: {
+  e: Dekigoto;
+  /** いま初めて見つけた */
+  fresh: boolean;
+  count: number;
+  onZukan: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <section
+      className="relative max-h-[74vh] overflow-y-auto overscroll-contain rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      style={{ borderTop: `3px solid ${AI}` }}
+      data-testid="kyoto-dekigoto"
+      aria-live="polite"
+    >
+      <div className="flex items-start gap-2">
+        <h2 className="flex-1 leading-tight">
+          {fresh && (
+            <span className="block text-[12px] font-black" style={{ color: SHU }}>
+              見つけた。図鑑に入った（{count}/{DEKIGOTO.length}）
+            </span>
+          )}
+          <span className="text-lg font-black" style={SERIF}>
+            {e.name}
+          </span>
+          <span className="ml-2 whitespace-nowrap text-[12px] font-bold text-rw-ink-soft">
+            {e.src}
+          </span>
+        </h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="解説を閉じる"
+          className="-mr-2 -mt-1.5 shrink-0 w-11 h-11 text-lg font-black text-rw-ink-soft"
+        >
+          ×
+        </button>
+      </div>
+      <DekigotoBun e={e} />
       <div className="mt-1 flex flex-wrap gap-x-5 text-[13px] font-black">
-        {open && (
-          <Link
-            to={`/read/texts/${e.text}`}
-            className="inline-flex min-h-[44px] items-center text-rw-ink underline underline-offset-4"
-          >
-            本文を読む
-          </Link>
-        )}
         <button type="button" onClick={onZukan} className="min-h-[44px] underline underline-offset-4">
           図鑑を見る
         </button>
@@ -924,85 +923,205 @@ function DekigotoCard({
   );
 }
 
-/** 図鑑：見つけた出来事は絵と題、まだのものは「いつ・どこ」だけ */
+type Narabe = "時代" | "ジャンル" | "常識";
+const IRO = Object.fromEntries(JANRU) as Record<Janru, string>;
+const SAKU = Object.fromEntries(SAKUHIN.map((s, i) => [s.name, { ...s, i }]));
+/** 図鑑に並ぶ順の、見出しと出来事 */
+function naraberu(n: Narabe): readonly (readonly [string, readonly Dekigoto[]])[] {
+  const all = [...DEKIGOTO].sort((a, b) => SAKU[a.src].i - SAKU[b.src].i);
+  if (n === "時代") return TOKI.map((t, k) => [t, all.filter((e) => SAKU[e.src].toki === k)]);
+  if (n === "ジャンル") return JANRU.map(([j]) => [j, all.filter((e) => SAKU[e.src].j === j)]);
+  return TEMA.map(([t, ids]) => [t, all.filter((e) => ids.includes(e.id))]);
+}
+/** 図鑑：出来事の絵を小さく並べて全体を見渡し、押すと1件ずつのページが開く。並べ方は、時代（文学史）・ジャンル・常識の3つ */
 function ZukanSheet({
   found,
+  ima,
   built,
   onClose,
-  onPick,
 }: {
   found: readonly string[];
+  /** いま町で起きている出来事 */
+  ima: readonly string[];
   built: number;
   onClose: () => void;
-  onPick: (id: string) => void;
 }) {
+  const [narabe, setNarabe] = useState<Narabe>("時代");
+  const [page, setPage] = useState<string | null>(null);
+  const kumi = naraberu(narabe);
+  const toru = kumi.flatMap(([, l]) => l).filter((e) => found.includes(e.id));
+  const sagasu = ima.filter((id) => !found.includes(id)).length;
+  const e = page ? dekigotoOf(page) : undefined;
   return (
     <Overlay label="図鑑" onClose={onClose} className="items-end">
-      <div
-        className="w-full max-w-xl mx-auto max-h-[82%] overflow-auto bg-rw-paper px-4 pt-3 pb-6"
-        style={{ borderTop: `3px solid ${AI}` }}
-        data-testid="kyoto-zukan"
-      >
-        <div className="flex items-center">
-          <h2 className="flex-1 text-base font-black" style={SERIF}>
-            町で見つけた出来事　{found.length}/{DEKIGOTO.length}
-          </h2>
-          <button type="button" onClick={onClose} className="min-h-[44px] px-3 text-[13px] font-bold text-rw-ink-soft">
-            閉じる
-          </button>
-        </div>
-        {found.length < DEKIGOTO.length && (
-          <p className="text-[13px] leading-relaxed">
-            空いたますの「いつ・どこ」を手がかりに、地図を大きくして町を探す。出来事を押すと、ここに入る。
-          </p>
-        )}
-        {MIYAKO.map((c) => {
-          const all = DEKIGOTO.filter((e) => miyakoOf(e) === c);
-          return (
-        <section key={c} className="mt-3">
-          <h3 className="text-[14px] font-black" style={SERIF}>
-            {c}　{all.filter((e) => found.includes(e.id)).length}/{all.length}
-          </h3>
-          {c === "平城京" && built > CAPS[c].last && all.some((e) => !found.includes(e.id)) && (
-            <p className="text-[12px] leading-relaxed text-rw-ink-soft">「あゆみを見る」で平城京へ戻ると見つかる。</p>
-          )}
-        <ul className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {all.map((e) =>
-            found.includes(e.id) ? (
-              <li key={e.id}>
-                <button
-                  type="button"
-                  onClick={() => onPick(e.id)}
-                  className="block h-full w-full overflow-hidden rounded-lg border border-rw-rule text-left"
-                >
-                  <DekigotoPic e={e} className="block h-24 w-full" />
-                  <span className="block px-2 py-1.5 text-[13px] font-black leading-snug" style={SERIF}>
-                    {e.name}
-                  </span>
-                </button>
-              </li>
-            ) : (
-              <li
-                key={e.id}
-                className="flex min-h-[7.5rem] flex-col items-center justify-center rounded-lg border border-dashed border-rw-rule bg-rw-bg px-2 py-2 text-center"
+      <div className="relative mx-auto flex h-[92%] w-full max-w-xl flex-col bg-rw-paper" style={{ borderTop: `3px solid ${AI}` }} data-testid="kyoto-zukan">
+        <div className="px-4 pt-1.5 pb-2 shadow-sm">
+          <div className="flex items-center">
+            <h2 className="flex-1 text-base font-black" style={SERIF}>
+              古文常識図鑑　{found.length}/{DEKIGOTO.length}
+            </h2>
+            <button type="button" onClick={onClose} className="-mr-3 min-h-[44px] px-3 text-[13px] font-bold text-rw-ink-soft">
+              閉じる
+            </button>
+          </div>
+          <div className="flex overflow-hidden rounded-md border border-rw-rule" role="group" aria-label="並べ方">
+            {(["時代", "ジャンル", "常識"] as const).map((n) => (
+              <button
+                key={n}
+                type="button"
+                aria-pressed={narabe === n}
+                onClick={() => setNarabe(n)}
+                className="min-h-[44px] flex-1 text-[14px] font-black"
+                style={narabe === n ? { background: AI, color: "#fff" } : undefined}
               >
-                <span className="text-2xl font-black text-rw-ink-soft" aria-hidden>
-                  ？
-                </span>
-                <span className="text-[13px] font-black leading-snug">{e.itsu}</span>
-                <span className="text-[13px] font-bold leading-snug">{e.doko}</span>
-                {!basyoReady(e.stage, built) && (
-                  <span className="mt-0.5 text-[11px] font-bold text-rw-ink-soft">これから造る所</span>
-                )}
-              </li>
-            ),
+                {n}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6" data-testid="ichiran">
+          {sagasu > 0 && (
+            <p className="mt-2 text-[13px] font-black" style={{ color: SHU }}>
+              いま町で見つかるものが、あと{sagasu}件ある
+            </p>
           )}
-        </ul>
-        </section>
-          );
-        })}
+          {kumi.map(([t, l]) => (
+            <section key={t} className="mt-3">
+              <h3 className="flex items-baseline gap-2 border-b border-rw-rule pb-1 text-[15px] font-black" style={SERIF}>
+                <span className="flex-1">{t}</span>
+                <span className="text-[12px]">
+                  {l.filter((d) => found.includes(d.id)).length}/{l.length}
+                </span>
+              </h3>
+              <ul className="mt-2 grid grid-cols-3 gap-x-2 gap-y-2.5 sm:grid-cols-4">
+                {l.map((d) => {
+                  const ok = found.includes(d.id),
+                    now = !ok && ima.includes(d.id);
+                  return (
+                    <li key={d.id} className="min-w-0">
+                      {ok ? (
+                        <button type="button" onClick={() => setPage(d.id)} className="block w-full text-left">
+                          <DekigotoPic e={d} className="block h-[4.4rem] w-full rounded-md" />
+                          <span className="mt-1 block text-[13px] font-black leading-tight" style={SERIF}>
+                            {d.name}
+                          </span>
+                          <Saku name={d.src} />
+                        </button>
+                      ) : (
+                        <>
+                          <span
+                            className="flex min-h-[4.4rem] flex-col items-center justify-center rounded-md border border-dashed bg-rw-bg px-1 py-1 text-center text-[12px] font-bold leading-tight"
+                            style={{ borderColor: now ? SHU : "#cbbd9f" }}
+                          >
+                            {now && <b style={{ color: SHU }}>いま</b>}
+                            <span>{d.itsu}</span>
+                            <span>{d.doko}</span>
+                            {!basyoReady(d.stage, built) && <span className="text-rw-ink-soft">これから造る所</span>}
+                          </span>
+                          <span className="mt-1 block text-[13px] font-black leading-tight text-rw-ink-soft">？</span>
+                          <Saku name={d.src} />
+                        </>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+        {e && <ZukanPage e={e} list={toru} onGo={setPage} onBack={() => setPage(null)} onClose={onClose} />}
       </div>
     </Overlay>
+  );
+}
+/** 作品名。頭の色はジャンル */
+function Saku({ name }: { name: string }) {
+  return (
+    <span className="mt-0.5 flex items-center gap-1 text-[12px] font-bold leading-tight text-rw-ink-soft">
+      <span className="h-2.5 w-1 shrink-0 rounded-sm" style={{ background: IRO[SAKU[name].j] }} aria-hidden />
+      {name}
+    </span>
+  );
+}
+/** 1件のページ：絵、解説、元の本文、文学史の中での位置。前後の出来事へ進める */
+function ZukanPage({
+  e,
+  list,
+  onGo,
+  onBack,
+  onClose,
+}: {
+  e: Dekigoto;
+  list: readonly Dekigoto[];
+  onGo: (id: string) => void;
+  onBack: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.scrollTop = 0;
+  }, [e]);
+  const i = list.findIndex((d) => d.id === e.id),
+    s = SAKU[e.src],
+    tonari = [SAKUHIN[s.i - 1], s, SAKUHIN[s.i + 1]];
+  return (
+    <div className="absolute inset-0 flex flex-col bg-rw-paper" data-testid="zukan-page">
+      <div className="flex items-center justify-between px-2 shadow-sm">
+        <button type="button" onClick={onBack} className="min-h-[48px] px-3 text-[14px] font-black">
+          一覧へ
+        </button>
+        <span className="text-[13px] font-bold text-rw-ink-soft">
+          {i + 1}/{list.length}
+        </span>
+        <button type="button" onClick={onClose} className="min-h-[48px] px-3 text-[14px] font-black">
+          閉じる
+        </button>
+      </div>
+      <section ref={ref} className="relative min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <DekigotoPic e={e} className="-mx-4 block h-44 w-[calc(100%+2rem)] max-w-none [@media(max-height:700px)]:h-32" />
+        <h2 className="mt-2 text-xl font-black leading-tight" style={SERIF}>
+          {e.name}
+        </h2>
+        <p className="text-[13px] font-bold text-rw-ink-soft">
+          {e.itsu}　{e.doko}
+        </p>
+        <DekigotoBun e={e} />
+        <div className="mt-3 border-t border-rw-rule pt-2.5">
+          <h3 className="text-[14px] font-black" style={SERIF}>
+            文学史の中で　{TOKI[s.toki]}
+          </h3>
+          <ol className="mt-1.5 grid grid-cols-[1fr_1.35fr_1fr] items-stretch gap-1 text-center">
+            {tonari.map((w, k) => (
+              <li
+                key={k}
+                className="flex flex-col justify-center rounded-md px-1 py-1.5 text-[12px] leading-tight"
+                style={w ? (k === 1 ? { background: IRO[w.j], color: "#fff" } : { background: "#f1eadb" }) : undefined}
+              >
+                {w && (
+                  <>
+                    <span>{k === 1 ? w.j : k ? "次の作品" : "前の作品"}</span>
+                    <b className={k === 1 ? "text-[16px]" : "text-[13px]"} style={SERIF}>
+                      {w.name}
+                    </b>
+                    <span>{w.itsu}</span>
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-[14px] leading-relaxed">
+            {s.hito}。{s.kai}
+          </p>
+        </div>
+      </section>
+      <div className="grid grid-cols-2 border-t border-rw-rule text-[14px] font-black">
+        {[list[i - 1], list[i + 1]].map((d, k) => (
+          <button key={k} type="button" disabled={!d} onClick={() => d && onGo(d.id)} className={`min-h-[52px] truncate px-3 disabled:invisible ${k ? "border-l border-rw-rule text-right" : "text-left"}`}>
+            {d && (k ? `次　${d.name}` : `前　${d.name}`)}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 
