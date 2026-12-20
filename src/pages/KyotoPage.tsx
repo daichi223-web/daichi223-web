@@ -53,6 +53,7 @@ import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import byodoinMp4 from "@/assets/douga/byodoin.mp4";
 import hosshojiMp4 from "@/assets/douga/hosshoji.mp4";
 import rajomonMp4 from "@/assets/douga/rajomon.mp4";
+import suzakumonMp4 from "@/assets/douga/suzakumon.mp4";
 import toshodaijiMp4 from "@/assets/douga/toshodaiji.mp4";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
 import { IORI, MY_IORI, ioriOf, readIori, writeIori, type Iori } from "@/lib/miyako/iori";
@@ -2254,8 +2255,13 @@ function HogakuE({ ie, ieName, muki, saki, iku, yado, onPick }: { ie: Pt; ieName
   );
 }
 
-/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/ */
+/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/・suzakumon-3d/ */
 const DOUGA: Partial<Record<string, { src: string; label: string; note: string[] }>> = {
+  "heijo-suzakumon": {
+    src: suzakumonMp4,
+    label: "建ったころの平城宮の朱雀門。軒を見上げてから昇り、全体を見る",
+    note: ["映像は想像による復元。", "奈良文化財研究所の復原図をもとに作成。"],
+  },
   toshodaiji: {
     src: toshodaijiMp4,
     label: "建ったころの唐招提寺の金堂。本尊の前から引いて、全体を見る",
