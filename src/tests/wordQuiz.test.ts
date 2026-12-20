@@ -280,3 +280,11 @@ describe('buildWordQuiz（単語クイズの出題の組み立て）', () => {
     expect(ms).toBeLessThan(500);
   });
 });
+
+describe('現代語の引っかけ（data/modern_traps.json）', () => {
+  it('選択肢にそのまま出るので、（ ）の補足を付けない', () => {
+    const all = [...new Set((slimJson as unknown as { lemma: string }[]).map((w) => w.lemma))].flatMap((l) => trapsOf(l));
+    expect(all.length).toBeGreaterThan(90);
+    expect(all.filter((t) => /[（()）]/.test(t))).toEqual([]);
+  });
+});
