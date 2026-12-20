@@ -50,6 +50,7 @@ import type { Naka } from "@/lib/miyako/naka";
 import { SEIRYODEN } from "@/lib/miyako/seiryoden";
 import { KOKYU } from "@/lib/miyako/kokyu";
 import { SHISHINDEN } from "@/lib/miyako/shishinden";
+import rajomonMp4 from "@/assets/douga/rajomon.mp4";
 import toshodaijiMp4 from "@/assets/douga/toshodaiji.mp4";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
 import { HOGAKU, hogaku, kanshi, kyureki, tenichi, tomaru, tsukiNoNa } from "@/lib/miyako/koyomi";
@@ -2085,12 +2086,17 @@ function HogakuE({ ie, ieName, muki, saki, iku, yado, onPick }: { ie: Pt; ieName
   );
 }
 
-/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/toshodaiji-3d/ */
+/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/toshodaiji-3d/ と rajomon-3d/ */
 const DOUGA: Partial<Record<string, { src: string; label: string; note: string[] }>> = {
   toshodaiji: {
     src: toshodaijiMp4,
     label: "建ったころの唐招提寺の金堂。本尊の前から引いて、全体を見る",
     note: ["金堂は、鑑真が亡くなったあとに建った。", "映像は想像による復元。"],
+  },
+  rajomon: {
+    src: rajomonMp4,
+    label: "建ったころの羅城門。都の外から門へ近づいていく",
+    note: ["映像は想像による復元。", "大林組の想定図をもとに作成。"],
   },
 };
 /** 動画と一言。音は無い。終わったあとに押すともう一度。読めないときは onDame */
