@@ -18,6 +18,7 @@ import { readMyStage } from '@/lib/myStage';
 import { QUIZ_BACKGROUND_COLORS, useQuizBackground, useQuizBackgroundColor } from '@/lib/quizBackground';
 import { addAsk, askKey, buildCardMenu, isMenuEmpty, type CardAsk } from '@/lib/kobun/vocabCardChat';
 import { makeReturnTo, quizUrlWithReturn, wordCardBack } from '@/lib/returnTo';
+import { listSense, trapWord } from '@/lib/senseText';
 import { distinguishRows, ruleShowsMeaning } from '@/lib/kobun/vocabIndexList';
 import { DeciderTypeTag } from '@/components/kobun/DeciderTypeTag';
 import { FloatingBackButton, FLOATING_BACK_SPACE } from '@/components/FloatingBackButton';
@@ -154,7 +155,7 @@ export default function VocabCard() {
         const more = dedupeExamples(bank[s.qid] ?? []).filter((b) => jpKey(b.jp) !== shown);
         return {
           qid: s.qid,
-          label: s.senseNorm || stripBrackets(s.sense),
+          label: s.senseNorm ? listSense(s.senseNorm) : stripBrackets(s.sense),
           from: w?.from,
           ex,
           whyText: w?.why || s.decider?.rule,
@@ -231,7 +232,7 @@ export default function VocabCard() {
           <ChatRow {...meProps}>現代語はどこから</ChatRow>
           <ChatRow {...tProps} tone={trapTone}>
             <p>現代語の罠</p>
-            <p className="mt-0.5">⚠ {why?.trapWhy || `現代語「${trap.modern}」の罠 — ${trap.note}`}</p>
+            <p className="mt-0.5">⚠ {why?.trapWhy || `現代語「${trapWord(trap.modern)}」の罠 — ${trap.note}`}</p>
           </ChatRow>
         </>
       );

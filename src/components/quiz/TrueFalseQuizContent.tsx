@@ -3,7 +3,7 @@ import { Word } from '../../types';
 import ExampleDisplay from '../ExampleDisplay';
 import { MarkedSentence } from './MarkedSentence';
 import { WordInsightPanel, WordInsightStrip } from './WordInsightPanel';
-import { answerTone, stripSenseBrackets } from './writingVerdict';
+import { answerTone, senseLabel, stripSenseBrackets } from './writingVerdict';
 import { resolveTargetSpans } from '../../lib/targetMark';
 
 interface TrueFalseQuestion {
@@ -146,7 +146,7 @@ export function TrueFalseQuizContent({ question, onAnswer, nextButtonVisible, on
             <div className="p-3 bg-rw-paper border-2 border-rw-accent rounded-xl mb-3">
               <p className="text-xs font-black text-rw-accent tracking-wider mb-1">この例文での正しい意味</p>
               <p className="text-rw-ink font-black text-base">
-                {question.correctAnswer?.senseNorm || stripSenseBrackets(question.correctAnswer?.sense || '')}
+                {senseLabel(question.correctAnswer)}
               </p>
             </div>
             <WordInsightPanel word={question.correctAnswer} />

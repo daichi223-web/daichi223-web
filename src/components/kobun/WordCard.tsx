@@ -17,6 +17,7 @@ import { enrichGrammarInfo } from "@/lib/kobun/auxiliaryInfo";
 import { placeCard, type Placement } from "@/lib/kobun/wordCardLayout";
 import { grammarQuizTopicOf } from "@/lib/kobun/grammarQuizTopic";
 import { cardSenses } from "@/lib/kobun/wordCardSenses";
+import { listSense } from "@/lib/senseText";
 
 export interface WordCardAnchor {
   /** 語の枠（画面座標） */
@@ -264,7 +265,7 @@ export function WordCard({ token, analysis, anchor, pinned, touch, avoidBottom, 
             return (
               <li key={s.qid} className={`flex gap-2 rounded-md px-2.5 ${cur ? "font-black" : "text-rw-ink-soft"}`} style={cur ? CUR_SENSE : undefined}>
                 <span className="w-4 shrink-0 text-right">{i + 1}</span>
-                <span>{(s.senseNorm ?? s.sense ?? "").replace(/〔|〕/g, "")}</span>
+                <span>{listSense(s.senseNorm ?? s.sense ?? "").replace(/〔|〕/g, "")}</span>
               </li>
             );
           })}

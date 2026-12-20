@@ -1,5 +1,7 @@
 import { Word } from '../../types';
 import { dataParser } from '../../utils/dataParser';
+import { trapWord } from '../../lib/senseText';
+import { senseLabel } from './writingVerdict';
 
 // 答え合わせ後の「学びの瞬間」パネル (kobunQ v2 の増補データを表示)。
 // 単語帳の語・掲載順は不変のまま、1問の中身を濃くする:
@@ -7,11 +9,6 @@ import { dataParser } from '../../utils/dataParser';
 //   🔑 決め手     — どの語・呼応・文脈が今回の意味を決めたか
 //   ⚠ 現代語の罠 — 古今異義語の混同警告
 //   意味マップ    — 多義語は全意味の中での今回の位置を示す
-
-function stripBrackets(sense: string): string {
-  const m = sense.match(/〔\s*(.+?)\s*〕/);
-  return m ? m[1].trim() : sense.trim();
-}
 
 /** 正解直後用の1行ストリップ (テンポを崩さない最小の学び) */
 export function WordInsightStrip({ word }: { word: Word }) {
@@ -28,7 +25,7 @@ export function WordInsightStrip({ word }: { word: Word }) {
       )}
       {word.trap && (
         <span className="block mt-0.5 text-rw-primary font-bold">
-          ⚠ 現代語「{word.trap.modern}」と混同しない
+          ⚠ 現代語「{trapWord(word.trap.modern)}」と混同しない
         </span>
       )}
     </div>
@@ -61,7 +58,7 @@ export function PolysemyInsight({ meanings, className = '' }: { meanings: Word[]
                 className="shrink-0 font-black px-2 py-0.5 rounded-full text-[11px]"
                 style={{ background: 'var(--rw-accent)', color: 'var(--rw-paper)' }}
               >
-                {m.senseNorm || stripBrackets(m.sense)}
+                {senseLabel(m)}
               </span>
               <span className="text-rw-ink font-semibold">🔑 {m.decider!.clue}</span>
             </div>
@@ -73,7 +70,7 @@ export function PolysemyInsight({ meanings, className = '' }: { meanings: Word[]
           className="mt-2 text-[12px] leading-relaxed font-bold text-rw-primary rounded-lg px-2 py-1.5"
           style={{ background: 'var(--rw-primary-soft)' }}
         >
-          ⚠ 現代語「{trap.modern}」の罠 — {trap.note}
+          ⚠ 現代語「{trapWord(trap.modern)}」の罠 — {trap.note}
         </p>
       )}
     </div>
@@ -126,7 +123,7 @@ export function WordInsightPanel({ word, className = '' }: { word: Word; classNa
         >
           <span className="shrink-0 text-sm" aria-hidden>⚠</span>
           <p className="text-[12px] leading-relaxed text-rw-primary font-bold">
-            現代語「{word.trap.modern}」の罠 — {word.trap.note}
+            現代語「{trapWord(word.trap.modern)}」の罠 — {word.trap.note}
           </p>
         </div>
       )}
@@ -150,7 +147,7 @@ export function WordInsightPanel({ word, className = '' }: { word: Word; classNa
                   }
                 >
                   {current ? '● ' : ''}
-                  {s.senseNorm || stripBrackets(s.sense)}
+                  {senseLabel(s)}
                 </span>
               );
             })}

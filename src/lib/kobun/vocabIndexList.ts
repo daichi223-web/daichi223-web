@@ -9,6 +9,7 @@
  * DOM に触れない（描くのは pages/VocabHome.tsx・pages/VocabCard.tsx）。
  */
 import deciderTypesJson from '@/data/decider-types.json';
+import { listSense } from '@/lib/senseText';
 
 export type DistinguishSense = {
   qid: string;
@@ -33,7 +34,7 @@ export type DistinguishRow = { qid: string; label: string; rule: string; clue?: 
 
 /** 〔 〕 の中だけを取り出す（無ければそのまま） */
 export function senseLabel(s: { sense: string; senseNorm?: string }): string {
-  if (s.senseNorm) return s.senseNorm;
+  if (s.senseNorm) return listSense(s.senseNorm);
   const m = (s.sense || '').match(/〔\s*(.+?)\s*〕/);
   return (m ? m[1] : s.sense || '').trim();
 }

@@ -67,6 +67,7 @@
 | Claude Code | 町で見つける出来事と図鑑（2026-12-19、`540e8ab`）= 1件1行の表と出る条件 `src/lib/miyako/dekigoto.ts`、絵 `dekigotoArt.ts`、描く所と押す所 `scene.ts`、札と図鑑 `KyotoPage.tsx`。見つけた記録は端末の `kobun.kyoto.dekigoto`（**id は記録の鍵なので変えない**）。テスト `src/tests/dekigoto.test.ts`。解説は AI 作成で、ユーザーが12件を承認。残り48件の元 = `E:\A2A\_work\kobun-machi\episode.md` |
 | Claude Code | ホームの「アカウント」のリンク（2026-12-19、ユーザー指示）= ホームのいちばん下で「まちがい・要望を送る」の左に並べ、`/account` を開く（2026-12-20 ユーザー指示「左右で並べて」）。出すのは全ページ共通の `src/components/FeedbackLink.tsx` で、登録済みの人のホームが出ている間だけ `HomeReiwa.tsx` が印を立てる（`src/lib/homeAccountLink.ts`。クイズ中も URL は「/」なので URL では決めない）。お試し・未登録・ほかのページには出さない。目立つボタンにしない。画面の確かめ = `E:\A2A\_work\kobun-tsukaikata\check-account-link.mjs`。生徒向けの使い方のスライドも同じフォルダ（`build.py`・`build2.py`） |
 | Claude Code | 修行の道の絵（2026-12-20、ユーザー指示「出家の画面はもう少し整えたい」）= 山道の山を絵に（僧の肖像と4つの修行の絵は準備中でまだ出していない）。対応 `src/lib/shugyoArt.ts`、画面 `src/components/ranking/ShugyoParts.tsx`、原本と作り直し `assets-src/shugyo/{README.md,build.py}`、絵の有無の検査 `src/tests/shugyoArt.test.ts`。形は `docs/ranking-design.md` §7 |
+| Claude Code | 意味の文の（ ）（2026-12-20、教員の要望「（）が出るのはどうして？」→ユーザー指示「（）のあるものを全部見直して」）= 画面に出すときの形は `src/lib/senseText.ts` の1か所で決める（`optionSense`＝選択肢・`listSense`＝意味の一覧と正解の文・`trapWord`＝現代語の罠）。**データの senseNorm・trap.modern は変えない**（記述の判定と同義の照合が（ ）付きの文を使う）。**意味を出す画面を足すときは senseNorm をそのまま出さず、これを通す**（テスト `src/tests/senseText.test.ts`）。選択肢の（ ）は「逆接（〜けれども）」のような用語＋訳だけ。表現のクイズは台本の `build.py` の `nk` で外す。読解テスト（`public/reading-tests`）を直したら `npm run build:aux-index` も流す |
 
 **2026-10-16 ユーザー指示**：CODEX の担当範囲（ホーム・単語クイズ・SRS・文法道場・位階）も Claude Code が引き取る。上の CODEX の行は履歴として残す。
 

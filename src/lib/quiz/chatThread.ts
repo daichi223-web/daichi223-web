@@ -1,5 +1,6 @@
 import type { Word } from '../../types';
 import type { WritingJudgeResult } from '../writingJudge';
+import { listSense, trapWord } from '../senseText';
 import { selfJudgePrompt, senseLabel, stripSenseBrackets } from '../../components/quiz/writingVerdict';
 import { fillTemplate, pickVariant, type TeacherId, type TeacherLines, type TeacherVars } from '../teachers';
 import { TEACHER_LINES, NEUTRAL_LINES } from '../teacherLines';
@@ -104,7 +105,7 @@ export function auxShort(label: string): string {
  */
 export function optionLabel(w: Word, quizType: WordQuizKind): string {
   if (quizType === 'word-reverse' || quizType === 'blank-fill') return w.lemma || 'データなし';
-  if (w.senseNorm) return auxShort(w.senseNorm);
+  if (w.senseNorm) return auxShort(listSense(w.senseNorm));
   return stripSenseBrackets(w.sense || '') || 'データなし';
 }
 
@@ -149,7 +150,7 @@ function decideOutcome(input: ThreadInput): Outcome {
       return {
         verdict: 'near',
         lineKey: 'trap',
-        vars: { ...vars, 現代語: word.trap?.modern ?? input.userAnswer ?? '' },
+        vars: { ...vars, 現代語: (word.trap && trapWord(word.trap.modern)) ?? input.userAnswer ?? '' },
       };
     case 'wrong':
       return { verdict: 'ng', lineKey: 'wrong', vars };
@@ -238,7 +239,7 @@ export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdv
       lemma: word.lemma,
       core: word.senseCore,
       ...(miss && word.decider && !mapHasRule ? { decider: { clue: word.decider.clue, rule: word.decider.rule } } : {}),
-      ...(!miss && word.trap?.modern ? { trapModern: word.trap.modern } : {}),
+      ...(!miss && word.trap?.modern ? { trapModern: trapWord(word.trap.modern) } : {}),
     });
   }
 
@@ -248,7 +249,7 @@ export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdv
       side: 'teacher',
       kind: 'trap',
       lead: say('trapLead', outcome.vars),
-      modern: word.trap.modern,
+      modern: trapWord(word.trap.modern),
       ...(word.trap.note ? { note: word.trap.note } : {}),
     });
   }

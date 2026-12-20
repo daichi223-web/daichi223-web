@@ -237,13 +237,13 @@ describe('活用の崩れの修正（2026-11-11 05-katsuyo-bug の A〜G。誤�
   });
 });
 
-describe('dictionaryLabels（この語の意味を選ぶ：後ろの注記を外す）', () => {
+describe('dictionaryLabels（この語の意味を選ぶ：（ ）をなくす）', () => {
   const opts = (...qids: string[]) => qids.map((q) => Q.get(q)!);
-  it('注記は外し、前の（ ）と「〜ない」などの続きは残す', () => {
+  it('注記は外し、前の（ ）と「〜ない」などの続きは文に溶かす', () => {
     expect(dictionaryLabels(opts('27-2', '154-2', '158-2', '58-1'))).toEqual({
       '27-2': '言い尽くせない', '154-2': 'お見〜になる', '158-2': 'お思い〜になる', '58-1': 'あてにする',
     });
-    expect(dictionaryLabels(opts('41-2', '4-4', '292-2', '27-1'))).toEqual({});
+    expect(dictionaryLabels(opts('41-2', '4-4', '292-2', '27-1'))).toEqual({ '41-2': 'たいして〜ない', '4-4': '人から思われる', '292-2': '〜のとおりに' });
   });
   it('外すと同じ文字が並ぶときは外さない', () => {
     expect(dictionaryLabels(opts('157-1', '67-6', '27-2'))).toEqual({ '27-2': '言い尽くせない' });

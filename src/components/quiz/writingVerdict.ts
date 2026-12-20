@@ -1,9 +1,10 @@
 import type { Word } from '../../types';
 import { describeNorm, type WritingJudgeResult } from '../../lib/writingJudge';
+import { listSense } from '../../lib/senseText';
 
 /** 意味の表示名（辞書形があればそれ、なければ穴埋め断片の中身） */
 export const senseLabel = (w: Word): string => {
-  if (w.senseNorm) return w.senseNorm;
+  if (w.senseNorm) return listSense(w.senseNorm);
   const m = w.sense.match(/〔\s*(.+?)\s*〕/);
   return m ? m[1].trim() : w.sense;
 };
@@ -47,7 +48,7 @@ export function writingHeadline(result: WritingJudgeResult): { mark: string; tex
 /** 選択肢・意味ボタンに出す意味。外側の 〔 〕 と前後の空白だけを外す（中身は活用形のまま。データは変えない） */
 export const stripSenseBrackets = (sense: string): string => {
   const raw = sense ?? '';
-  const stripped = raw.replace(/〔\s*([^〔〕]*?)\s*〕/g, '$1').trim();
+  const stripped = raw.replace(/〔\s*([^〔〕]*?)\s*〕/g, '$1').trim().replace(/^（([^（）]*)）(?=.)/, '$1'); // 「（人から）思われ」は文に溶かす
   return stripped || raw.trim();
 };
 

@@ -8,6 +8,7 @@
  *
  * 現代語の活用だけを扱う（形容詞・形容動詞・動詞の主な形）。純粋関数。
  */
+import { listSense, optionSense, unwrapLead } from '../senseText';
 
 /** renyoDe = 文を続ける連用形（中止法）: 形容動詞「退屈で」・形容詞「寂しく」・動詞「〜し／〜き」 */
 /** meirei = 命令形（〜ろ・五段は〜え段）、meireiYo = 文語調の命令（〜よ・〜せよ）、te = て形（〜て・〜で） */
@@ -146,22 +147,17 @@ export function baseForm(senseNorm: string | undefined, pos?: string): { prefix:
   return core ? { prefix, core } : null;
 }
 
-// 後ろの（ ）を外すと意味が分からなくなるもの（しるし「〜もしるく（そのとおりに）」は（ ）の中が訳）
-const KEEP_NOTE: readonly string[] = ['292-2'];
-
 /**
- * 「この語の意味を選ぶ」の選択肢の文字：辞書の形から、後ろの注記（本動詞・四段・「言ふもおろかなり」など）を外す
- * （2026-12-20 教員の指摘「選択肢の（）はどういうこと？」。「例文から意味を選ぶ」は前から外している）。
- * 「まったく（〜ない）」のように訳の続きを示すものと、外すと同じ文字が並ぶものは残す。戻り値は文字が変わる qid だけ。
+ * 「この語の意味を選ぶ」の選択肢の文字：辞書の形から（ ）をなくした形（lib/senseText）。
+ * 外すと同じ文字が並ぶときだけ、文法の名前（本動詞・四段 など）を残す。戻り値は文字が変わる qid だけ。
  */
 export function dictionaryLabels(options: OptionWord[]): Record<string, string> {
-  const bare = options.map((o) => {
-    const norm = o.senseNorm ?? '';
-    return (KEEP_NOTE.includes(o.qid) ? norm : norm.replace(/[（(](?![〜～])[^（）()]*[）)]$/, '').trim()) || norm;
-  });
+  const bare = options.map((o) => optionSense(o.senseNorm ?? ''));
   const out: Record<string, string> = {};
   options.forEach((o, i) => {
-    if (bare[i] !== (o.senseNorm ?? '') && bare.filter((b) => b === bare[i]).length === 1) out[o.qid] = bare[i];
+    const norm = o.senseNorm ?? '';
+    const label = bare.filter((b) => b === bare[i]).length === 1 ? bare[i] : listSense(norm);
+    if (label !== norm) out[o.qid] = label;
   });
   return out;
 }
@@ -277,7 +273,7 @@ export type OptionWord = { qid: string; sense?: string; senseNorm?: string; pos?
 /**
  * 例文に合わせた選択肢の文字。戻り値は qid → 文字（決められない qid は入れない＝呼び出し側の既定の文字）。
  *   正解: 例文の訳の穴の言葉
- *   誤答: 正解と同じ活用形にした辞書の形（前の（ ）は残す）。重なる文字になるものは入れない
+ *   誤答: 正解と同じ活用形にした辞書の形（前の（ ）は文に溶かす）。重なる文字になるものは入れない
  */
 export function exampleFittedLabels(
   options: OptionWord[],
@@ -300,7 +296,7 @@ export function exampleFittedLabels(
     // 誤答の見出し語が活用しない品詞（副詞・名詞 など）と分かっているときは辞書の形のまま
     const c = (form && !isFixedPos(o.pos) && !isAdverbialAdj(b.core, o.pos) && !(o.pos === MIXED_POS && b.core.includes('、')) && classify(b.core) ? conjugate(b.core, form) : null) ?? b.core;
     // 正解（訳の言葉）に「〜」が無ければ誤答からも外す（「てい」に「〜てい」を並べない）
-    const label = b.prefix + (/^[〜～]/.test(blank) ? c : c.replace(/^[〜～]/, ''));
+    const label = unwrapLead(b.prefix) + (/^[〜～]/.test(blank) ? c : c.replace(/^[〜～]/, ''));
     if (used.has(label)) continue;
     used.add(label);
     out[o.qid] = label;

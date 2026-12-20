@@ -8,6 +8,7 @@ import { TEACHER_LINES as LINES } from '../lib/teacherLines';
 import { senseLabel, selfJudgePrompt, stripSenseBrackets } from '../components/quiz/writingVerdict';
 import type { Word } from '../types';
 import type { WritingJudgeResult, WritingVerdict } from '../lib/writingJudge';
+import { listSense, trapWord } from '../lib/senseText';
 import slimJson from '../data/kobunQ.v2.slim.json';
 
 // 実データ（kobunQ.v2.slim）
@@ -100,9 +101,9 @@ describe('optionLabel（自分の吹き出し・正解に出す文字）', () =>
   it('word-reverse / blank-fill は見出し語、それ以外は辞書の形（senseNorm）', () => {
     expect(optionLabel(HAZUKASHI, 'word-reverse')).toBe('はづかし');
     expect(optionLabel(HAZUKASHI, 'blank-fill')).toBe('はづかし');
-    expect(optionLabel(HAZUKASHI, 'word-meaning')).toBe(HAZUKASHI.senseNorm);
-    expect(optionLabel(HAZUKASHI, 'sentence-meaning')).toBe(HAZUKASHI.senseNorm);
-    expect(optionLabel(HAZUKASHI, 'meaning-writing')).toBe(HAZUKASHI.senseNorm);
+    expect(optionLabel(HAZUKASHI, 'word-meaning')).toBe('こちらが気後れするほど立派だ');
+    expect(optionLabel(HAZUKASHI, 'sentence-meaning')).toBe('こちらが気後れするほど立派だ');
+    expect(optionLabel(HAZUKASHI, 'meaning-writing')).toBe('こちらが気後れするほど立派だ');
   });
 
   it('senseNorm が無いもの（罠の疑似選択肢など）は 〔 〕 を外した断片', () => {
@@ -112,7 +113,7 @@ describe('optionLabel（自分の吹き出し・正解に出す文字）', () =>
 
   it('実データ全語で、意味の選択肢は辞書の形・見出し語の選択肢は見出し語', () => {
     for (const w of slim) {
-      expect(optionLabel(w, 'word-meaning')).toBe(w.senseNorm ? auxShort(w.senseNorm) : stripSenseBrackets(w.sense));
+      expect(optionLabel(w, 'word-meaning')).toBe(w.senseNorm ? auxShort(listSense(w.senseNorm)) : stripSenseBrackets(w.sense));
       expect(optionLabel(w, 'blank-fill')).toBe(w.lemma);
     }
   });
@@ -448,7 +449,7 @@ describe('buildThread 共通', () => {
     });
     expect(kinds(bubbles)).toEqual(['answer', 'verdict', 'core', 'trap', 'example', 'senses']);
     expect(find(bubbles, 'core')!.decider).toEqual(word.decider);
-    expect(find(bubbles, 'trap')!.modern).toBe(word.trap!.modern);
+    expect(find(bubbles, 'trap')!.modern).toBe(trapWord(word.trap!.modern));
     expect(find(bubbles, 'senses')!.items.filter((s) => s.current)).toHaveLength(1);
     // 先生が言う正解は辞書の形（senseNorm「気づく」）。訳の穴の断片「気づい」ではない
     expect(find(bubbles, 'verdict')!.text).toContain(senseLabel(word));

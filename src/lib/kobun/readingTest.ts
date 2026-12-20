@@ -21,6 +21,7 @@ import { cardSenses, sensesOf } from "@/lib/kobun/wordCardSenses";
 import { AUX_TABLE, GENERAL_MEANINGS, normalizeAuxMeaning, auxEntryOf, type AuxEntry } from "@/lib/kobun/auxTable";
 import { canUseAsDistractor, indexByLemma, isSameMeaning } from "@/lib/senseEquivalence";
 import { senseLabel } from "@/components/quiz/writingVerdict";
+import { listSense, optionSense, trapWord } from "@/lib/senseText";
 import { auxShort, type ChatBubble } from "@/lib/quiz/chatThread";
 import { splitSentences } from "@/lib/splitSentences";
 import { fillTemplate, pickVariant, type TeacherId, type TeacherLines } from "@/lib/teachers";
@@ -202,7 +203,7 @@ function vocabCandidate(f: Flat, dec: TokenDecider | undefined, textId: string):
   const { byQid, byLemma, byPos } = qIndex();
   const correct = byQid.get(senses[curIdx].qid);
   if (!correct?.sense) return null;
-  const correctLabel = vocabChoiceLabel(correct);
+  const correctLabel = optionSense(vocabChoiceLabel(correct)); // 選択肢には文法の名前の（ ）も付けない
   const seed = `${textId}:${t.id}`;
   return {
     kind: "vocab",
@@ -218,7 +219,7 @@ function vocabCandidate(f: Flat, dec: TokenDecider | undefined, textId: string):
       const tryAdd = (c: QWord | undefined) => {
         if (!c?.sense || picked.length >= 3) return;
         if (!canUseAsDistractor(c, correct, picked, "sense", byLemma)) return;
-        const l = vocabChoiceLabel(c);
+        const l = optionSense(vocabChoiceLabel(c));
         if (!l || labels.has(l)) return;
         labels.add(l);
         picked.push(c);
@@ -231,7 +232,7 @@ function vocabCandidate(f: Flat, dec: TokenDecider | undefined, textId: string):
         tryAdd(c);
       }
       if (picked.length < 2) return null;
-      const { choices, answerIndex } = shuffleChoices(correctLabel, picked.map(vocabChoiceLabel), seed);
+      const { choices, answerIndex } = shuffleChoices(correctLabel, picked.map((c) => optionSense(vocabChoiceLabel(c))), seed);
       return {
         prompt: `傍線部${circled(no)}「${trimPunct(t.text)}」の意味として最も適当なものを選べ。`,
         choices,
@@ -648,7 +649,7 @@ export function readingThread(
       lead: fillTemplate(pickVariant(lines.coreLead, `read:${q.no}:coreLead`), { 語: q.lemma, 正解: correct }),
       lemma: q.lemma,
       core: ex.core,
-      trapModern: ex.trap?.modern,
+      trapModern: ex.trap && trapWord(ex.trap.modern),
     });
   } else if (ex.core) {
     bubbles.push({ side: "teacher", kind: "text", text: ex.core });
@@ -659,7 +660,7 @@ export function readingThread(
   if (q.kind === "vocab" && q.lemma && q.qid) {
     const items = sensesOf(q.lemma).map((s) => {
       const w = kobunWordByQid(s.qid);
-      return { label: w ? vocabChoiceLabel(w) : s.senseNorm ?? s.sense ?? "", current: s.qid === q.qid || (!!w && !!kobunWordByQid(q.qid!) && isSameMeaning(w, kobunWordByQid(q.qid!)!)) };
+      return { label: w ? vocabChoiceLabel(w) : listSense(s.senseNorm ?? s.sense ?? ""), current: s.qid === q.qid || (!!w && !!kobunWordByQid(q.qid!) && isSameMeaning(w, kobunWordByQid(q.qid!)!)) };
     });
     if (items.length >= 2) bubbles.push({ side: "teacher", kind: "senses", items });
   }
