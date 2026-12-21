@@ -91,15 +91,19 @@ export function WordQuizContent({
   const [showExample, setShowExample] = useState(contextRequired || !!review);
   const [showModernTranslation, setShowModernTranslation] = useState(false);
 
-  // Reset state when question changes
-  // （親はもう問題ごとに unmount しないので、同じ qid で作り直された回でも残らないよう question の同一性でも走らせる）
-  React.useEffect(() => {
+  // 問題が変わったら答えの状態を戻す。
+  // （親はもう問題ごとに unmount しないので、同じ qid で作り直された回でも残らないよう question の同一性で見る）
+  // useEffect で戻すと、描いたあとに戻るので、次の問題が「答えた状態」で1コマ描かれ、
+  // 次の問題の正解が緑の○で一瞬光っていた（2026-12-21 生徒の報告）。描く前に戻す。
+  const [shownFor, setShownFor] = useState({ question, review });
+  if (shownFor.question !== question || shownFor.review !== review) {
+    setShownFor({ question, review });
     setAnsweredCorrectly(review?.isCorrect ?? null);
     setSelectedOption(review?.selected ?? null);
     setUserAnswer(review?.userAnswer ?? '');
     setShowExample(contextRequired || !!review);
     setShowModernTranslation(false);
-  }, [question, question.correct.qid, contextRequired, review]);
+  }
 
   // 記述は読み（かな）と教員の判断でも照合する。答える前に裏で用意しておく
   React.useEffect(() => {

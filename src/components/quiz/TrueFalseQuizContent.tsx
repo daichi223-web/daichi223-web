@@ -29,12 +29,15 @@ export function TrueFalseQuizContent({ question, onAnswer, nextButtonVisible, on
   const [answeredCorrectly, setAnsweredCorrectly] = useState<boolean | null>(null);
   const [selectedAnswer, setSelectedAnswer] = useState<boolean | null>(null);
 
-  // Reset state when question changes
-  React.useEffect(() => {
+  // 問題が変わったら答えの状態を戻す。描く前に戻す（useEffect だと次の問題の正解が1コマ光る。WordQuizContent と同じ。2026-12-21）
+  const questionKey = `${question.example}\u0000${question.meaning}`;
+  const [shownKey, setShownKey] = useState(questionKey);
+  if (shownKey !== questionKey) {
+    setShownKey(questionKey);
     setAnswered(false);
     setAnsweredCorrectly(null);
     setSelectedAnswer(null);
-  }, [question.example, question.meaning]);
+  }
 
   // 正解時に自動遷移。核イメージがある語は1行だけ「学びの瞬間」を見せてから進む。
   React.useEffect(() => {

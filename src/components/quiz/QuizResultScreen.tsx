@@ -90,7 +90,8 @@ export function QuizResultScreen({
                 animationDuration: `${4 + Math.random() * 2}s`
               }}
             >
-              🍂
+              {/* 銀杏の葉の絵（絵文字に銀杏が無いので Canva で作った。原本 assets-src/ginkgo/。2026-12-21 生徒の要望） */}
+              <img src="/effects/ginkgo-leaf.webp" alt="" width={36} height={36} draggable={false} />
             </div>
           ))}
           <style>{`
@@ -106,8 +107,12 @@ export function QuizResultScreen({
             .ginkgo-leaf {
               position: absolute;
               top: -50px;
-              font-size: 2rem;
               animation: fall linear infinite;
+            }
+            .ginkgo-leaf img {
+              display: block;
+              width: 2.25rem;
+              height: 2.25rem;
             }
             @keyframes fall {
               0% {
@@ -204,7 +209,7 @@ export function QuizResultScreen({
                     <p className="text-lg font-black text-rw-accent mb-1">パーフェクト！</p>
                     <p className="text-sm text-rw-ink-soft">すべて正解です！素晴らしい！</p>
                     {showGinkgoAnimation && (
-                      <p className="text-xs text-rw-pop mt-1">🍂 銀杏の葉が舞っています 🍂</p>
+                      <p className="text-xs text-rw-pop mt-1">銀杏の葉が舞っています</p>
                     )}
                   </>
                 )}
