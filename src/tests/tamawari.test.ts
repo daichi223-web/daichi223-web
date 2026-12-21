@@ -1,7 +1,15 @@
+import { readdirSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  DAYS_STEPS,
   FIELD_ITEMS,
+  GRAMMAR_CLEAR_STEPS,
+  TAMAWARI_GROUPS,
+  TOTAL_CORRECT_STEPS,
+  grantProgressItems,
+  reachedItems,
   STREAK_STEPS,
+  TAMAWARI_ART,
   TAMAWARI_ITEMS,
   grammarFieldItems,
   grantTamawari,
@@ -27,13 +35,31 @@ beforeEach(() => {
 const DAY = new Date(2026, 11, 21, 9);
 
 describe("賜り物の表", () => {
-  it("10点。id は重ならず、連続正解・分野・王の物がすべて表にある", () => {
-    expect(TAMAWARI_ITEMS).toHaveLength(10);
+  it("30点（賜り物10・竹取の五つの宝5・作中の物15）。id は重ならず、どの物にも条件がちょうど1つある", () => {
+    expect(TAMAWARI_ITEMS).toHaveLength(30);
     const ids = TAMAWARI_ITEMS.map((t) => t.id);
-    expect(new Set(ids).size).toBe(10);
-    const used: TamawariId[] = [...STREAK_STEPS.map((s) => s.id), ...Object.values(FIELD_ITEMS), "roku-onzo", "onshi-onzo"];
-    expect(new Set(used).size).toBe(10);
+    expect(new Set(ids).size).toBe(30);
+    const count = (g: string) => TAMAWARI_ITEMS.filter((t) => t.group === g).length;
+    expect(TAMAWARI_GROUPS.map((g) => count(g.id))).toEqual([10, 5, 15]);
+    const used: TamawariId[] = [
+      ...STREAK_STEPS.map((s) => s.id),
+      ...Object.values(FIELD_ITEMS),
+      "roku-onzo",
+      "onshi-onzo",
+      ...TOTAL_CORRECT_STEPS.map((s) => s.id),
+      ...GRAMMAR_CLEAR_STEPS.map((s) => s.id),
+      ...DAYS_STEPS.map((s) => s.id),
+    ];
+    expect(used).toHaveLength(30);
+    expect(new Set(used).size).toBe(30);
     for (const id of used) expect(ids).toContain(id);
+  });
+
+  it("段の数は小さい順", () => {
+    for (const steps of [STREAK_STEPS, TOTAL_CORRECT_STEPS, GRAMMAR_CLEAR_STEPS, DAYS_STEPS]) {
+      const ns = steps.map((s) => s.n);
+      expect([...ns].sort((a, b) => a - b)).toEqual(ns);
+    }
   });
 });
 
@@ -92,5 +118,28 @@ describe("文法の分野（grammarFieldItems）", () => {
     const clear = new Set(["a1", "c1"]);
     expect(grammarFieldItems(topics, (id) => cat[id], has, (id) => clear.has(id))).toEqual(["suzuribako", "takimono"]);
     expect(grammarFieldItems(topics, (id) => cat[id], () => true, (id) => clear.has(id))).toEqual(["takimono"]);
+  });
+});
+
+describe("これまでの正解数・続けて学んだ日数（grantProgressItems）", () => {
+  it("届いた段の物をすべて。前の段も取りこぼさない", () => {
+    expect(reachedItems(TOTAL_CORRECT_STEPS, 99)).toEqual([]);
+    expect(reachedItems(TOTAL_CORRECT_STEPS, 600)).toEqual(["yasumasa-fue", "atsukane-hichiriki", "ougi-no-hone"]);
+    expect(grantProgressItems({ totalCorrect: 300, longestDays: 7 }, DAY)).toEqual([
+      "yasumasa-fue",
+      "atsukane-hichiriki",
+      "suzume-fuseko",
+      "michitsuna-taka",
+    ]);
+    expect(grantProgressItems({ totalCorrect: 300, longestDays: 7 }, DAY)).toEqual([]);
+  });
+});
+
+describe("絵（TAMAWARI_ART）", () => {
+  it("public/tamawari の webp と、絵のある物の表がちょうど同じ", () => {
+    const files = readdirSync("public/tamawari").filter((f) => f.endsWith(".webp")).map((f) => f.replace(/\.webp$/, "")).sort();
+    expect(files).toEqual([...TAMAWARI_ART].sort());
+    const ids = new Set(TAMAWARI_ITEMS.map((t) => t.id));
+    for (const id of TAMAWARI_ART) expect(ids.has(id)).toBe(true);
   });
 });

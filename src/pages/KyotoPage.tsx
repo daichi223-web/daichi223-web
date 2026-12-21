@@ -1698,7 +1698,7 @@ function HomeCard({
 }) {
   return (
     <section
-      className="rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
+      className="max-h-[74vh] overflow-y-auto overscroll-contain rounded-xl border border-rw-rule bg-rw-paper px-3.5 py-3 shadow-lg"
       style={{ borderTop: `3px solid ${MATSU}` }}
       data-testid="kyoto-home"
       aria-live="polite"

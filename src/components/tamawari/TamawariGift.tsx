@@ -1,6 +1,6 @@
 /**
  * 賜り物を賜ったときの札（lib/tamawari）。単語クイズの答え合わせの下・結果画面・文法道場の一覧で出す。
- * 絵（public/tamawari/<id>.webp。Codex の依頼19）が無い・読めないときは、物の1字を丸に入れて出す。
+ * 絵（public/tamawari/<id>.webp。Codex の依頼19・20）が無い・読めないときは、物の1字を丸に入れて出す。
  */
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -10,7 +10,8 @@ import { tamawariImage, tamawariItem, type TamawariId } from "@/lib/tamawari";
 export function TamawariPicture({ id, size }: { id: TamawariId; size: number }) {
   const [broken, setBroken] = useState(false);
   const item = tamawariItem(id);
-  if (broken) {
+  const src = tamawariImage(id);
+  if (broken || !src) {
     return (
       <span
         aria-hidden
@@ -29,7 +30,7 @@ export function TamawariPicture({ id, size }: { id: TamawariId; size: number }) 
   }
   return (
     <img
-      src={tamawariImage(id)}
+      src={src}
       alt=""
       width={size}
       height={size}

@@ -2,8 +2,9 @@
  * 単語クイズ・多義語クイズの結果画面（2026-11-16 に src/App.tsx から切り出した。見た目と文言はそのまま）。
  * 状態は持たない。何が起きるかは親（App）が決め、ここは表示とボタンだけ。
  */
-import { useEffect, type ReactNode } from 'react';
-import { grantTamawari, type TamawariId } from '@/lib/tamawari';
+import { useEffect, useState, type ReactNode } from 'react';
+import { grantProgressItems, grantTamawari, type TamawariId } from '@/lib/tamawari';
+import { readStreak } from '@/lib/streak';
 import { TamawariGift } from '@/components/tamawari/TamawariGift';
 import { returnLabels } from '@/lib/returnTo';
 import { nextRangeLabel } from '@/lib/quiz/nextRange';
@@ -82,6 +83,14 @@ export function QuizResultScreen({
   useEffect(() => {
     if (giftId) grantTamawari([giftId]);
   }, [giftId]);
+
+  // 作中の物：これまでの正解数（累計が届いてから）と、続けて学んだ最長の日数（lib/tamawari の grantProgressItems）
+  const [progressGifts, setProgressGifts] = useState<TamawariId[]>([]);
+  const totalCorrect = cumulativeStats.totalCorrect;
+  useEffect(() => {
+    const got = grantProgressItems({ totalCorrect, longestDays: readStreak().longest });
+    if (got.length > 0) setProgressGifts((prev) => [...prev, ...got.filter((id) => !prev.includes(id))]);
+  }, [totalCorrect]);
 
   return (
     <div className="bg-rw-bg min-h-dvh relative overflow-hidden">
@@ -162,6 +171,9 @@ export function QuizResultScreen({
                 <p className="text-rw-ink-soft text-sm mb-5">お疲れ様でした。</p>
               </>
             )}
+
+            {/* 作中の物（これまでの正解数・続けて学んだ日数） */}
+            {progressGifts.length > 0 && <div className="mb-5"><TamawariGift ids={progressGifts} /></div>}
 
             {/* Perfect Score Celebration */}
             {isPerfectScore && (
