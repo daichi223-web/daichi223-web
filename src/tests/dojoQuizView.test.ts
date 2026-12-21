@@ -170,7 +170,8 @@ describe("範囲のシート", () => {
     const [g] = sheetGroups("field", DOJO_RANGE_TOPICS, YOGEN);
     expect(g.heading).toBeUndefined();
     expect(g.blocks.map((b) => b.label)).toEqual(["用言", "助動詞", "助詞", "敬語", "識別"]);
-    expect(g.blocks.map((b) => b.mark)).toEqual(["12", "16", "5", "4", "7"]);
+    // 助動詞は 2026-12-21 に「き」（jodoshi-ki）を足して 17
+    expect(g.blocks.map((b) => b.mark)).toEqual(["12", "17", "5", "4", "7"]);
     expect(g.blocks.map((b) => b.current)).toEqual([true, false, false, false, false]);
     // 区切りの範囲は端末に書ける形で、幅は分野
     for (const b of g.blocks) {
