@@ -23,7 +23,7 @@ import usageAreas from "./_teacher_usageAreas.js";
 import usageStumbles from "./_teacher_usageStumbles.js";
 import usageWritingAnswers from "./_teacher_usageWritingAnswers.js";
 import { listFeedback, setFeedbackStatus } from "./_teacher_feedback.js";
-import { listRankingMembers, setRankingHidden } from "./_teacher_ranking.js";
+import { listRankingMembers, setRankingHidden, resetRankingNickname } from "./_teacher_ranking.js";
 import { listStaff, createStaffInvite, revokeStaffInvite, setStaffActive, staffMe, acceptStaffInvite } from "./_teacher_staff.js";
 import { isSchoolCall } from "./_staffAccess.js";
 import { guestLogin, guestCheck, getGuestAccess, setGuestAccess } from "./_guest.js";
@@ -54,6 +54,7 @@ const ROUTES: Record<string, Handler> = {
   // ランキング（出世争い）の参加者の一覧と、先生による非表示。api/_teacher_ranking.ts
   listRankingMembers,
   setRankingHidden,
+  resetRankingNickname,
   // お試し（ゲスト）のパスワード。guestLogin・guestCheck は認証不要、残り2つは教員のみ（api/_guest.ts）
   guestLogin,
   guestCheck,
@@ -78,6 +79,7 @@ export const SCHOOL_ACTIONS: ReadonlySet<string> = new Set([
   "usageWritingAnswers",
   "listRankingMembers",
   "setRankingHidden",
+  "resetRankingNickname",
   "getQuizRange",
   "setQuizRange",
   "listHomeworks",

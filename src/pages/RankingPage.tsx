@@ -181,7 +181,23 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
 
   return (
     <>
-      {!me.named && !me.hiddenByTeacher && (
+      {!me.named && me.nicknameReset && (
+        <div className="mb-3 rounded-xl border-2 px-3 py-2.5 bg-rw-paper" style={{ borderColor: 'var(--rw-ng)' }} role="status">
+          <p className="text-[12.5px] leading-relaxed text-rw-ink">
+            <span className="font-bold">先生があなたのニックネームを外しました。</span>
+            {!me.hiddenByTeacher && (
+              <>
+                いまは「<span className="font-bold">{me.nickname}</span>」で出ています。
+              </>
+            )}
+            みんなが見て困らない、ほかの名前を入れ直せます。
+          </p>
+          <button type="button" onClick={openSettings} className="mt-1.5 text-[12px] font-bold px-3 py-1 rounded-full border-2" style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}>
+            ニックネームを入れ直す
+          </button>
+        </div>
+      )}
+      {!me.named && !me.nicknameReset && !me.hiddenByTeacher && (
         <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2.5">
           <p className="text-[12px] leading-relaxed text-rw-ink">
             登録した生徒は全員が匿名で並んでいます。いまのあなたは「<span className="font-bold">{me.nickname}</span>」です。ニックネームを入れると、名前を出して参加できます。
@@ -193,7 +209,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       )}
       {me.hiddenByTeacher && (
         <div className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2 text-[11.5px] leading-relaxed text-rw-ink-soft">
-          先生があなたのニックネームを表示しないようにしています。ほかの人の画面には出ていません。
+          {me.nicknameReset && !me.named ? '先生が、あなたをほかの人の画面に出さないようにしています。' : '先生があなたのニックネームを表示しないようにしています。ほかの人の画面には出ていません。'}
         </div>
       )}
 
@@ -227,7 +243,8 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       {tab === 'stage' && <Jimoku people={winPeople} weekStart={board.weekStart} />}
       {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} />}
 
-      <Settings me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
+      {/* 名前が外された・入れ直したときは入力欄を作り直す（前に読んだ板の名前が欄に残らないように） */}
+      <Settings key={`${me.named}|${!!me.nicknameReset}`} me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
       <GradeUpNote />
     </>
   );
@@ -836,7 +853,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
                 {me.named ? '変える' : '決める'}
               </button>
             </div>
-            <p className="mt-1 text-[10.5px] text-rw-ink-soft">本名や、誰か分かる名前は使わないでください。先生は、ふさわしくないニックネームを表示しないようにできます。</p>
+            <p className="mt-1 text-[10.5px] text-rw-ink-soft">本名や、誰か分かる名前は使わないでください。先生は、ふさわしくないニックネームを外したり、表示しないようにしたりできます。</p>
             {me.named && (
               <button type="button" disabled={busy} onClick={() => void save(null)} className="mt-1.5 text-[11px] font-bold text-rw-ink-soft underline disabled:opacity-50">
                 ニックネームを消して、匿名に戻す

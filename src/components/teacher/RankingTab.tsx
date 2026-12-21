@@ -22,6 +22,8 @@ type Row = {
   score: number;
   visible: boolean;
   hiddenByTeacher: boolean;
+  /** 先生がニックネームを外した時刻（本人が入れ直すまで） */
+  nicknameResetAt?: string | null;
   /** 修行の進み（出家した生徒の端末が送る。まだ届いていなければ null） */
   shugyo?: GyoSaved | null;
   shugyoAt?: string | null;
@@ -32,6 +34,21 @@ type CallAPI = (path: string, body?: unknown) => Promise<any>;
 
 /** 生徒の画面に出ている名前（ニックネームが無ければ「匿名 N」） */
 const shownName = (r: Row) => r.nickname ?? `匿名 ${r.anonNo ?? "?"}`;
+/** API の失敗の文（callAPI は返事の本文をそのまま投げるので、{"error":"…"} の中身を取り出す） */
+const apiMessage = (e: unknown): string => {
+  const raw = e instanceof Error ? e.message : String(e);
+  try {
+    const j = JSON.parse(raw) as { error?: unknown };
+    return typeof j.error === "string" ? j.error : raw;
+  } catch {
+    return raw;
+  }
+};
+/** 外した日（JST の 月/日） */
+const resetDay = (iso: string) => {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600 * 1000);
+  return Number.isNaN(d.getTime()) ? "" : `${d.getUTCMonth() + 1}/${d.getUTCDate()}`;
+};
 /** 本人が出家した（先生の非表示とは別） */
 const isShukke = (r: Row) => !r.visible;
 
@@ -90,6 +107,23 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
     }
   };
 
+  const resetNickname = async (r: Row) => {
+    if (!r.nickname) return;
+    if (!confirm(`${who(r)} のニックネーム「${r.nickname}」を外して、匿名に戻しますか？\n\n・この生徒は「匿名 ${r.anonNo ?? "?"}」になります（一覧には残ります）。\n・本人の画面に、先生がニックネームを外したことと、ほかの名前を入れ直せることが出ます。\n・本人は、同じ名前を入れ直せません。\n・この操作は取り消せません。`)) return;
+    setBusy(r.pid);
+    setErr(null);
+    try {
+      await callAPI("/api/teacher", { action: "resetRankingNickname", pid: r.pid, nickname: r.nickname });
+      await load();
+    } catch (e) {
+      setErr(apiMessage(e));
+      // 本人が名前を変えていたときなどに、いまの一覧を出し直す
+      void load();
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const shown = useMemo(() => {
     const k = q.trim().toLowerCase();
     const { match } = FILTERS.find((f) => f.value === filter)!;
@@ -99,13 +133,14 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
   return (
     <div className="bg-white rounded-lg shadow p-4">
       <h2 className="text-lg font-bold text-slate-800 mb-1">みんなの頑張り</h2>
-      <p className="text-sm text-slate-600">登録した生徒の全員です。ふさわしくないニックネームは「非表示にする」で、ほかの生徒の画面から外せます。</p>
+      <p className="text-sm text-slate-600">登録した生徒の全員です。ふさわしくないニックネームは「匿名に戻す」で外せます（本人に、ほかの名前を入れ直す案内が出ます）。くり返すときは「非表示にする」で、ほかの生徒の画面から外せます。</p>
       <details className="mb-3 text-xs leading-relaxed text-slate-500">
         <summary className="cursor-pointer py-1 font-medium">くわしい説明</summary>
         <p>
           今週・今月・累計の正解数と出世争いに、全員が「匿名 N」で並びます。ニックネームを入れた生徒は、その名前で並びます。生徒どうしに見えるのは、名前・位・点数・正解数だけです。
         </p>
-        <p className="mt-1">非表示にしても、本人の画面には残り、外されたことが出ます。</p>
+        <p className="mt-1">「匿名に戻す」は、ニックネームだけを外します。生徒は「匿名 N」として一覧に残り、本人はほかの名前を入れ直せます。外した名前と同じ名前（かな・カナ・記号のちがいを含む）は、本人は入れ直せません。字を足した名前や言い換えは通るので、くり返すときは「非表示にする」を使ってください。外した名前は画面に残らず、取り消しもできません。</p>
+        <p className="mt-1">「非表示にする」は、その生徒を、ほかの生徒の画面の一覧から外します。何度もふさわしくない名前を入れる生徒に使います。非表示にしても、本人の画面には残り、外されたことが出ます。</p>
         <p className="mt-1">「出家」は、生徒が自分でみんなの頑張りから外れ、修行の段を進んでいる人です。還俗（みんなの頑張りに戻る）は、本人が自分の画面で行います。</p>
       </details>
 
@@ -175,9 +210,19 @@ export default function RankingTab({ callAPI }: { callAPI: CallAPI }) {
                   <td className="py-1.5 pr-3 whitespace-nowrap text-xs">
                     {isShukke(r) && <span className="block text-purple-700">出家</span>}
                     {r.hiddenByTeacher && <span className="block text-amber-700">先生が非表示</span>}
+                    {!r.nickname && r.nicknameResetAt && <span className="block text-amber-700">匿名に戻した（{resetDay(r.nicknameResetAt)}）</span>}
                     {r.visible && !r.hiddenByTeacher && <span className="text-green-700">出ている</span>}
                   </td>
                   <td className="py-1.5 whitespace-nowrap">
+                    {r.nickname && (
+                      <button
+                        disabled={busy === r.pid}
+                        onClick={() => void resetNickname(r)}
+                        className="mr-1.5 px-2.5 py-1 rounded border border-amber-400 text-xs text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                      >
+                        匿名に戻す
+                      </button>
+                    )}
                     <button
                       disabled={busy === r.pid}
                       onClick={() => void setHidden(r.pid, !r.hiddenByTeacher)}

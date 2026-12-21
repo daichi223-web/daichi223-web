@@ -101,7 +101,7 @@ beforeEach(() => {
   process.env.ADMIN_VIEW_TOKEN = 'owner-token';
   process.env.CRON_SECRET = 'cron';
   Object.assign(db, { writes: [], reads: [], rpc: [], broken: false });
-  const member = (id: string, school: string) => ({ user_id: id, pid: `00000000-0000-4000-8000-${school === 'KU' ? '000000000001' : '000000000002'}`, nickname: `${id}の名`, visible: true, hidden_by_teacher: false, school, grade: 1, rank_score: 0, stage_n: 1, post: null, created_at: 'a', updated_at: 'a' });
+  const member = (id: string, school: string) => ({ user_id: id, pid: `00000000-0000-4000-8000-${school === 'KU' ? '000000000001' : '000000000002'}`, nickname: `${id}の名`, nickname_key: `${id}の名`, visible: true, hidden_by_teacher: false, school, grade: 1, rank_score: 0, stage_n: 1, post: null, created_at: 'a', updated_at: 'a' });
   db.tables = {
     profiles: [
       { id: 'ku-1', cohort: 'default', profile_enc: '{"grade":1,"class":7,"number":41}' },
@@ -156,8 +156,8 @@ describe('権限の無い人', () => {
 });
 
 describe('浦和西の先生', () => {
-  it('開いている操作は、決めた12だけ', () => {
-    expect([...SCHOOL_ACTIONS].sort()).toEqual(['acceptStaffInvite', 'getQuizRange', 'homeworkProgress', 'listHomeworks', 'listRankingMembers', 'setHomework', 'setQuizRange', 'setRankingHidden', 'staffMe', 'usageAreas', 'usageStumbles', 'usageWritingAnswers']);
+  it('開いている操作は、決めた13だけ', () => {
+    expect([...SCHOOL_ACTIONS].sort()).toEqual(['acceptStaffInvite', 'getQuizRange', 'homeworkProgress', 'listHomeworks', 'listRankingMembers', 'resetRankingNickname', 'setHomework', 'setQuizRange', 'setRankingHidden', 'staffMe', 'usageAreas', 'usageStumbles', 'usageWritingAnswers']);
   });
 
   it('ほかの操作は、同じ端末に共通のログインが残っていても全部断られる', async () => {
@@ -195,6 +195,17 @@ describe('浦和西の先生', () => {
     expect(ku.hidden_by_teacher).toBe(false);
     expect((await post(UW, 'setRankingHidden', { pid: uw.pid, hidden: true })).status).toBe(200);
     expect(uw.hidden_by_teacher).toBe(true);
+  });
+
+  it('ニックネームを外せるのも自校の生徒だけ', async () => {
+    const [ku, uw] = db.tables.ranking_members;
+    expect((await post(UW, 'resetRankingNickname', { pid: ku.pid, nickname: ku.nickname })).status).toBe(404);
+    expect(ku.nickname).toBe('ku-1の名');
+    expect((await post(UW, 'resetRankingNickname', { pid: uw.pid, nickname: uw.nickname })).status).toBe(200);
+    expect(uw.nickname).toBeNull();
+    expect(typeof uw.nickname_reset_at).toBe('string');
+    expect((await post(OWNER, 'resetRankingNickname', { pid: ku.pid, nickname: ku.nickname })).status).toBe(200);
+    expect(ku.nickname).toBeNull();
   });
 
   it('小テスト範囲は自校だけ', async () => {

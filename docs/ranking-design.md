@@ -49,6 +49,7 @@
 
 - `listRankingMembers`（`api/_teacher_ranking.ts`）：年・組・番号（`_usageIdentity.ts` の loadIdentities）とニックネーム・位・官職・点数・visible・hidden_by_teacher。
 - `setRankingHidden { pid, hidden }`。
+- `resetRankingNickname { pid, nickname }`（2026-12-22）：ふさわしくないニックネームを外して匿名（「匿名 N」）に戻す。生徒は一覧に残る。`nickname` は先生の画面に出ていた名前で、本人がもう変えていたら 409 で外さない。外した時刻 `nickname_reset_at` と名前の鍵の並び `nickname_reset_keys`（新しい20個まで。`supabase/migrations/034_ranking_nickname_reset.sql`）を残す。本人の板には `me.nicknameReset` が付き、「先生があなたのニックネームを外しました。ほかの名前を入れ直せます」と出る。本人は外された名前と同じ名前（大小・全半角・空白・かな／カナ・記号・長音のちがいを含む＝`_rankingInput.ts` の `isResetName`）を入れ直せない。字を足した名前や言い換えは通るので、くり返すときは非表示を使う。だれが・どの名前を外したかは残さず、取り消しは無い。
 - 画面 = 教員画面のタブ「ランキング」（`src/components/teacher/RankingTab.tsx`）。
 
 ## 4. 画面

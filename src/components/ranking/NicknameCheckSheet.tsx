@@ -92,7 +92,7 @@ export default function NicknameCheckSheet({ nickname, onConfirm, onClose }: {
         </fieldset>
 
         <p className="text-[11px] leading-relaxed text-rw-ink-soft mb-3">
-          ひとつでも迷ったら、別の名前にしましょう。ふさわしくない名前は、先生が表示しないようにできます。
+          ひとつでも迷ったら、別の名前にしましょう。ふさわしくない名前は、先生が外したり、表示しないようにしたりできます。
         </p>
 
         <div className="flex gap-2">

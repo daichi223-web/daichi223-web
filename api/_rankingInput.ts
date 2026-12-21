@@ -8,7 +8,7 @@
 
 import { STAGES, effectiveStage } from "../src/lib/nobleData.js";
 import { KANSHOKU_STAGE_POSTS, ZURYO_POSTS } from "../src/lib/kanshokuData.js";
-import { checkNickname, HISTORY_FROM_MS, RANK_SCORE_MAX } from "../src/lib/rankingRules.js";
+import { checkNickname, HISTORY_FROM_MS, ngFoldKey, RANK_SCORE_MAX } from "../src/lib/rankingRules.js";
 import { isAhead } from "../src/lib/gyoAhead.js";
 import { isJoseiPost, isJoseiPostOfStage, joseiPostAt, type ChosenMap } from "../src/lib/kanshokuJosei.js";
 import type { Sugata } from "../src/lib/sugata.js";
@@ -222,6 +222,27 @@ export function validateHidden(raw: unknown): Result<{ pid: string; hidden: bool
   if (typeof b.pid !== "string" || !UUID.test(b.pid)) return { ok: false, error: "pid が正しくありません" };
   if (typeof b.hidden !== "boolean") return { ok: false, error: "hidden が正しくありません" };
   return { ok: true, value: { pid: b.pid, hidden: b.hidden } };
+}
+
+/** 先生がニックネームを外す相手と、先生の画面に出ていた名前（押すまでに本人が名前を変えていたら外さないため） */
+export function validateNicknameReset(raw: unknown): Result<{ pid: string; nickname: string }> {
+  const b = obj(raw);
+  if (typeof b.pid !== "string" || !UUID.test(b.pid)) return { ok: false, error: "pid が正しくありません" };
+  if (typeof b.nickname !== "string" || b.nickname === "" || b.nickname.length > 60) return { ok: false, error: "nickname が正しくありません" };
+  return { ok: true, value: { pid: b.pid, nickname: b.nickname } };
+}
+
+/** 先生が外した名前の鍵を控えておく数（新しいものから） */
+export const RESET_KEYS_MAX = 20;
+
+/**
+ * 入れようとしている名前が、先生に外された名前と同じか。
+ * 鍵（大小・全半角・空白）に加えて、かな・カナのちがいと記号・長音を除いた形（ngFoldKey）でも比べる。
+ * 記号だけの名前は除いた形が空になるので、鍵だけで比べる
+ */
+export function isResetName(key: string, resetKeys: readonly string[]): boolean {
+  const fold = ngFoldKey(key);
+  return resetKeys.some((k) => k === key || (fold !== "" && ngFoldKey(k) === fold));
 }
 
 // ---- 修行の進み（2026-12-17 ユーザー指示「だれがどんな修行をしているかは教員側で見たい」。端末は src/lib/gyo.ts の GyoReport） ----

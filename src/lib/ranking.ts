@@ -68,6 +68,8 @@ export type RankMe = RankPerson & {
   /** false＝出家している（本人だけが変えられる。先生の非表示とは別） */
   visible: boolean;
   hiddenByTeacher: boolean;
+  /** 先生がニックネームを外し、まだ入れ直していない（いまは「匿名 N」で出ている） */
+  nicknameReset?: boolean;
   /** 出家している人だけ：サーバーに控えてある修行の進み（lib/gyo.ts の mergeSaved） */
   shugyo?: GyoSaved | null;
 };

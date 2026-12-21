@@ -11,6 +11,7 @@
 //          week＝自分の今週の正解数。kyoto＝同じ学校・同じ入学年度の代（出家・先生が隠した人も含む）の登録者数・累計の正解数の
 //          合計・「累計 k 問以上の人数」（京都の段階＝src/lib/kyoto.ts）。順位・ほかの人の数・名前は返さない
 //   POST /api/ranking { action: "update", nickname?（null か空で匿名に戻す）, visible? }
+//        先生が外した名前（034 の nickname_reset_keys）と同じ名前は 409。board の me.nicknameReset＝先生が外し、まだ入れ直していない
 //
 // * 参加は自動（2026-12-09 ユーザー指示「基本全員参加。匿名で。ニックネームを入れたら名前が変わる」）：
 //   登録した生徒は、board を開いた・progress を送った・update したときに行ができる（ensureMember）。
@@ -34,6 +35,7 @@ import { schoolCode, isTeacherEmail } from "../src/lib/schools.js";
 import { weekStartJst, monthStartJst, prevMonthStartJst, jstDateKey, jstDateMs, recordPlaces, anonNumbers, displayName } from "../src/lib/rankingRules.js";
 import {
   validateUpdate,
+  isResetName,
   validateShugyo,
   mergeShugyo,
   startShugyo,
@@ -703,6 +705,29 @@ async function shugyoOf(me: MemberRow): Promise<unknown> {
   return saved ?? (await beginShugyo(me.user_id, me.visible ? 0 : shugyoStageN(me.rank_score) - 1));
 }
 
+/**
+ * 先生がニックネームを外した控え（034 の列）。at＝外した時刻（本人が入れ直したら null）・keys＝外した名前の鍵。
+ * 列がまだ無い（42703）ときは「外されていない」と同じ。ほかの読み取りの失敗は、strict なら投げる
+ * （名前を入れる側は、控えを読めないまま通さない）。板は strict にせず、読めなくても出す
+ */
+async function nicknameResetOf(userId: string, strict = false): Promise<{ at: string | null; keys: string[] }> {
+  const { data, error } = await supabaseAdmin
+    .from("ranking_members")
+    .select("nickname_reset_at, nickname_reset_keys")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) {
+    if (error.code !== "42703") {
+      if (strict) throw new Error(`ranking_members: ${error.message}`);
+      console.error("[ranking] nickname reset", error.message);
+    }
+    return { at: null, keys: [] };
+  }
+  const r = data as { nickname_reset_at?: string | null; nickname_reset_keys?: unknown } | null;
+  const keys = Array.isArray(r?.nickname_reset_keys) ? r.nickname_reset_keys.filter((k): k is string => typeof k === "string") : [];
+  return { at: r?.nickname_reset_at ?? null, keys };
+}
+
 async function summary(user: User, res: VercelResponse) {
   const me = await ensureMember(user);
   if (!me) {
@@ -748,16 +773,26 @@ async function summary(user: User, res: VercelResponse) {
 async function board(user: User, req: VercelRequest, res: VercelResponse) {
   const me = await ensureMember(user);
   if (me) {
-    const [{ weekStart, monthStart, records, shown, view }, saved] = await Promise.all([
+    const [{ weekStart, monthStart, records, shown, view }, saved, reset] = await Promise.all([
       readBoard(me.school, me.grade, me.user_id),
       me.visible ? null : shugyoOf(me),
+      // ニックネームのある人は問い合わせない（外されていれば nickname は null）
+      me.nickname ? null : nicknameResetOf(me.user_id),
     ]);
     return res.status(200).json({
       status: "joined",
       weekStart,
       monthStart,
       records,
-      me: { ...view(me), named: !!me.nickname, visible: me.visible, hiddenByTeacher: me.hidden_by_teacher, shugyo: saved },
+      me: {
+        ...view(me),
+        named: !!me.nickname,
+        visible: me.visible,
+        hiddenByTeacher: me.hidden_by_teacher,
+        // 先生がニックネームを外し、まだ入れ直していない（画面に「入れ直せます」と出す）
+        nicknameReset: !!reset?.at,
+        shugyo: saved,
+      },
       people: shown.map(view),
     });
   }
@@ -799,6 +834,14 @@ async function update(user: User, body: unknown, res: VercelResponse) {
     patch.nickname_key = v.value.key ?? null;
   }
   if (v.value.visible !== undefined) patch.visible = v.value.visible;
+  if (v.value.nickname && v.value.key) {
+    // 先生が外した名前は、同じ名前（かな・カナ・記号のちがいを含む）で入れ直せない。ほかの名前を入れたら、外された印を消す
+    const reset = await nicknameResetOf(user.id, true);
+    if (isResetName(v.value.key, reset.keys)) {
+      return res.status(409).json({ error: "その名前は先生が外しました。ほかの名前にしてください" });
+    }
+    if (reset.at) patch.nickname_reset_at = null;
+  }
   if (key && (await nicknameTaken(sg.school, sg.grade, key, user.id))) {
     return res.status(409).json({ error: "そのニックネームはもう使われています" });
   }
