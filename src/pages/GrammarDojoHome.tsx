@@ -23,6 +23,9 @@ import {
   type DojoHomeRow,
 } from "@/lib/kobun/dojoHomeView";
 import { TextScopeSheet } from "@/components/grammar/TextScopeSheet";
+import { TamawariGift } from "@/components/tamawari/TamawariGift";
+import { grantGrammarFieldItems } from "@/lib/kobun/tamawariGrammar";
+import type { TamawariId } from "@/lib/tamawari";
 
 type Category = "用言" | "助動詞" | "助詞" | "敬語" | "識別";
 
@@ -104,6 +107,8 @@ export default function GrammarDojoHome() {
   const [loading, setLoading] = useState(true);
   // 通信の失敗は「準備中」と出さず、読み込めなかったと伝える
   const [loadError, setLoadError] = useState(false);
+  /** 分野をすべてクリアして新しく賜った物（lib/kobun/tamawariGrammar） */
+  const [gifts, setGifts] = useState<TamawariId[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
   // 保存した範囲で組んだ1回分（範囲の「いま」・今日の復習の数・記録の有無に使う）。届く前・読めなかったときは null
   const [plan, setPlan] = useState<TodayGrammarRangePlan | null>(null);
@@ -145,6 +150,8 @@ export default function GrammarDojoHome() {
         setUnits(list);
         setLevels(lv);
         setProgress(prog);
+        // 賜り物：前に分野をすべてクリアしていた人にも、ここで渡す（新しくもらった物だけ札を出す）
+        setGifts(grantGrammarFieldItems(lv, prog));
         setLoading(false);
       } catch (e) {
         console.warn("[dojo] list load failed:", e);
@@ -321,6 +328,7 @@ export default function GrammarDojoHome() {
   return (
     <div className="min-h-dvh bg-rw-bg">
       <div className="max-w-2xl mx-auto p-6">
+        {gifts.length > 0 && <div className="mb-6"><TamawariGift ids={gifts} /></div>}
         <div className="flex items-center gap-4 mb-4">
           <Link
             to={DOJO_QUIZ_PATH}

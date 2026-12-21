@@ -2,7 +2,9 @@
  * 単語クイズ・多義語クイズの結果画面（2026-11-16 に src/App.tsx から切り出した。見た目と文言はそのまま）。
  * 状態は持たない。何が起きるかは親（App）が決め、ここは表示とボタンだけ。
  */
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { grantTamawari, type TamawariId } from '@/lib/tamawari';
+import { TamawariGift } from '@/components/tamawari/TamawariGift';
 import { returnLabels } from '@/lib/returnTo';
 import { nextRangeLabel } from '@/lib/quiz/nextRange';
 
@@ -73,6 +75,13 @@ export function QuizResultScreen({
 
   // 単語最強王：多義語モード200問完全制覇（範囲1-330。多義語の見出し語数。2026-10-16 に8意味を追加して 196→200）
   const isUltimateMasterAchievement = isPerfectScore && totalScore === 200 && polysemyRangeIsAll;
+
+  // 賜り物（2026-12-21 ユーザー指示「御衣の組」「賜り物の絵にする」）：単語王＝禄の御衣、単語最強王＝恩賜の御衣。
+  // 前にもらっていても絵は出す。記録は持っていないときだけ（lib/tamawari）
+  const giftId: TamawariId | null = isUltimateMasterAchievement ? 'onshi-onzo' : isMasterAchievement ? 'roku-onzo' : null;
+  useEffect(() => {
+    if (giftId) grantTamawari([giftId]);
+  }, [giftId]);
 
   return (
     <div className="bg-rw-bg min-h-dvh relative overflow-hidden">
@@ -159,15 +168,6 @@ export function QuizResultScreen({
               <div className="mb-5">
                 {isUltimateMasterAchievement ? (
                   <>
-                    <div className="text-7xl md:text-8xl font-black mb-3 animate-pulse" style={{
-                      background: 'linear-gradient(45deg, var(--rw-primary), var(--rw-pop), var(--rw-primary))',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                      backgroundClip: 'text',
-                      textShadow: '0 0 30px rgba(255, 0, 0, 0.4)'
-                    }}>
-                      🔥👑🔥
-                    </div>
                     <p className="text-4xl md:text-5xl font-black mb-3 tracking-widest" style={{
                       background: 'linear-gradient(45deg, var(--rw-primary), var(--rw-pop))',
                       WebkitBackgroundClip: 'text',
@@ -178,18 +178,10 @@ export function QuizResultScreen({
                     </p>
                     <p className="text-base font-black text-rw-primary mb-1">全200問完全制覇！</p>
                     <p className="text-sm text-rw-ink-soft">あなたは最強の単語マスターです！</p>
+                    <TamawariGift ids={['onshi-onzo']} big />
                   </>
                 ) : isMasterAchievement ? (
                   <>
-                    <div className="text-7xl md:text-8xl font-black mb-3 animate-pulse" style={{
-                      background: 'linear-gradient(45deg, var(--rw-pop), #FFA500, var(--rw-pop))',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                      backgroundClip: 'text',
-                      textShadow: '0 0 30px rgba(255, 215, 0, 0.4)'
-                    }}>
-                      👑
-                    </div>
                     <p className="text-4xl md:text-5xl font-black mb-3 tracking-widest" style={{
                       background: 'linear-gradient(45deg, var(--rw-pop), #FF8C00)',
                       WebkitBackgroundClip: 'text',
@@ -200,6 +192,7 @@ export function QuizResultScreen({
                     </p>
                     <p className="text-base font-black text-rw-pop mb-1">全330問完全制覇！</p>
                     <p className="text-sm text-rw-ink-soft">あなたは真の単語マスターです！</p>
+                    <TamawariGift ids={['roku-onzo']} big />
                   </>
                 ) : (
                   <>

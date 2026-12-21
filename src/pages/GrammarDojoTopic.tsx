@@ -57,6 +57,9 @@ const SESSION_SIZE = 8;
 import { VideoEmbed } from "@/components/grammar/VideoEmbed";
 import { DrillSession, type DrillResult } from "@/components/grammar/DrillSession";
 import { LessonSession } from "@/components/grammar/LessonSession";
+import { TamawariGift } from "@/components/tamawari/TamawariGift";
+import { grantGrammarFieldItems } from "@/lib/kobun/tamawariGrammar";
+import type { TamawariId } from "@/lib/tamawari";
 import { isLessonScript, type LessonScript } from "@/lib/kobun/dojoLesson";
 
 // lesson＝「先生と学ぶ」（説明→問い→説明…→まとめ。2026-11-15。components/grammar/LessonSession.tsx）
@@ -109,6 +112,8 @@ export default function GrammarDojoTopic() {
   // 保存の失敗（1問ごとの記録の数・単元の結果）。結果画面に1行ずつ出す
   const [saveFailed, setSaveFailed] = useState(0);
   const [resultSaveFailed, setResultSaveFailed] = useState(false);
+  /** この回で分野をすべてクリアして賜った物（lib/kobun/tamawariGrammar） */
+  const [gifts, setGifts] = useState<TamawariId[]>([]);
   // 何回目のドリルか。前の回の保存の結果が遅れて届いても、今の回の表示を書き換えないために使う
   const sessionSeq = useRef(0);
 
@@ -162,6 +167,7 @@ export default function GrammarDojoTopic() {
     setResult(null);
     setSaveFailed(0);
     setResultSaveFailed(false);
+    setGifts([]);
     sessionSeq.current += 1;
     setPhase("drill");
     window.scrollTo({ top: 0 });
@@ -274,6 +280,15 @@ export default function GrammarDojoTopic() {
         const row = saved[key];
         const ok = !!row && row.masteryPct === bestPct && row.drillTotal === r.total && row.drillCorrect === r.correct;
         if (!ok && sessionSeq.current === seq) setResultSaveFailed(true);
+        // 賜り物：保存できた到達度で、分野の単元がすべてクリアになったか（2026-12-21 ユーザー指示「文法のクリアなどで」）
+        if (ok) {
+          void fetchDojoTopicLevels()
+            .then((lv) => {
+              const got = grantGrammarFieldItems(lv, saved);
+              if (got.length > 0 && sessionSeq.current === seq) setGifts(got);
+            })
+            .catch(() => {});
+        }
       })
       .catch(() => {
         if (sessionSeq.current === seq) setResultSaveFailed(true);
@@ -615,6 +630,7 @@ export default function GrammarDojoTopic() {
                 {cleared ? "今回の本問はクリア。日を空けてもう一度確認しよう" : "つまずいたところから、一つずつ確かめよう"}
               </p>
             </div>
+            <TamawariGift ids={gifts} />
             {!!result.supportAnswered && <p className="text-sm text-rw-ink-soft mb-5">補助・再挑戦：{result.supportCorrect} / {result.supportAnswered} 正解（本問の得点には含めません）</p>}
             {/* 保存の失敗は隠さず1行ずつ出す（次に開いたら元に戻っていた、を防ぐ） */}
             {saveFailed > 0 && <p role="alert" className="text-xs text-rw-primary mb-2">{saveFailed}問の記録を保存できませんでした。</p>}

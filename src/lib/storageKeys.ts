@@ -34,6 +34,8 @@ export const STORAGE_KEYS = {
   kyotoTera: 'kobun.kyoto.tera',                // みんなの都: 出家した人が住む寺（{"平城京":"東大寺"}。lib/miyako/tera.ts）
   kyotoIori: 'kobun.kyoto.iori',                // みんなの都: 住んでいる山里の庵の id（都に住んでいれば無し。lib/miyako/iori.ts）
   kyotoDekigoto: 'kobun.kyoto.dekigoto',        // みんなの都: 町で見つけた出来事の id（JSON 配列。図鑑のます。lib/miyako/dekigoto.ts）
+  tamawariItems: 'kobun.tamawari.items',        // 賜り物: もらった物の id と日付（{"hiougi":"2026-12-21"}。id は記録の鍵なので変えない。lib/tamawari.ts）
+  tamawariWordStreak: 'kobun.tamawari.wordStreak', // 賜り物: 単語クイズをまたいで続いている連続正解の数（間違えたら0。lib/tamawari.ts）
   rankingRivals: 'kobun.ranking.rivals',        // ランキング: 自分で選んだ好敵手（pid の配列・最大2人。lib/ranking.ts）
 
   // === 表示設定 (任意で export/import) ===

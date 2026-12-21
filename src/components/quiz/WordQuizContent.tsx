@@ -21,6 +21,8 @@ import {
 import { resolveTargetSpans, type Span } from '../../lib/targetMark';
 import type { ExampleContext } from '../../lib/exampleContext';
 import { noteAnswer } from '../../lib/answerStreak';
+import { noteWordAnswerForTamawari } from '../../lib/tamawari';
+import { TamawariGift } from '../tamawari/TamawariGift';
 import type { WordQuizReview } from '../../lib/quiz/wordReview';
 
 /** 記述の連続正解数。保留で自己判定がまだのときは数えない（undefined） */
@@ -28,6 +30,13 @@ function writingStreak(question: object, result: WritingJudgeResult, judgment: b
   const verdict = result?.verdict ?? 'pending';
   if (verdict === 'pending') return typeof judgment === 'boolean' ? noteAnswer(question, judgment) : undefined;
   return noteAnswer(question, verdict === 'correct');
+}
+
+/** 記述の正誤（保留で自己判定がまだなら undefined）。賜り物の連続正解に使う */
+function writingCorrect(result: WritingJudgeResult, judgment: boolean | undefined): boolean | undefined {
+  const verdict = result?.verdict ?? 'pending';
+  if (verdict === 'pending') return typeof judgment === 'boolean' ? judgment : undefined;
+  return verdict === 'correct';
 }
 
 interface QuizQuestion {
@@ -275,6 +284,9 @@ export function WordQuizContent({
           stage: bondStage(teacherId),
             streak: writingStreak(question, writingResult, writingUserJudgment),
           });
+          // 賜り物（単語の連続正解。見直しのときは数えない＝同じ問題は前の結果を返す）
+          const wc = writingCorrect(writingResult, writingUserJudgment);
+          const gifts = wc === undefined ? [] : noteWordAnswerForTamawari(question, wc);
           return (
             // 判定から自己判定までが見える位置へ寄せる（scrollIntoView の的）
             <div ref={verdictRef} className="scroll-mt-16 scroll-mb-4">
@@ -290,6 +302,7 @@ export function WordQuizContent({
                 exampleMark={question.exampleMark}
                 onSelfJudge={handleWritingUserJudgment}
               />
+              <TamawariGift ids={review ? [] : gifts} />
             </div>
           );
         })()}
@@ -545,6 +558,8 @@ export function WordQuizContent({
           stage: bondStage(teacherId),
           streak: noteAnswer(question, answeredCorrectly),
         });
+        // 賜り物（単語の連続正解。lib/tamawari）
+        const gifts = noteWordAnswerForTamawari(question, answeredCorrectly);
         return (
           // 最低の高さ＝画面の高さ − 上の余白。答え合わせが短くてもページの下が足りず上端まで上がらない、を防ぐ
           <div ref={feedbackRef} className="scroll-mt-12" style={{ minHeight: 'calc(100dvh - 3rem)' }}>
@@ -559,6 +574,7 @@ export function WordQuizContent({
               word={question.correct}
               exampleMark={question.exampleMark}
             />
+            <TamawariGift ids={review ? [] : gifts} />
             <div className="mt-8 text-center">
               <button
                 onClick={onNext}

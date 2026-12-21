@@ -94,6 +94,7 @@ import {
 import { ESTATE_PARTS, restoredCount } from "@/lib/garden";
 import { readMyScore, readMyStage } from "@/lib/myStage";
 import { SUMI, shugyoStepOf, useGyo, useShukke } from "@/lib/shugyo";
+import { TamawariShelf } from "@/components/tamawari/TamawariShelf";
 import {
   MY_TERA,
   TIER_NAME,
@@ -1724,6 +1725,8 @@ function HomeCard({
       {inn && <p className="mt-0.5 text-[13px] font-bold">{inn}があった所</p>}
       <p className="mt-1 text-[14px] leading-relaxed">{text}</p>
       {next && <p className="mt-1.5 text-[13px] font-bold leading-relaxed">{next}</p>}
+      {/* 賜り物の棚（2026-12-21 ユーザー指示「アワードを家に飾れるように」。地図には印を出さない＝「1と2だけで良い」） */}
+      <TamawariShelf />
       {garden !== null && (
         <Link to="/garden" className="mt-1.5 block text-[13px] font-bold leading-relaxed text-rw-ink underline underline-offset-4">
           読解の庭の院をすべてよみがえらせると、四町の家を建てられる（いま {garden}/{ESTATE_PARTS.length}）›
