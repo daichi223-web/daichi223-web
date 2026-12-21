@@ -5,7 +5,7 @@ import FeedbackTab from "../components/teacher/FeedbackTab";
 import HomeworkTab from "../components/teacher/HomeworkTab";
 import RankingTab from "../components/teacher/RankingTab";
 import StaffTab from "../components/teacher/StaffTab";
-import { fetchStaffCohort, staffHeaders } from "../lib/staffAccess";
+import { fetchStaffStatus, staffHeaders, teacherEntryOf, type StaffStatus } from "../lib/staffAccess";
 import { schoolCode, schoolLabel } from "../lib/schools";
 import { dataParser } from "../utils/dataParser";
 import bundledTextsIndex from "../data/textsIndex.json";
@@ -96,14 +96,18 @@ async function callAPI(path: string, body?: any) {
  */
 export default function Teacher() {
   const [asStaff] = useState(() => new URLSearchParams(window.location.search).get("staff") === "1");
-  const [view, setView] = useState<"checking" | "owner" | "denied" | { cohort: string }>(() => (!asStaff && getToken() ? "owner" : "checking"));
+  const [view, setView] = useState<"checking" | "owner" | "denied" | "invite" | { cohort: string }>(() => (!asStaff && getToken() ? "owner" : "checking"));
+  const [status, setStatus] = useState<StaffStatus | null>(null);
   useEffect(() => {
     if (view !== "checking") return;
     let stale = false;
-    void fetchStaffCohort()
+    void fetchStaffStatus()
       .catch(() => null)
-      .then((cohort) => {
-        if (!stale) setView(cohort ? { cohort } : asStaff ? "denied" : "owner");
+      .then((st) => {
+        if (stale) return;
+        setStatus(st);
+        // 全校の画面は localStorage のログインしか読まないので、cookie だけ残っている端末は「ログインが残っていない」と見る
+        setView(teacherEntryOf(st, { asStaff, adminSession: !!getToken() }));
       });
     return () => {
       stale = true;
@@ -118,8 +122,53 @@ export default function Teacher() {
         <Link to="/account" className="text-blue-700 underline">アカウントの画面へ</Link>
       </div>
     );
+  if (view === "invite") return <NeedInvite status={status} onRetry={() => setView("checking")} onOwner={() => setView("owner")} />;
   if (view !== "owner") return <SchoolTeacher cohort={view.cohort} />;
-  return <OwnerTeacher />;
+  // ログアウトしたら入口の判定からやり直す（先生用のアカウントなら招待の案内に戻る）
+  return <OwnerTeacher onSignedOut={() => setView("checking")} />;
+}
+
+/** 先生用のアカウントで開いたが、まだどの学校の招待も受け取っていない人への案内。共通の教員ログインは出さない */
+function NeedInvite({ status, onRetry, onOwner }: { status: StaffStatus | null; onRetry: () => void; onOwner: () => void }) {
+  const ownerLink = (
+    <div className="pt-6 border-t border-slate-200">
+      <button onClick={onOwner} className="inline-flex items-center min-h-[44px] px-2 text-xs text-slate-500 underline">
+        全校の管理を担当している方（共通の ID でログイン）
+      </button>
+    </div>
+  );
+  if (status?.failed)
+    return (
+      <div className="p-8 max-w-xl mx-auto text-slate-700 space-y-4">
+        <h1 className="text-xl font-bold text-slate-800">管理画面</h1>
+        <p>管理画面を使えるかどうかを確かめられませんでした。通信の状態を確かめて、もう一度お試しください。</p>
+        <button onClick={onRetry} className="min-h-[44px] px-5 rounded-lg bg-blue-600 text-white font-bold">
+          もう一度
+        </button>
+        {ownerLink}
+      </div>
+    );
+  return (
+    <div className="p-8 max-w-xl mx-auto text-slate-700 space-y-4">
+      <h1 className="text-xl font-bold text-slate-800">管理画面を使うには招待が必要です</h1>
+      {status?.email && (
+        <p className="text-sm text-slate-600">
+          ログイン中：<span className="font-bold text-slate-800">{status.email}</span>
+        </p>
+      )}
+      <p>このアカウントは、いまはどの学校の管理画面にもつながっていません。</p>
+      <p>管理の担当の先生に、あなたの学校の招待リンクを頼んでください。リンクを開いて「招待を受け取る」を押すと、あなたの学校の生徒の分だけを扱える管理画面が使えるようになります。</p>
+      <div className="flex flex-wrap gap-3">
+        <Link to="/account" className="inline-flex items-center min-h-[44px] px-4 rounded-lg bg-blue-600 text-white font-bold no-underline">
+          アカウントの画面へ
+        </Link>
+        <Link to="/" className="inline-flex items-center min-h-[44px] px-4 rounded-lg border border-slate-300 text-slate-700 no-underline">
+          生徒画面へ
+        </Link>
+      </div>
+      {ownerLink}
+    </div>
+  );
 }
 
 const SCHOOL_TABS = [
@@ -192,7 +241,7 @@ function questionDisplay(words: any[], qid: string): string {
   return same.length === 1 ? word.lemma : `${word.lemma} (意味${same.findIndex((w) => w.qid === qid) + 1})`;
 }
 
-function OwnerTeacher() {
+function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
   const [token, setToken] = useState<string | null>(() => getToken());
   const [activeTab, setActiveTab] = useState<"answers" | "candidates" | "analytics" | "texts" | "noble" | "quizrange" | "usage" | "guest" | "feedback" | "ranking" | "staff" | "homework">("usage");
   const [rows, setRows] = useState<any[]>([]);
@@ -228,6 +277,7 @@ function OwnerTeacher() {
           await logoutAdmin();
           setToken(null);
           setErr(null);
+          onSignedOut?.();
         } else {
           setErr(msg);
         }
@@ -405,6 +455,7 @@ function OwnerTeacher() {
           await logoutAdmin();
           setToken(null);
           setErr(null);
+          onSignedOut?.();
         }}
         className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg transition"
       >
@@ -474,6 +525,7 @@ function OwnerTeacher() {
                 setErr(null);
                 setRows([]);
                 setCandidates([]);
+                onSignedOut?.();
               }}
               className="px-2.5 py-1.5 text-sm sm:px-4 sm:py-2 sm:text-base bg-slate-200 hover:bg-slate-300 text-slate-700 font-medium rounded-lg transition"
               title="セッション cookie を失効させて再度ログインが必要な状態に戻す"

@@ -3,6 +3,10 @@
 import { getAccountStatus } from './auth';
 import { accessToken } from './profile';
 import { isTeacherEmail } from './schools';
+import type { StaffStatus } from './teacherEntry';
+
+export type { StaffStatus, TeacherEntry } from './teacherEntry';
+export { teacherEntryOf } from './teacherEntry';
 
 const INVITE_KEY = 'kobun.staffInvite';
 
@@ -22,11 +26,27 @@ async function call<T>(action: string, body?: Record<string, unknown>): Promise<
   return json;
 }
 
+export async function fetchStaffStatus(): Promise<StaffStatus> {
+  let st: Awaited<ReturnType<typeof getAccountStatus>>;
+  try {
+    st = await getAccountStatus();
+  } catch {
+    return { teacher: false, cohort: null, email: null, failed: true };
+  }
+  const email = st.email ?? null;
+  if (st.isAnonymous || !isTeacherEmail(email ?? '')) return { teacher: false, cohort: null, email };
+  try {
+    return { teacher: true, cohort: (await call<{ cohort: string | null }>('staffMe')).cohort, email };
+  } catch {
+    return { teacher: true, cohort: null, email, failed: true };
+  }
+}
+
 /** ログイン中の先生が扱える学校（cohort）。権限が無い・先生のアカウントでないときは null */
 export async function fetchStaffCohort(): Promise<string | null> {
-  const st = await getAccountStatus();
-  if (st.isAnonymous || !isTeacherEmail(st.email ?? '')) return null;
-  return (await call<{ cohort: string | null }>('staffMe')).cohort;
+  const st = await fetchStaffStatus();
+  if (st.failed) throw new Error('staff status failed');
+  return st.cohort;
 }
 
 /** 招待を使う。扱えるようになった学校（cohort）を返す */
