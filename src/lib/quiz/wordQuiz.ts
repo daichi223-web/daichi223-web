@@ -45,6 +45,7 @@ export interface QuizQuestion {
   exampleContext?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（sentence-meaning で表示）
   optionLabels?: Record<string, string>; // 選択肢の文字（qid → 文字）。例文から意味＝訳の活用に合わせた形（lib/quiz/optionForms）、語の意味＝後ろの注記を外した辞書の形（同）、空欄＝空欄に入る古語の活用した形（lib/quiz/kogoForms）
   retry?: boolean; // セッションの最後の「もう一度」（lib/quiz/retryRound。SRS・正答数は進めない）
+  exampleRef?: string; // 出した例文の控え（記録用。出題・判定には使わない）。s<番号>＝単語帳の基本例文、c<番号>＝教材の実戦例文、b<番号>＝空欄の例文（番号はその意味の例文の並びで0から）
 }
 
 /** 学習の記録。取れなかったものは null（stats・boxes）か空（due） */
@@ -103,6 +104,7 @@ type Prep = {
   resolvedType: ResolvedWordQuizType;
   jpBlank?: string;
   exampleMark?: [number, number][];
+  exampleRef?: string;
 };
 
 export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
@@ -175,6 +177,7 @@ export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
       srsBox: 1,
       corpusExample: false,
       resolvedType: 'word-meaning',
+      exampleRef: examples.kobun.length > 0 ? `s${exampleIndex}` : undefined,
     });
   }
 
@@ -186,11 +189,13 @@ export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
       prep.srsBox = records.boxes[prep.correctWord.qid] ?? 1;
       const pool = corpus[prep.correctWord.qid];
       if (prep.srsBox >= 3 && pool && pool.length > 0) {
-        const e = pool[pickIndex(pool.length)];
+        const at = pickIndex(pool.length);
+        const e = pool[at];
         prep.exampleKobun = e.jp;
         prep.exampleModern = e.translation;
         prep.exampleMark = e.mark;
         prep.corpusExample = true;
+        prep.exampleRef = `c${at}`;
       }
     }
   }
@@ -215,12 +220,14 @@ export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
     if (qType === 'blank-fill') {
       const pool = blanks[prep.correctWord.qid] ?? [];
       if (pool.length > 0) {
-        const b = pool[pickIndex(pool.length)];
+        const at = pickIndex(pool.length);
+        const b = pool[at];
         prep.jpBlank = b.jpBlank;
         prep.exampleKobun = b.jp;
         prep.exampleModern = b.translation;
         prep.exampleMark = undefined; // 実戦例文の位置は、差し替えた空欄の例文には当てはまらない
         prep.corpusExample = false;
+        prep.exampleRef = `b${at}`;
       } else {
         prep.resolvedType = 'sentence-meaning'; // 空欄なし語のフォールバック
       }
@@ -343,8 +350,64 @@ export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
           : qType === 'word-meaning'
             ? dictionaryLabels(options)
             : kogoLabels,
+      exampleRef: prep.exampleRef,
     });
   }
 
   return { ok: true, questions, composition, usedChoiceQids };
+}
+
+/**
+ * 回答の記録（learning_events の ctx）に足す、出題の控え。設計 = docs/learning-events-design.md §10.7
+ * 分析専用で、出題・判定・SRS・word_stats には使わない。今までの ctx の鍵（mode・choices・teacher ほか）は変えない。
+ *   ex     出した例文（QuizQuestion.exampleRef。s0＝基本例文の0番・c2＝実戦例文の2番・b1＝空欄の例文の1番）
+ *   exh    その例文の本文の短いハッシュ（データを作り直して番号がずれても、同じ文かを確かめられる）
+ *   labels 画面に出した選択肢の文字（choices と同じ順。1つ24字まで・4つまで）
+ *   kinds  選択肢の種類（choices と同じ順の1字ずつ。c＝正解・s＝同じ見出し語の別の意味・t＝現代語の罠・o＝別の見出し語）
+ *   trap   現代語の罠を出したときの、その文字
+ */
+export type QuizLogCtx = { ex?: string; exh?: string; labels?: string[]; kinds?: string; trap?: string };
+
+/** 記録に入れる選択肢の文字の上限（1つあたりの字数・数） */
+export const LOG_LABEL_MAX_CHARS = 24;
+export const LOG_LABEL_MAX_COUNT = 4;
+
+/** 例文の本文の短いハッシュ（FNV-1a 32bit を36進で。同じ文なら同じ値。暗号の強さは要らない） */
+export function exampleHash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+/** 選択肢の種類（1字）。現代語の罠は qid が trap:<見出し語> の疑似選択肢（./choices） */
+export function optionKind(option: Pick<Word, 'qid' | 'lemma'>, correct: Pick<Word, 'qid' | 'lemma'>): 'c' | 's' | 't' | 'o' {
+  if (option.qid === correct.qid) return 'c';
+  if (option.qid.startsWith('trap:')) return 't';
+  return option.lemma === correct.lemma ? 's' : 'o';
+}
+
+const clip = (s: string): string => Array.from(s).slice(0, LOG_LABEL_MAX_CHARS).join('');
+
+/**
+ * 1問ぶんの控えを作る。labelOf は画面と同じ文字の出し方（選択式だけ渡す。記述では渡さない＝例文の控えだけ）。
+ * 生徒が書いた答えはここには入れない。
+ */
+export function quizLogCtx(q: QuizQuestion | undefined, labelOf?: (option: Word) => string): QuizLogCtx {
+  if (!q) return {};
+  const out: QuizLogCtx = {};
+  if (q.exampleRef && q.exampleKobun) {
+    out.ex = q.exampleRef;
+    out.exh = exampleHash(q.exampleKobun);
+  }
+  const options = labelOf ? (q.options ?? []).slice(0, LOG_LABEL_MAX_COUNT) : [];
+  if (labelOf && options.length > 0) {
+    out.labels = options.map((o) => clip(labelOf(o)));
+    out.kinds = options.map((o) => optionKind(o, q.correct)).join('');
+    const trap = options.find((o) => optionKind(o, q.correct) === 't');
+    if (trap) out.trap = clip(labelOf(trap));
+  }
+  return out;
 }

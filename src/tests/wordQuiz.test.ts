@@ -7,7 +7,7 @@ vi.mock('../../api/_supabaseAdmin.js', () => ({ supabaseAdmin: {} }));
 
 import { buildChoices as apiBuildChoices } from '../../api/getChoices';
 import { buildChoices, type QRow } from '../lib/quiz/choices';
-import { buildWordQuiz, type CorpusExample, type WordQuizInput } from '../lib/quiz/wordQuiz';
+import { buildWordQuiz, exampleHash, quizLogCtx, type CorpusExample, type WordQuizInput } from '../lib/quiz/wordQuiz';
 import { trapsOf } from '../lib/quiz/modernTraps';
 import { dataParser } from '../utils/dataParser';
 import slimJson from '../data/kobunQ.v2.slim.json';
@@ -288,3 +288,41 @@ describe('現代語の引っかけ（data/modern_traps.json）', () => {
     expect(all.filter((t) => /[（()）]/.test(t))).toEqual([]);
   });
 });
+
+// 2026-12-22 出題の控え（docs/learning-events-design.md §10.7）。分析だけに使う
+describe('quizLogCtx（回答の記録に足す出題の控え）', () => {
+  const types = ['word-meaning', 'sentence-meaning', 'word-reverse', 'blank-fill'] as const;
+
+  it('例文・選択肢の文字・種類が choices と同じ順でそろい、1件 300 バイト未満', () => {
+    for (const quizType of types) {
+      const { questions } = questionsOf({ quizType, numQuestions: 50, targetWords: inRange(1, 120), rng: seeded(7) });
+      for (const q of questions) {
+        const ctx = quizLogCtx(q, (o) => o.sense);
+        expect(ctx.labels, `${quizType} ${q.correct.qid}`).toHaveLength(Math.min(4, q.options.length));
+        expect(ctx.kinds?.length).toBe(ctx.labels?.length);
+        expect(ctx.kinds?.[q.options.findIndex((o) => o.qid === q.correct.qid)]).toBe('c');
+        for (const l of ctx.labels ?? []) expect([...l].length).toBeLessThanOrEqual(24);
+        if (q.exampleKobun && q.exampleRef) {
+          expect(ctx.ex).toMatch(/^[scb]\d+$/);
+          expect(ctx.exh).toBe(exampleHash(q.exampleKobun));
+        }
+        expect(new TextEncoder().encode(JSON.stringify(ctx)).length).toBeLessThan(300);
+      }
+    }
+  });
+
+  it('文字の出し方を渡さない（記述）ときは、例文の控えだけ', () => {
+    const { questions } = questionsOf({ quizType: 'sentence-meaning', rng: seeded(8) });
+    for (const q of questions) expect(Object.keys(quizLogCtx(q)).every((k) => k === 'ex' || k === 'exh')).toBe(true);
+    expect(quizLogCtx(undefined)).toEqual({});
+  });
+
+  it('控えを付けても出題そのものは変わらない（同じ種なら同じ問題・同じ選択肢）', () => {
+    const a = questionsOf({ quizType: 'word-meaning', rng: seeded(9) }).questions;
+    const b = questionsOf({ quizType: 'word-meaning', rng: seeded(9) }).questions;
+    expect(a.map((q) => [q.correct.qid, q.options.map((o) => o.qid), q.exampleRef])).toEqual(
+      b.map((q) => [q.correct.qid, q.options.map((o) => o.qid), q.exampleRef]),
+    );
+  });
+});
+

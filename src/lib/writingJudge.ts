@@ -22,7 +22,7 @@ export type WritingVerdict =
   | 'other_sense'  // 同じ語の別の意味を書いた
   | 'modern_trap'  // 現代語の意味で読んだ
   | 'wrong'        // 教員が不正解と決めた言い方
-  | 'blank'        // 無回答・1文字
+  | 'blank'        // 無回答・記号だけ・どの言い方にも当たらない かな1文字
   | 'pending';     // 機械では決まらない
 
 export interface WritingJudgeResult {
@@ -224,7 +224,9 @@ const TILDE = /[〜~～]/;
  * - 穴が2つ以上ある訳（「〔まったく〕…〔ない〕」「〔お〕…〔申し上げ〕」）の断片は、senseNorm の言い方そのもの、
  *   または senseNorm を「〜」で区切った語そのものの部分（「まったく」「申し上げる」。呼応の相手の打消「ない」と
  *   1文字の「お」「か」は除く）に当たるときだけ登録し、代わりに断片をつないだ形（「まったくない」）を登録する
- * - 1文字の断片（「な」「い」）は登録しない。1文字の正解（「縁」「旨」）は senseNorm の側で登録される
+ * - 穴が1つの訳の断片は、1文字でも登録する（「来」「似」「例」「品」「い」「な」）。訳の穴に出ているとおりに書いた答えを
+ *   不正解にしないため（2026-12-22 ユーザー決定。それまでは1文字の断片を登録していなかった）。
+ *   かな1字の言い方は、同じ字を書いた答えだけに当たる（same を参照）
  */
 export function variantsOf(s: JudgeSense): string[] {
   const v = new Set<string>();
@@ -236,7 +238,6 @@ export function variantsOf(s: JudgeSense): string[] {
       .flatMap((p) => p.split(TILDE).map(normalizeAnswer))
       .filter((h) => h.length >= 2 && !isNegative(h)),
   );
-  const hasOneCharNorm = norms.some((n) => n.length === 1);
   const addHoles = (text?: string) => {
     const hs = brackets(text).map(normalizeAnswer).filter(Boolean);
     if (hs.length >= 2) {
@@ -246,7 +247,7 @@ export function variantsOf(s: JudgeSense): string[] {
       if (single.length < hs.length) v.add(hs.join(''));
       return;
     }
-    for (const h of hs) if (h.length >= 2 || hasOneCharNorm) v.add(h);
+    for (const h of hs) v.add(h);
   };
   addHoles(s.sense);
   for (const ex of s.examples ?? []) addHoles(ex.translation);
@@ -303,17 +304,28 @@ function readingComparable(a: Keys, b: Keys): boolean {
   return [...x].every((c) => y.has(c)) || [...y].every((c) => x.has(c));
 }
 
+const ONE_KANJI = /^[㐀-鿿々]$/;
+/** 漢字でない1文字（かな・英数字） */
+const isOneKana = (s: string): boolean => s.length === 1 && !ONE_KANJI.test(s);
+/** 原形の鍵で比べてよい言い方か。2文字以上か、漢字1字（来→来る、似→似る）。かな1字（い→いる）は比べない */
+const baseComparable = (k: Keys): boolean => k.raw.length >= 2 || ONE_KANJI.test(k.raw);
+
+// a＝回答、b＝照合する言い方（正解・別義・教員の辞書・現代語の罠）。
 // 語幹どうしの一致は、両方とも語尾を落とした（または両方落としていない）ときだけ認める。
 // 「ある」と「歩く→ある」のような、短い語の偶然の一致を避ける。
 function same(a: Keys, b: Keys): boolean {
   if (a.raw === b.raw) return true;
+  // かな1字の言い方（訳の穴の「い」「な」）は、同じ字を書いた答えだけに当てる。
+  // 読みが同じだけの漢字（「胃」「名」）を正解にしないため、読み・原形では比べない
+  if (isOneKana(b.raw)) return false;
   if (a.neg !== b.neg) return false;
   const yomiOk = !!a.yomi && !!b.yomi && readingComparable(a, b);
   if (yomiOk && a.yomi === b.yomi) return true;
-  // 原形の鍵（1文字の言い方には使わない）
-  if (a.base !== undefined && b.base !== undefined && a.raw.length >= 2 && b.raw.length >= 2) {
+  // 原形の鍵。漢字1字の言い方（「来」「似」）にも使い、かな1字には使わない
+  if (a.base !== undefined && b.base !== undefined && baseComparable(a) && baseComparable(b)) {
     if (a.base === b.base) return true;
-    if (yomiOk && a.baseYomi && a.baseYomi === b.baseYomi) return true;
+    // 原形の読みは、両方とも2文字以上のときだけ比べる（「鳴」を かな書きの「なる」に当てない）
+    if (yomiOk && a.raw.length >= 2 && b.raw.length >= 2 && a.baseYomi && a.baseYomi === b.baseYomi) return true;
   }
   if (a.stem.length >= 2 && a.stem === b.stem && a.cut === b.cut) return true;
   if (yomiOk && a.yomiStem!.length >= 2 && a.yomiStem === b.yomiStem && a.yomiCut === b.yomiCut) return true;
@@ -330,6 +342,11 @@ function contains(a: Keys, b: Keys): boolean {
 /** 並べ書きの区切り。「意地が悪い・ひどい」「意地が悪い、ひどい」「ひどい 意地が悪い」 */
 const LIST_SEP = /[・･、，,／/\s]+/;
 
+/** 文字か数字があるか。無ければ記号だけの答え */
+const HAS_LETTER = /[\p{L}\p{N}]/u;
+/** 漢字があるか（「々」だけの答えは漢字に数えない） */
+const HAS_KANJI = /[㐀-鿿]/;
+
 /** 回答を並べ書きの部分に分ける。normalizeAnswer は区切りを落とすので、正規化の前の回答で分ける */
 const splitListed = (answer: string): string[] =>
   answer.split(LIST_SEP).map(normalizeAnswer).filter(Boolean);
@@ -337,7 +354,13 @@ const splitListed = (answer: string): string[] =>
 export function judgeWriting(input: WritingJudgeInput): WritingJudgeResult {
   const { target, siblings = [], accepted = [], rejected = [], toReading, toBase } = input;
   const norm = normalizeAnswer(input.answer);
-  if (!norm) return { verdict: 'blank' };
+  // 無回答（blank）にするのは次の3つだけ（2026-12-22 ユーザー決定）:
+  //  1. 何も書いていない答え
+  //  2. 記号だけの答え（「?」「。」「ー」「＊」。文字も数字も無い）
+  //  3. どの言い方にも当たらなかった、かな・英数字の1文字（下の照合のあとで判定する）。
+  //     生徒は問題を飛ばすときに「あ」などを1文字だけ打つ。「分からない」のボタンは置かないと決めたので、これは無回答のまま
+  // 漢字を含む答えは、1文字でも無回答にしない（当たらなければ保留にして、自己判定へ回す）
+  if (!norm || !HAS_LETTER.test(norm)) return { verdict: 'blank' };
 
   const K = (s: string) => keysOf(s, toReading, toBase);
   // 並べて書いた回答は、全体をつないだ形の原形の鍵を使わない（部分ごとの照合では使う）
@@ -376,7 +399,8 @@ export function judgeWriting(input: WritingJudgeInput): WritingJudgeResult {
   if (sibling) return partial ? { verdict: 'pending', partial: true } : { verdict: 'other_sense', matchedQid: sibling.qid };
   if (hit(trapVariantsOf(target))) return { verdict: 'modern_trap' };
 
-  // 1文字の正解（「縁」「旨」）があるので、照合のあとで無回答を判定する
-  if (norm.length <= 1) return { verdict: 'blank' };
+  // 1文字の正解（「縁」「来」「い」）や別義があるので、照合のあとで無回答を判定する。
+  // 当たらなかった1文字のうち、かな・英数字は無回答、漢字（「罪」「姿」「頃」）は保留
+  if (norm.length <= 1 && !HAS_KANJI.test(norm)) return { verdict: 'blank' };
   return partial ? { verdict: 'pending', partial: true } : { verdict: 'pending' };
 }

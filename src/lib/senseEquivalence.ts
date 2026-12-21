@@ -111,11 +111,20 @@ export function lemmaForms(lemma: string, pos?: string): string[] {
   return [...out];
 }
 
+// lemmaForms の結果の控え（鍵は 品詞＋見出し語）。同じ語かどうかを全見出し語に対して調べる所（headwordSenses）で使う
+const formsCache = new Map<string, string[]>();
+const formsOf = (lemma: string, pos?: string): string[] => {
+  const key = `${pos ?? ''}\u0000${lemma}`;
+  let forms = formsCache.get(key);
+  if (!forms) formsCache.set(key, (forms = lemmaForms(lemma, pos)));
+  return forms;
+};
+
 /** 2つの見出し語が同じ語（同一か表記ちがい）か */
 export function isSameLemma(a: Pick<SenseLike, 'lemma' | 'pos'>, b: Pick<SenseLike, 'lemma' | 'pos'>): boolean {
   if (a.lemma === b.lemma) return true;
-  const fb = lemmaForms(b.lemma, b.pos);
-  return lemmaForms(a.lemma, a.pos).some((f) => fb.includes(f));
+  const fb = formsOf(b.lemma, b.pos);
+  return formsOf(a.lemma, a.pos).some((f) => fb.includes(f));
 }
 
 /**
@@ -147,9 +156,72 @@ export function indexByLemma<T extends SenseLike>(words: T[]): Map<string, T[]> 
   return m;
 }
 
+// headwordSenses の控え。byLemma（単語データから1度作った索引）ごとに、語 → その語の意味と比較キー。
+// 索引と単語データの行は作ったあと書き換えない前提
+type HeadwordEntry = { row: SenseLike; keys: string[] };
+const headwordCache = new WeakMap<object, Map<string, HeadwordEntry[]>>();
+function headwordEntries<T extends SenseLike>(w: Pick<SenseLike, 'lemma' | 'pos'>, byLemma: Map<string, T[]>): HeadwordEntry[] {
+  let perWord = headwordCache.get(byLemma);
+  if (!perWord) headwordCache.set(byLemma, (perWord = new Map()));
+  const key = `${w.pos ?? ''}\u0000${w.lemma}`;
+  let entries = perWord.get(key);
+  if (!entries) {
+    entries = [];
+    for (const [lemma, rows] of byLemma) {
+      if (lemma !== w.lemma && !rows.some((r) => isSameLemma(r, w))) continue;
+      for (const row of rows) entries.push({ row, keys: senseKeys(row) });
+    }
+    perWord.set(key, entries);
+  }
+  return entries;
+}
+
+/**
+ * その語の意味の一覧（渡した意味そのものも含む）。
+ * 同じ語の表記ちがいの見出し語（あいなし⇔あいなく、きこゆ⇔きこゆ・きこえさす など）の意味も含める。
+ */
+export function headwordSenses<T extends SenseLike>(w: Pick<SenseLike, 'lemma' | 'pos'>, byLemma: Map<string, T[]>): T[] {
+  return headwordEntries(w, byLemma).map((e) => e.row as T);
+}
+
+/**
+ * 別の語から持ってきた候補 c が、正解の語の「ほかの意味」のどれかと同じ意味として紛れるなら、その意味を返す（2026-12-22）。
+ * 例: ものす 67-3「来る」の問題に わたる 64-4「いらっしゃる」を出すと、ものす 67-6「いらっしゃる」と同じ言葉になり、
+ *     正解が2つに見える。正解の意味とだけ比べていたときは、これを外せなかった。
+ * 「意味が重なる組」の表（senseOverlap）で組になっている場合も同じ扱い（いまの表は同じ語の中の組だけ）。
+ * c が正解の語（表記ちがいを含む）の意味のときは対象外で undefined。同じ語の別の意味を誤答に入れるかどうかは、ここでは決めない。
+ */
+export function siblingSenseClash<T extends SenseLike>(
+  c: Pick<SenseLike, 'qid' | 'lemma' | 'sense' | 'senseNorm' | 'pos'>,
+  correct: Pick<SenseLike, 'qid' | 'lemma' | 'pos'>,
+  byLemma: Map<string, T[]>
+): T | undefined {
+  if (isSameLemma(c, correct)) return undefined;
+  const kc = senseKeys(c);
+  const hit = headwordEntries(correct, byLemma).find(
+    (e) => e.row.qid !== correct.qid && (kc.some((k) => e.keys.includes(k)) || isOverlapPair(c.qid, e.row.qid))
+  );
+  return hit?.row as T | undefined;
+}
+
+/**
+ * 現代語の罠の文字列が、正解の語の意味のどれか（正解の意味・同じ語のほかの意味）と同じになってしまうか（2026-12-22）。
+ * 例: つれなし 89-1「平然としている」の罠「冷淡だ・よそよそしい」は、つれなし 89-2「冷淡だ」と同じ言葉。
+ *     罠として出すと、その語の本当の意味を「現代語の罠」として×にすることになる。
+ * 比べ方は trapOverlapsSense と同じ（一致か、2文字以上の包含）。
+ */
+export function trapOverlapsHeadword<T extends SenseLike>(
+  trap: string,
+  correct: Pick<SenseLike, 'lemma' | 'pos' | 'sense' | 'senseNorm'>,
+  byLemma: Map<string, T[]>
+): boolean {
+  return trapOverlapsSense(trap, correct) || headwordSenses(correct, byLemma).some((s) => trapOverlapsSense(trap, s));
+}
+
 /**
  * 候補 c を誤答に使ってよいか。
  *   意味が選択肢のとき: 正解と同じ意味でない・正解の表記ちがいの語でない・
+ *                      別の語の意味なら、正解の語のほかの意味とも同じ意味でない（siblingSenseClash）・
  *                      既に選んだ誤答と同じ意味でなく表示も重ならない
  *   見出し語が選択肢のとき: 正解と同じ語（表記ちがい含む）でない・
  *                      正解と同じ意味の qid を持つ語でない（例文に当てはまるか機械では決められないので安全側）・
@@ -172,6 +244,8 @@ export function canUseAsDistractor<T extends SenseLike>(
   // 意味が重なる組（senseOverlap の表）は、正解と並べない・誤答どうしでも一方だけ（2026-11-05）
   if (isOverlapPair(c.qid, correct.qid)) return false;
   if (c.lemma !== correct.lemma && isSameLemma(c, correct)) return false;
+  // 別の語の意味は、正解の語のほかの意味とも照らす（同じ語の別の意味そのものは、今までどおりここでは外さない）
+  if (c.lemma !== correct.lemma && siblingSenseClash(c, correct, byLemma)) return false;
   const display = senseDisplayKey(c);
   if (display === senseDisplayKey(correct)) return false;
   return !picked.some((p) => isSameMeaning(c, p) || isOverlapPair(c.qid, p.qid) || senseDisplayKey(p) === display);

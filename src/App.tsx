@@ -19,7 +19,9 @@ import { useLearningVersion } from './hooks/useLearningVersion';
 import { classify, compositionLine, pickQuestions, type Bucket } from './lib/quizSelector';
 import { shuffle } from './lib/shuffle';
 import { buildRetryRound, countScored } from './lib/quiz/retryRound';
-import { buildWordQuiz, type QuizQuestion, type ResolvedWordQuizType } from './lib/quiz/wordQuiz';
+import { buildWordQuiz, quizLogCtx, type QuizQuestion, type ResolvedWordQuizType } from './lib/quiz/wordQuiz';
+import { comprehensionOptions, isComprehensionCorrect } from './lib/quiz/exampleComprehension';
+import { optionLabel } from './lib/quiz/chatThread';
 import { loadWordQuizFiles, loadWordQuizRecords, preloadWordQuizFiles } from './lib/quiz/wordQuizData';
 import { trapsOf } from './lib/quiz/modernTraps';
 import { preloadFace } from './lib/portraitFaces';
@@ -996,6 +998,12 @@ function App() {
     }
     {
       const q = currentQuizData[currentQuestionIndex] as QuizQuestion | undefined;
+      // 出題の控え（分析用。どの例文・画面に出た文字・選択肢の種類・罠の文字。lib/quiz/wordQuiz の quizLogCtx）。
+      // 文字の出し方は WordQuizContent の選択肢と同じ。単語モードの問題だけに付ける
+      const shownType = q?.resolvedType ?? (wordQuizType === 'auto' ? 'word-meaning' : wordQuizType);
+      const logCtx = currentMode === 'word' && q && shownType !== 'meaning-writing'
+        ? quizLogCtx(q, (o) => q.optionLabels?.[o.qid] ?? optionLabel(o, shownType))
+        : {};
       logEvent({
         area: 'vocab', action: 'answer', targetType: 'word', targetId: correctOption.qid,
         correct: isCorrect, chosen: selectedOption.qid,
@@ -1005,6 +1013,7 @@ function App() {
           mode: currentMode, reverse: isReverse || undefined, choices: q?.options?.map((o) => o.qid),
           teacher: readChatTeacher(),
           ...(isRetry ? { retry: true } : {}),
+          ...logCtx,
         },
       });
     }
@@ -1075,6 +1084,9 @@ function App() {
       recordAnswer(qid, isCorrect).catch((e) => console.warn('[recordAnswer] failed:', e));
       updateSrsState(qid, isCorrect).catch((e) => console.warn('[updateSrsState] failed:', e));
     }
+    // 出した例文の控え（分析用。単語モードの記述だけ。多義語の記述はいつも基本例文の0番なので付けない）
+    const shownQuestion = currentMode === 'word' ? (currentQuizData[currentQuestionIndex] as QuizQuestion | undefined) : undefined;
+    const logCtx = shownQuestion?.correct?.qid === qid ? quizLogCtx(shownQuestion) : {};
     // 記述の本文は answers 表にも残る。answers には誰の答えかが無いので、教員画面で学校・学年ごとに数えるために
     // ここにも ctx.answer として入れる（chosen は単語では qid の欄なので使わない。2026-11-27）
     logEvent({
@@ -1087,6 +1099,7 @@ function App() {
         teacher: readChatTeacher(),
         ...(result.matchedQid ? { matched: result.matchedQid } : {}),
         ...(isRetry ? { retry: true } : {}),
+        ...logCtx,
       },
     });
     if (isRetry) return;
@@ -1256,9 +1269,13 @@ function App() {
     // 対象は画面に出した意味だけ（例文の無い意味は出題していないので記録しない。
     // 条件は ExampleComprehensionContent と同じ quizMeanings）。
     const shownMeanings = quizMeanings(currentWord);
+    // 画面に出る文字が同じ意味は1つのボタンにまとめてある（きこゆ 156-1・156-3「申し上げ」。lib/quiz/exampleComprehension）。
+    // まとめたボタンは、入っている意味のどれかが問われている意味なら正解。例文の数・分母（getTotalScore）・qid ごとの記録は変えない
+    const options = comprehensionOptions(currentWord.meanings);
     for (const meaning of shownMeanings) {
-      const userAnswer = answers[meaning.qid];
-      const isCorrect = userAnswer === meaning.qid;
+      const isCorrect = isComprehensionCorrect(options, meaning.qid, answers[meaning.qid]);
+      // 正解の記録では、選んだ qid を問われた qid にそろえる（まとめたボタンの正解を誤答の形で残さない）
+      const userAnswer = isCorrect ? meaning.qid : answers[meaning.qid];
       if (isCorrect) correctCount++;
       recordAnswer(meaning.qid, isCorrect).catch((e) =>
         console.warn('[recordAnswer] failed:', e)
@@ -1449,7 +1466,8 @@ function App() {
       return countScored(currentQuizData as QuizQuestion[]);
     } else if (currentMode === 'polysemy') {
       if (polysemyQuizType === 'example-comprehension') {
-        // 加点は語ごと（全意味正解で +1。handleExampleComprehensionCheck）なので、分母も語の数
+        // 加点は語ごと（全意味正解で +1。handleExampleComprehensionCheck）なので、分母も語の数。
+        // 文字が同じ意味のボタンをまとめても、例文（問い）の数と語の数は変わらない
         return polysemyState.words.length;
       } else if (polysemyQuizType === 'context-writing') {
         return polysemyState.words.length; // 見出し語単位でカウント

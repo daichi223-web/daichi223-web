@@ -289,12 +289,19 @@ describe('judgeWriting: 語の意味を表さない短い断片は正解の言�
     for (const [qid, a] of cases) expect(['correct', 'other_sense'], `${qid}「${a}」`).not.toContain(verdictOf(qid, a));
   });
 
-  it('穴が1つの訳でも、1文字だけの断片は正解にも別義にもならない', () => {
-    const cases: Array<[string, string]> = [
-      ['48-1', 'な'], // 〜するな（禁止）
-      ['67-1', 'い'], // いる
+  it('穴が1つの訳の1文字は、その意味なら正解・同じ語のほかの意味なら別義（2026-12-22 ユーザー決定。それまでは無回答）', () => {
+    // 生徒の報告：ものす 67-3 の記述で、訳の穴「どこから〔 来 〕たのか」のとおり「来」と書いて無回答になった
+    const correct: Array<[string, string]> = [
+      ['67-3', '来'], ['67-3', '来る'], ['4-2', '似'], ['48-1', 'な'], ['67-1', 'い'], ['112-1', '例'], ['122-3', '品'],
     ];
-    for (const [qid, a] of cases) expect(['correct', 'other_sense'], `${qid}「${a}」`).not.toContain(verdictOf(qid, a));
+    for (const [qid, a] of correct) expect(verdictOf(qid, a), `${qid}「${a}」`).toBe('correct');
+    const other: Array<[string, string]> = [['67-1', '来'], ['67-3', 'い'], ['4-1', '似'], ['112-2', '例'], ['122-1', '品']];
+    for (const [qid, a] of other) expect(verdictOf(qid, a), `${qid}「${a}」`).toBe('other_sense');
+  });
+
+  it('かな1字の言い方は、同じ字を書いた答えだけに当たる（読みが同じ漢字「胃」「名」は正解にしない）', () => {
+    expect(verdictOf('67-1', '胃')).not.toBe('correct');
+    expect(verdictOf('48-1', '名')).not.toBe('correct');
   });
 
   it('呼応の副詞は、意味を表す側だけでも、つないだ形でも正解のまま', () => {
@@ -460,5 +467,40 @@ describe('baseKeyFromTokens: 原形の鍵', () => {
     expect(baseKeyFromTokens([t('仏事', '名詞', '一般', '仏事'), t('こと', '名詞', '非自立', 'こと')])).toBe('仏事こと');
     expect(baseKeyFromTokens([t('て', '助詞', '接続助詞', 'て'), t('いる', '動詞', '非自立', 'いる')])).toBe('ている');
     expect(baseKeyFromTokens([t('ます', '助動詞', '*', 'ます')])).toBe('ます');
+  });
+});
+
+// ---- 2026-12-22 無回答にする答えの線引き（ユーザー決定：「分からない」ボタンは置かない） ----
+describe('judgeWriting: 無回答にするのは、空・記号だけ・当たらないかな1文字だけ', () => {
+  it('空・記号だけ・絵文字だけの答えは無回答', () => {
+    for (const a of ['', '  ', '?', '？', '。', 'ー', '＊＊', '###', '…', '👍']) expect(verdictOf('67-3', a), `「${a}」`).toBe('blank');
+  });
+
+  it('どの言い方にも当たらない、かな・英数字の1文字は無回答（飛ばすときに打つ「あ」など）', () => {
+    for (const a of ['あ', 'ん', 'a', '1']) expect(verdictOf('67-3', a), `「${a}」`).toBe('blank');
+  });
+
+  it('当たらない漢字1文字は無回答にせず保留（自己判定へ回す）', () => {
+    for (const a of ['罪', '姿', '頃', '程']) expect(verdictOf('67-3', a), `「${a}」`).toBe('pending');
+  });
+});
+
+describe('judgeWriting: 全データ — 穴が1つの訳の穴は、その意味の正解', () => {
+  const holesOf = (text?: string): string[] => [...(text ?? '').matchAll(/〔\s*([^〔〕]*?)\s*〕/g)].map((m) => m[1]);
+  it('どの意味でも、訳の穴（1つだけの訳）をそのまま書けば正解', () => {
+    const bad: string[] = [];
+    let n = 0;
+    for (const w of realWords) {
+      const texts = [w.sense, ...(w.examples ?? []).map((e) => e.translation)];
+      for (const t of texts) {
+        const hs = holesOf(t);
+        if (hs.length !== 1 || !normalizeAnswer(hs[0])) continue;
+        n++;
+        const v = verdictOf(w.qid, hs[0]);
+        if (v !== 'correct') bad.push(`${w.qid}「${hs[0]}」=${v}`);
+      }
+    }
+    expect(n).toBeGreaterThan(1000);
+    expect(bad).toEqual([]);
   });
 });

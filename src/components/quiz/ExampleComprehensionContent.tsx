@@ -5,6 +5,7 @@ import { MarkedSentence } from './MarkedSentence';
 import { PolysemyInsight } from './WordInsightPanel';
 import { answerTone, quizMeanings, stripSenseBrackets } from './writingVerdict';
 import { shuffle } from '../../lib/shuffle';
+import { chosenQidFor, comprehensionOptions, isComprehensionCorrect } from '../../lib/quiz/exampleComprehension';
 
 export interface ExampleComprehensionContentProps {
   word: MultiMeaningWord;
@@ -48,8 +49,12 @@ export function ExampleComprehensionContent({ word, onCheck, onNext }: ExampleCo
   const meanings = quizMeanings(word);
   const unansweredCount = meanings.filter(meaning => !answers[meaning.qid]).length;
 
+  // 意味のボタン。画面に出る文字が同じ意味は1つにまとめる（同じ文字のボタンを2つ並べない。
+  // きこゆ 156-1・156-3「申し上げ」。lib/quiz/exampleComprehension）。採点（App.tsx）も同じ関数で決める
+  const options = comprehensionOptions(shuffledMeanings);
+
   // 全問正解かどうかを判定（画面に出した意味だけで数える）
-  const isAllCorrect = checked && meanings.length > 0 && meanings.every(meaning => answers[meaning.qid] === meaning.qid);
+  const isAllCorrect = checked && meanings.length > 0 && meanings.every(meaning => isComprehensionCorrect(options, meaning.qid, answers[meaning.qid]));
 
   return (
     <div>
@@ -60,7 +65,7 @@ export function ExampleComprehensionContent({ word, onCheck, onNext }: ExampleCo
 
       <div className="space-y-3 mb-4">
         {meanings.map((meaning) => {
-          const isCorrect = answers[meaning.qid] === meaning.qid;
+          const isCorrect = isComprehensionCorrect(options, meaning.qid, answers[meaning.qid]);
           const hasAnswer = !!answers[meaning.qid];
           const isWrong = hasAnswer && !isCorrect;
           // 答え合わせの時点で選んでいなかった例文。正解は示すが、自分で当てた例文とは見た目を分ける
@@ -112,20 +117,23 @@ export function ExampleComprehensionContent({ word, onCheck, onNext }: ExampleCo
 
               <p className="text-xs font-black text-rw-ink-soft tracking-wider mb-2 w-full">意味を選択</p>
               <div className="flex flex-wrap gap-2">
-                {shuffledMeanings.filter(m => m && m.qid && m.sense).map((m) => {
+                {options.map((option) => {
                   let buttonClass = 'px-4 py-2 border-2 rounded-xl transition text-sm font-bold';
                   // 答え合わせ後: 薄い地＋濃い文字＋太い枠＋記号（正解 ○・選んだ誤答 ×）
                   let tone: React.CSSProperties | undefined;
                   let sign = '';
+                  // まとめたボタンは、入っている意味のどれかがこの例文の意味なら正解
+                  const isAnswerButton = option.qids.includes(meaning.qid);
+                  const isSelected = !!answers[meaning.qid] && option.qids.includes(answers[meaning.qid]);
 
                   if (checked) {
                     buttonClass += ' pointer-events-none';
-                    if (m.qid === meaning.qid) {
+                    if (isAnswerButton) {
                       // Correct answer
                       buttonClass += ' text-rw-ink';
                       tone = answerTone('var(--rw-ok)');
                       sign = '○ ';
-                    } else if (answers[meaning.qid] === m.qid) {
+                    } else if (isSelected) {
                       // Selected wrong answer
                       buttonClass += ' text-rw-ink';
                       tone = answerTone('var(--rw-ng)');
@@ -134,7 +142,7 @@ export function ExampleComprehensionContent({ word, onCheck, onNext }: ExampleCo
                       buttonClass += ' bg-rw-paper border-rw-rule text-rw-ink-soft';
                     }
                   } else {
-                    if (answers[meaning.qid] === m.qid) {
+                    if (isSelected) {
                       buttonClass += ' bg-rw-ink text-rw-paper border-rw-ink';
                     } else {
                       buttonClass += ' bg-rw-paper border-rw-rule text-rw-ink hover:border-rw-ink';
@@ -143,12 +151,12 @@ export function ExampleComprehensionContent({ word, onCheck, onNext }: ExampleCo
 
                   return (
                     <button
-                      key={m.qid}
-                      onClick={() => handleAnswerSelect(meaning.qid, m.qid)}
+                      key={option.key}
+                      onClick={() => handleAnswerSelect(meaning.qid, chosenQidFor(option, meaning.qid))}
                       className={buttonClass}
                       style={tone}
                     >
-                      {sign}{stripSenseBrackets(m.sense) || 'データなし'}
+                      {sign}{option.label}
                     </button>
                   );
                 })}

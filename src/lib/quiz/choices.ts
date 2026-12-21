@@ -9,7 +9,7 @@ import {
   canUseAsDistractor,
   indexByLemma,
   nearbyFirst,
-  trapOverlapsSense,
+  trapOverlapsHeadword,
   type ChoiceMode,
   type SenseLike,
 } from '../senseEquivalence.js';
@@ -54,6 +54,7 @@ export type BuildChoicesResult = {
  * 選択肢の組み立て（純粋。ハンドラと検証スクリプトから呼ぶ）。
  * 誤答は「正解と同じ意味として紛れる qid」「正解と同じ語の表記ちがいの qid」を除き、
  * 誤答どうしも同じ意味・同じ表示にならないように選ぶ（src/lib/senseEquivalence）。
+ * 別の語から取る誤答は、正解の語のほかの意味と同じ意味になるものも除く（2026-12-22。canUseAsDistractor の中で見る）。
  */
 export function buildChoices(input: BuildChoicesInput): BuildChoicesResult {
   const { correct, qmap, candidateRows, traps, excludeQids: exclude, mode } = input;
@@ -89,14 +90,15 @@ export function buildChoices(input: BuildChoicesInput): BuildChoicesResult {
     }
   }
 
-  // ① 現代語の罠（古今異義語）。罠の文字列が正解の意味と同じになるものは入れない
+  // ① 現代語の罠（古今異義語）。罠の文字列が正解の意味と同じになるものは入れない。
+  //    正解の語のほかの意味と同じ言葉になる罠も入れない（その語の本当の意味を「現代語の罠」として出さない。2026-12-22）
   let trapPick: Choice[] = [];
   // ② 同一 lemma の別 sense（多義語内の弁別。例文が文脈を与える前提）。
   //    正解と同じ意味のもの（活用違い・本動詞/補助動詞など）は除く。
   //    「この語の意味を選ぶ」でも、意味が2つ以上ある語は例文を最初から出すので入れてよい
   let sameLemmaPick: Choice[] = [];
   if (senseAnswerMode) {
-    const usableTraps = traps.filter((t) => !trapOverlapsSense(t, correct));
+    const usableTraps = traps.filter((t) => !trapOverlapsHeadword(t, correct, byLemma));
     if (usableTraps.length > 0) {
       const t = usableTraps[Math.floor(rng() * usableTraps.length)];
       const trapRow: QRow = { qid: `trap:${correct.lemma}`, lemma: correct.lemma || "", sense: `〔 ${t} 〕` };
