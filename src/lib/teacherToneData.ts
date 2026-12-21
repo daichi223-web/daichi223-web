@@ -9,6 +9,8 @@ export type TeacherTone = {
   /** その段に上がったとき（段1は初めて会ったとき）に、ホームで1回だけ言う一言 */
   up: Record<string, string>;
   stages: Record<string, ToneLines>;
+  /** 段4（今までの台詞）に混ぜる厳しめの文（2026-12-22）。段2〜3・5〜7の厳しめの文は stages に入っている */
+  usual?: Pick<ToneLines, 'correct' | 'wrong' | 'drillCorrect' | 'drillWrong'>;
 };
 
 /** 敬語の段（1〜3）の、判定のほかの一言。どの先生も同じ */

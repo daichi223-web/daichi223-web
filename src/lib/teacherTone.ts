@@ -11,12 +11,39 @@ import { QUIZ_SOON_DAYS } from './teacherGreetings';
 /**
  * 段（teacherBond.ts の bondStage）に合わせた台詞を選ぶ純関数（設計 docs/teacher-tone-design.md）。
  * 段1〜3＝敬語、段4＝今までの台詞、段5〜7＝判定とホームの一言が親しい口調に替わる。
+ * 段2から、判定の台詞に叱る・注文をつける文が混ざる（2026-12-22。段2〜3・5〜7は stages の中、段4は usual を今までの台詞に足す）。
  * 先生ごとの台詞は使うときに読み込む（teacherToneStore.ts）。読み込めていないときと、stage を渡さない呼び出しは、今までの台詞のまま。
  */
 const POLITE_MAX = 3;
 
 function toneOf(teacher: TeacherId, stage: number | undefined): ToneLines | undefined {
   return stage === undefined || stage === USUAL_STAGE ? undefined : toneLinesOf(teacher)?.stages[String(stage)];
+}
+
+/**
+ * 段4の、今までの台詞に厳しめの文を足したもの。pickVariant は配列ごとに前回の文を覚えるので、同じ配列を返すよう先生ごとに覚える。
+ * 段の台詞が読み込めていないときは undefined（今までの台詞のまま）。
+ */
+type UsualMix = { tone: object; word: TeacherLines; lesson: Partial<LessonLines> | undefined };
+const usualMix = new Map<TeacherId, UsualMix>();
+
+function mixedUsual(teacher: TeacherId, stage: number | undefined): UsualMix | undefined {
+  if (stage !== USUAL_STAGE) return undefined;
+  const tone = toneLinesOf(teacher);
+  const extra = tone?.usual;
+  if (!tone || !extra) return undefined;
+  const known = usualMix.get(teacher);
+  if (known?.tone === tone) return known;
+  const w = TEACHER_LINES[teacher] ?? TEACHER_LINES.sei;
+  const l = TEACHER_LESSON_LINES[teacher];
+  const mix: UsualMix = {
+    tone,
+    word: { ...w, correct: [...w.correct, ...extra.correct], wrong: [...w.wrong, ...extra.wrong] },
+    // 文法の台詞が無い先生には、厳しめの文だけを出さない（今までどおり中立の文）
+    lesson: l && { ...l, drillCorrect: [...(l.drillCorrect ?? []), ...extra.drillCorrect], drillWrong: [...(l.drillWrong ?? []), ...extra.drillWrong] },
+  };
+  usualMix.set(teacher, mix);
+  return mix;
 }
 
 /** 敬語の段か（段の台詞が読み込めているときだけ） */
@@ -28,7 +55,7 @@ export function isPoliteStage(teacher: TeacherId, stage: number | undefined): bo
 export function wordLinesFor(teacher: TeacherId, stage?: number): TeacherLines {
   const usual = TEACHER_LINES[teacher] ?? TEACHER_LINES.sei;
   const tone = toneOf(teacher, stage);
-  if (!tone) return usual;
+  if (!tone) return mixedUsual(teacher, stage)?.word ?? usual;
   return { ...usual, ...(isPoliteStage(teacher, stage) ? POLITE_LINES : {}), correct: tone.correct, wrong: tone.wrong };
 }
 
@@ -36,7 +63,7 @@ export function wordLinesFor(teacher: TeacherId, stage?: number): TeacherLines {
 export function lessonLinesFor(teacher: TeacherId, stage?: number): Partial<LessonLines> | undefined {
   const usual = TEACHER_LESSON_LINES[teacher];
   const tone = toneOf(teacher, stage);
-  if (!tone) return usual;
+  if (!tone) return mixedUsual(teacher, stage)?.lesson ?? usual;
   const { drillCorrect, drillWrong } = tone;
   return {
     ...usual,

@@ -160,21 +160,38 @@ describe('段ごとの台詞', () => {
     for (const id of ids) expect(toneLinesOf(id), id).toBeDefined();
   });
 
-  it('段4・段を渡さないときは、今までの台詞そのもの', () => {
-    expect(wordLinesFor('sei', 4)).toBe(TEACHER_LINES.sei);
+  it('段を渡さないときは今までの台詞そのもの。段4は今までの台詞に厳しめの文（正解6・不正解6）を足したもの', () => {
     expect(wordLinesFor('sei')).toBe(TEACHER_LINES.sei);
+    const w = wordLinesFor('sei', 4);
+    const extra = toneLinesOf('sei')!.usual!;
+    expect(w.correct).toEqual([...TEACHER_LINES.sei.correct, ...extra.correct]);
+    expect(w.wrong).toEqual([...TEACHER_LINES.sei.wrong, ...extra.wrong]);
+    expect(w.trap).toBe(TEACHER_LINES.sei.trap);
+    expect(wordLinesFor('sei', 4)).toBe(w); // 同じ配列を返す（前回の文を覚えるため）
+    for (const id of ids) {
+      const l = lessonLinesFor(id, 4);
+      const u = TEACHER_LESSON_LINES[id];
+      if (!u) expect(l, id).toBeUndefined();
+      else expect(l!.drillWrong, id).toEqual([...u.drillWrong, ...toneLinesOf(id)!.usual!.drillWrong]);
+    }
   });
 
-  it('6つの段に 正解30・不正解30・ホーム20・文法10ずつ。先生の中で重複なし・変数の書き忘れなし', () => {
+  it('6つの段に 正解・不正解・ホーム20・文法。段2からは厳しめの文が入る。先生の中で重複なし・変数の書き忘れなし', () => {
     for (const id of ids) {
       const t = toneLinesOf(id)!;
       expect(Object.keys(t.stages)).toEqual(['1', '2', '3', '5', '6', '7']);
-      const all = Object.values(t.stages).flatMap((s) => {
-        expect([s.correct, s.wrong, s.home, s.drillCorrect, s.drillWrong].map((x) => x.length)).toEqual([30, 30, 20, 10, 10]);
+      const all = Object.entries(t.stages).flatMap(([n, s]) => {
+        // 段1は叱らない（2026-12-22「叱るのは三日ぐらい経ってから」）。段2から正解・不正解に6文、文法に2文ずつ足す
+        const want = n === '1' ? [30, 30, 20, 10, 10] : [36, 36, 20, 12, 12];
+        expect([s.correct, s.wrong, s.home, s.drillCorrect, s.drillWrong].map((x) => x.length), `${id} 段${n}`).toEqual(want);
         for (const x of [...s.wrong, ...s.drillWrong]) expect(x).toContain('「{正解}」');
         for (const x of [...s.correct, ...s.home, ...s.drillCorrect]) expect(x).not.toMatch(/[{}]/);
         return Object.values(s).flat();
       });
+      const u = t.usual!;
+      expect([u.correct, u.wrong, u.drillCorrect, u.drillWrong].map((x) => x.length), id).toEqual([6, 6, 2, 2]);
+      for (const x of [...u.wrong, ...u.drillWrong]) expect(x).toContain('「{正解}」');
+      all.push(...Object.values(u).flat());
       expect(new Set(all).size).toBe(all.length);
       for (let n = 1; n <= 7; n++) expect(stageUpLine(id, n)).toBeTruthy();
     }
