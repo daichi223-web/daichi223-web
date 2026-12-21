@@ -5,7 +5,7 @@
 // user_id の生値は返さず、先頭 8 桁（衝突時は延長）に置き換える。
 import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { getEncryptionKey, decrypt } from "./_pii.js";
-import { schoolCode } from "../src/lib/schools.js";
+import { schoolCode, isTeacherEmail } from "../src/lib/schools.js";
 
 export type Ident = { school: string; grade?: number | null; cls?: number | null; num?: number | null };
 export type UsageUser = { id: string } & Partial<Ident>;
@@ -31,6 +31,9 @@ export async function loadIdentities() {
     key = null;
   }
   const identity = new Map<string, Ident>();
+  // 先生（プロフィールの role が teacher か @spec.ed.jp）。学年を入れている先生もいるので、学年の有無とは別に持つ。
+  // メールそのものは返さない（宿題の進み具合で生徒だけを数えるのに使う。api/_teacher_homework.ts）
+  const teachers = new Set<string>();
   let decryptFailed = 0;
   for (const p of profiles) {
     const ident: Ident = { school: schoolCode(p.cohort) };
@@ -42,6 +45,7 @@ export async function loadIdentities() {
           ident.grade = o.grade ?? null;
           ident.cls = o.class ?? null;
           ident.num = o.number ?? null;
+          if (o.role === "teacher" || (typeof o.email === "string" && isTeacherEmail(o.email))) teachers.add(p.id);
         } catch {
           decryptFailed++;
         }
@@ -52,6 +56,7 @@ export async function loadIdentities() {
   return {
     profileIds: profiles.map((p) => p.id),
     identity,
+    teachers,
     piiDecrypted: !!key,
     decryptFailed,
     schools: [...new Set(profiles.map((p) => schoolCode(p.cohort)))].sort(),

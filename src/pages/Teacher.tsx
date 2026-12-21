@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import FeedbackTab from "../components/teacher/FeedbackTab";
+import HomeworkTab from "../components/teacher/HomeworkTab";
 import RankingTab from "../components/teacher/RankingTab";
 import StaffTab from "../components/teacher/StaffTab";
 import { fetchStaffCohort, staffHeaders } from "../lib/staffAccess";
@@ -126,6 +127,7 @@ const SCHOOL_TABS = [
   ["analytics", "誤答分析"],
   ["texts", "教材公開"],
   ["quizrange", "小テスト範囲"],
+  ["homework", "宿題"],
   ["ranking", "みんなの頑張り"],
   ["noble", "段位プレビュー"],
 ] as const;
@@ -175,6 +177,7 @@ function SchoolTeacher({ cohort }: { cohort: string }) {
       {tab === "analytics" && <WritingMistakesByGroup getQuestionDisplay={(qid) => questionDisplay(words, qid)} own={cohort} />}
       {tab === "texts" && <TextsManageView own={cohort} />}
       {tab === "quizrange" && <QuizRangeView own={cohort} />}
+      {tab === "homework" && <HomeworkTab callAPI={callAPI} own={cohort} />}
       {tab === "ranking" && <RankingTab callAPI={callAPI} />}
       {tab === "noble" && <NoblePreviewView />}
     </div>
@@ -191,7 +194,7 @@ function questionDisplay(words: any[], qid: string): string {
 
 function OwnerTeacher() {
   const [token, setToken] = useState<string | null>(() => getToken());
-  const [activeTab, setActiveTab] = useState<"answers" | "candidates" | "analytics" | "texts" | "noble" | "quizrange" | "usage" | "guest" | "feedback" | "ranking" | "staff">("usage");
+  const [activeTab, setActiveTab] = useState<"answers" | "candidates" | "analytics" | "texts" | "noble" | "quizrange" | "usage" | "guest" | "feedback" | "ranking" | "staff" | "homework">("usage");
   const [rows, setRows] = useState<any[]>([]);
   const [candidates, setCandidates] = useState<any[]>([]);
   const [err, setErr] = useState<string | null>(null);
@@ -538,6 +541,16 @@ function OwnerTeacher() {
           <span className="hidden sm:inline">📌 小テスト範囲</span>
         </button>
         <button
+          onClick={() => setActiveTab("homework")}
+          className={`shrink-0 whitespace-nowrap px-2 sm:px-4 py-2 text-sm sm:text-base font-medium transition ${
+            activeTab === "homework"
+              ? "text-blue-600 border-b-2 border-blue-600"
+              : "text-slate-600 hover:text-slate-800"
+          }`}
+        >
+          <span>宿題</span>
+        </button>
+        <button
           onClick={() => setActiveTab("guest")}
           className={`shrink-0 whitespace-nowrap px-2 sm:px-4 py-2 text-sm sm:text-base font-medium transition ${
             activeTab === "guest"
@@ -870,6 +883,7 @@ function OwnerTeacher() {
       {activeTab === "texts" && <TextsManageView />}
 
       {activeTab === "quizrange" && <QuizRangeView />}
+      {activeTab === "homework" && <HomeworkTab callAPI={callAPI} />}
       {activeTab === "guest" && <GuestAccessView />}
       {activeTab === "feedback" && <FeedbackTab callAPI={callAPI} />}
       {activeTab === "ranking" && <RankingTab callAPI={callAPI} />}

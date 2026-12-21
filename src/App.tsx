@@ -1576,6 +1576,16 @@ function App() {
             }}
             onOpenThemePicker={() => setShowThemePicker(true)}
             onOpenTeacherPicker={() => { setThemeFocus('teacher'); setShowThemePicker(true); }}
+            onStartQidQuiz={(qids) => {
+              // 宿題カードの「単語の残りを解く」。?qid= と同じ流れで、まだ正解していない語だけを出す（戻り先はホーム）
+              if (qids.length === 0) return;
+              setReturnTo(null);
+              setQuizQidFilter(qids);
+              setQuizMode('focus');
+              setCurrentMode('word');
+              setShowHome(false);
+              void setupQuiz(qids, null, undefined, 'word');
+            }}
           />
         </div>
       </div>

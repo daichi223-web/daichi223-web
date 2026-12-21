@@ -24,6 +24,7 @@ import { quizRangeHeadline, type QuizRange } from '@/lib/quizRange';
 import { TEACHER_VOICE_ENABLED } from '@/lib/teachers';
 import { TeacherGreeting } from '@/components/quiz/TeacherGreeting';
 import { HomeKyotoRow } from '@/components/ranking/HomeKyotoRow';
+import { HomeHomework } from '@/components/HomeHomework';
 import { isGuest } from '@/lib/guest';
 import { setHomeAccountLink } from '@/lib/homeAccountLink';
 import { PostName } from '@/components/noble/KanshokuPicker';
@@ -63,6 +64,8 @@ type Props = {
   onOpenThemePicker: () => void;
   /** あいさつの先生の絵をタップしたとき（テーマ画面を先生の欄で開く） */
   onOpenTeacherPicker?: () => void;
+  /** 宿題カードの「単語の残りを解く」。渡した qid だけで単語クイズを始める（戻り先はホーム） */
+  onStartQidQuiz?: (qids: string[]) => void;
 };
 
 function todayLabel(): string {
@@ -88,6 +91,7 @@ export default function HomeReiwa({
   onSwitchMode,
   onOpenThemePicker,
   onOpenTeacherPicker,
+  onStartQidQuiz,
 }: Props) {
   const [vocab, setVocab] = useState<VocabEntry[]>([]);
   const [streak, setStreak] = useState(0);
@@ -210,6 +214,8 @@ export default function HomeReiwa({
           </div>
         </button>
       )}
+      {/* 宿題（教員が出した宿題と自分の進み具合。2026-12-21。出せないときは何も出さない） */}
+      <HomeHomework onStartQidQuiz={onStartQidQuiz} />
       {dataError && (
         <div className="mb-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-900" role="alert">
           学習記録を取得できませんでした。通信状態を確認してから再読み込みしてください。

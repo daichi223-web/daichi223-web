@@ -92,6 +92,8 @@ const OUTSIDERS: [string, Row][] = [
 /** 誰でも呼べるもの（お試しのログインと、自分の権限の問い合わせ） */
 const PUBLIC = ['guestLogin', 'guestCheck', 'staffMe'];
 const PROTECTED = ACTIONS.filter((a) => !PUBLIC.includes(a) && a !== 'acceptStaffInvite');
+const KU_HW = '11111111-1111-4111-8111-111111111111';
+const UW_HW = '22222222-2222-4222-8222-222222222222';
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -114,6 +116,10 @@ beforeEach(() => {
     quiz_ranges: [{ cohort: 'default', label: 'KUの範囲', active: true }, { cohort: 'nishi', label: 'UWの範囲', active: true }],
     text_publications: [{ slug: 'a', cohort: 'default', published: true }, { slug: 'b', cohort: 'nishi', published: true }, { slug: 'c', cohort: '2A-2026', published: true }],
     overrides: [{ qid: '1-1', answer_norm: 'a', label: 'OK', active: true }],
+    homeworks: [
+      { id: KU_HW, cohort: 'default', title: 'KUの宿題', grade: 1, word_from: 101, word_to: 150, topics: [], start_date: '2026-12-21', due_date: '2026-12-25', note: null, active: true, updated_at: 'a' },
+      { id: UW_HW, cohort: 'nishi', title: 'UWの宿題', grade: null, word_from: null, word_to: null, topics: ['jodoshi-ki'], start_date: '2026-12-21', due_date: '2026-12-25', note: null, active: true, updated_at: 'a' },
+    ],
   };
 });
 
@@ -150,8 +156,8 @@ describe('権限の無い人', () => {
 });
 
 describe('浦和西の先生', () => {
-  it('開いている操作は、決めた9つだけ', () => {
-    expect([...SCHOOL_ACTIONS].sort()).toEqual(['acceptStaffInvite', 'getQuizRange', 'listRankingMembers', 'setQuizRange', 'setRankingHidden', 'staffMe', 'usageAreas', 'usageStumbles', 'usageWritingAnswers']);
+  it('開いている操作は、決めた12だけ', () => {
+    expect([...SCHOOL_ACTIONS].sort()).toEqual(['acceptStaffInvite', 'getQuizRange', 'homeworkProgress', 'listHomeworks', 'listRankingMembers', 'setHomework', 'setQuizRange', 'setRankingHidden', 'staffMe', 'usageAreas', 'usageStumbles', 'usageWritingAnswers']);
   });
 
   it('ほかの操作は、同じ端末に共通のログインが残っていても全部断られる', async () => {
@@ -204,6 +210,56 @@ describe('浦和西の先生', () => {
     expect(ok.body.row).toMatchObject({ cohort: 'nishi', range_from: 1, updated_by: 'staff:uw-teach' });
   });
 
+  it('宿題の一覧は自校の分だけ。ほかの学校を指定したら断る', async () => {
+    const r = await get(UW, 'listHomeworks');
+    expect(r.status).toBe(200);
+    expect(r.body.cohort).toBe('nishi');
+    expect(r.body.rows.map((x: Row) => [x.cohort, x.id])).toEqual([['nishi', UW_HW]]);
+    expect((await get(UW, 'listHomeworks', { cohort: 'nishi' })).body.rows).toHaveLength(1);
+    for (const cohort of ['default', '', ' nishi']) expect((await get(UW, 'listHomeworks', { cohort })).status).toBe(401);
+    const make = { title: '宿題', wordFrom: 1, wordTo: 10, startDate: '2026-12-21', dueDate: '2026-12-25' };
+    expect((await post(UW, 'setHomework', { ...make, cohort: 'default' })).status).toBe(401);
+    expect(db.writes).toEqual([]);
+    const ok = await post(UW, 'setHomework', make);
+    expect(ok.status).toBe(200);
+    expect(db.tables.homeworks.at(-1)).toMatchObject({ cohort: 'nishi', title: '宿題', created_by: 'staff:uw-teach', active: true });
+  });
+
+  it('ほかの学校の宿題の id では、進み具合も変更も取り下げも 404 で、何も書かれない', async () => {
+    const before = structuredClone(db.tables.homeworks);
+    expect((await get(UW, 'homeworkProgress', { id: KU_HW })).status).toBe(404);
+    expect((await post(UW, 'setHomework', { id: KU_HW, title: '書き換え', wordFrom: 1, wordTo: 10, startDate: '2026-12-21', dueDate: '2026-12-25' })).status).toBe(404);
+    expect((await post(UW, 'setHomework', { id: KU_HW, active: false })).status).toBe(404);
+    expect((await post(UW, 'setHomework', { id: KU_HW, active: true })).status).toBe(404);
+    expect(db.writes).toEqual([]);
+    expect(db.rpc).toEqual([]);
+    expect(db.tables.homeworks).toEqual(before);
+    // 自校の宿題は取り下げられる。学校を移すことはできない
+    expect((await post(UW, 'setHomework', { id: UW_HW, active: false })).status).toBe(200);
+    expect(db.tables.homeworks[1]).toMatchObject({ active: false, updated_by: 'staff:uw-teach' });
+    expect((await post(UW, 'setHomework', { id: UW_HW, cohort: 'default', title: 'x', topics: ['jodoshi-ki'], startDate: '2026-12-21', dueDate: '2026-12-25' })).status).toBe(401);
+    expect(db.tables.homeworks[0]).toEqual(before[0]);
+  });
+
+  it('宿題の進み具合は自校の生徒だけで数え、生徒の ID は返さない', async () => {
+    const r = await get(UW, 'homeworkProgress', { id: UW_HW });
+    expect(r.status).toBe(200);
+    expect(db.rpc).toHaveLength(1);
+    const { name, args } = db.rpc[0];
+    expect(name).toBe('homework_progress');
+    expect(args).toMatchObject({ p_users: ['uw-1'], p_from: '2026-12-20T15:00:00.000Z', p_to: '2026-12-25T15:00:00.000Z', p_word_from: null, p_word_to: null, p_topics: ['jodoshi-ki'] });
+    // モックは [] を返す（集計の形でない）が、未着手の行として出す
+    expect(r.body.students).toEqual([{ school: 'UW', grade: 2, cls: 3, num: 12, wordAnswered: 0, wordCorrect: 0, wordWrong2: 0, topics: {}, last: null }]);
+    expect(r.body.topicTotals).toEqual({});
+    expect(r.text).not.toMatch(/ku-1|uw-1|"KU"|"num":41|@/);
+    // 締切のあとも含める・浦和高校の組を指定
+    await get(UW, 'homeworkProgress', { id: UW_HW, late: '1' });
+    expect(db.rpc.at(-1)!.args.p_to).toBeNull();
+    await get(UW, 'homeworkProgress', { id: UW_HW, grade: '1', cls: '7' });
+    expect(db.rpc.at(-1)!.args.p_users).toEqual([]);
+    expect(db.writes).toEqual([]);
+  });
+
   it('教材は、自校と共通だけが見え、変えられるのは自校だけ', async () => {
     const t = (o: Row) => call(texts, { headers: UW, ...o });
     expect((await t({})).body.rows.map((r: Row) => r.cohort)).toEqual(['default', 'nishi']);
@@ -230,6 +286,15 @@ describe('全校の人（今までどおり）', () => {
     expect((await get(OWNER, 'listRankingMembers')).body.rows).toHaveLength(2);
     expect((await get(OWNER, 'getQuizRange')).body.row.label).toBe('KUの範囲');
     expect((await call(texts, { headers: OWNER })).body.rows).toHaveLength(3);
+  });
+
+  it('宿題は学校を選べ、進み具合はその宿題の学校・学年の生徒だけ', async () => {
+    expect((await get(OWNER, 'listHomeworks')).body.rows.map((x: Row) => x.id)).toEqual([KU_HW]);
+    expect((await get(OWNER, 'listHomeworks', { cohort: 'nishi' })).body.rows.map((x: Row) => x.id)).toEqual([UW_HW]);
+    const r = await get(OWNER, 'homeworkProgress', { id: KU_HW });
+    expect(r.status).toBe(200);
+    expect(db.rpc[0].args).toMatchObject({ p_users: ['ku-1'], p_word_from: 101, p_word_to: 150, p_topics: [] });
+    expect(r.body.students.map((s: Row) => [s.school, s.grade, s.cls, s.num])).toEqual([['KU', 1, 7, 41]]);
   });
 
   it('定時の集計（CRON_SECRET）は今までどおり通る', async () => {

@@ -17,6 +17,7 @@ import listRecentAnswers from "./_teacher_listRecentAnswers.js";
 import overrideAnswer from "./_teacher_overrideAnswer.js";
 import upsertOverride from "./_teacher_upsertOverride.js";
 import { getQuizRange, setQuizRange } from "./_teacher_quizRange.js";
+import { listHomeworks, setHomework, homeworkProgress } from "./_teacher_homework.js";
 import usageData from "./_teacher_usageData.js";
 import usageAreas from "./_teacher_usageAreas.js";
 import usageStumbles from "./_teacher_usageStumbles.js";
@@ -39,6 +40,10 @@ const ROUTES: Record<string, Handler> = {
   upsertOverride,
   getQuizRange,
   setQuizRange,
+  // 宿題（学校ごとに出し、組ごとに進み具合を見る）。api/_teacher_homework.ts
+  listHomeworks,
+  setHomework,
+  homeworkProgress,
   usageData,
   usageAreas,
   usageStumbles,
@@ -75,6 +80,9 @@ export const SCHOOL_ACTIONS: ReadonlySet<string> = new Set([
   "setRankingHidden",
   "getQuizRange",
   "setQuizRange",
+  "listHomeworks",
+  "setHomework",
+  "homeworkProgress",
   "staffMe",
   "acceptStaffInvite",
 ]);
