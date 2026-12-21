@@ -51,9 +51,12 @@ import { SEIRYODEN } from "@/lib/miyako/seiryoden";
 import { KOKYU } from "@/lib/miyako/kokyu";
 import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import byodoinMp4 from "@/assets/douga/byodoin.mp4";
+import daibutsuMp4 from "@/assets/douga/daibutsu.mp4";
+import daigokudenMp4 from "@/assets/douga/daigokuden.mp4";
 import hosshojiMp4 from "@/assets/douga/hosshoji.mp4";
 import rajomonMp4 from "@/assets/douga/rajomon.mp4";
 import suzakumonMp4 from "@/assets/douga/suzakumon.mp4";
+import suzakuojiMp4 from "@/assets/douga/suzakuoji.mp4";
 import toshodaijiMp4 from "@/assets/douga/toshodaiji.mp4";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
 import { IORI, MY_IORI, ioriOf, readIori, writeIori, type Iori } from "@/lib/miyako/iori";
@@ -2255,12 +2258,27 @@ function HogakuE({ ie, ieName, muki, saki, iku, yado, onPick }: { ie: Pt; ieName
   );
 }
 
-/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/・suzakumon-3d/ */
+/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/・suzakumon-3d/・suzakuoji-3d/・daigokuden-3d/・daibutsu-3d/ */
 const DOUGA: Partial<Record<string, { src: string; label: string; note: string[] }>> = {
   "heijo-suzakumon": {
     src: suzakumonMp4,
     label: "建ったころの平城宮の朱雀門。軒を見上げてから昇り、全体を見る",
     note: ["映像は想像による復元。", "奈良文化財研究所の復原図をもとに作成。"],
+  },
+  "heijo-suzaku": {
+    src: suzakuojiMp4,
+    label: "できたころの平城京の朱雀大路。大路の上へ昇り、突き当たりの朱雀門を見る",
+    note: ["映像は想像による復元。", "大路の幅と溝は発掘の報告をもとに作成。"],
+  },
+  "heijo-daigokuden": {
+    src: daigokudenMp4,
+    label: "建ったころの平城宮の大極殿。正面から昇り、広場と回廊まで見わたす",
+    note: ["映像は想像による復元。", "奈良文化財研究所の復原図をもとに作成。"],
+  },
+  daibutsu: {
+    src: daibutsuMp4,
+    label: "開眼のころの東大寺の大仏殿。扉をくぐり、大仏の顔の高さまで昇る",
+    note: ["映像は想像による復元。", "大仏殿の大きさは奈良文化財研究所の研究、大仏は東大寺要録の寸法をもとに作成。"],
   },
   toshodaiji: {
     src: toshodaijiMp4,
