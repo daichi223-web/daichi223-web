@@ -2,14 +2,16 @@
  * 襲（かさね）の衣箱（2026-12-22 ユーザー指示「女性には、小物よりも着物を替えられる方がいい」「布、絹などをもらって集まると着物ができる？」
  * 「正解をためると布が手に入るシステムは？」・計画の承認）。
  *
- * 宮仕えの道（lib/sugata の miyazukae）の人だけ：これまでの正解 SILK_PER 問ごとに絹を1疋賜り、
- * KASANE_COST 疋で襲を一つ仕立て、仕立てた襲から一つを選んで着る。記録は端末（STORAGE_KEYS.kasane）。
+ * 宮仕えの道（lib/sugata の miyazukae）の人だけ：目標の襲を一つ選び、これまでの正解 SILK_PER 問ごとに、
+ * 目標に足りない色の絹を1疋賜る。五つの衣と単の6色（KASANE_COST 疋）がそろうと仕立てられ、仕立てた襲から一つを選んで着る。
+ * （2026-12-23 ユーザー指示「完成形から、逆に必要な素材を設定しておいて、その素材が集まったら作れる」・選択「目標の襲を選び、足りない色から」「6枚＝1枚ずつ」）
+ * 記録は端末（STORAGE_KEYS.kasane）。
  * 小物の賜り物（lib/tamawari）は男女共通のまま。
  *
  * 襲の重ね方は『満佐須計装束抄』「女房の装束の色」（綺陽装束研究所 kariginu.jp の「漢字変換バージョン」による。底本は未確認）。
  * quote はその本文のまま。五つの衣（上から）と単の色は quote から読んだもの。
  * 濃淡の向き（「匂ひて」で上下の向きが書かれていない所）と、色の見本の色（HEX）は画面のために決めたもので、史料の値ではない。
- * 何問で1疋・何疋で1つ、もゲームの決まり。
+ * 何問で1疋・1枚に1疋・届く色の順（外の衣から）も、ゲームの決まり。
  *
  * id は記録の鍵なので変えない。
  */
@@ -211,21 +213,34 @@ export const KASANE_SOURCE = "『満佐須計装束抄』「女房の装束の�
 
 /** 何問正解で絹1疋か（ゲームの決まり） */
 export const SILK_PER = 50;
-/** 襲を一つ仕立てるのに要る絹の疋数（ゲームの決まり） */
-export const KASANE_COST = 5;
+/** 襲を一つ仕立てるのに要る絹の疋数（五つの衣と単に1疋ずつ。ゲームの決まり） */
+export const KASANE_COST = 6;
+/** 2026-12-22 版（色の無い絹5疋で一つ）の決まり。古い記録の読み替えにだけ使う */
+const OLD_COST = 5;
+
+/** 襲の6枚の色（五つの衣を上から、最後が単） */
+export function layersOf(item: KasaneItem): KasaneColor[] {
+  return [...item.kinu, item.hitoe];
+}
 
 // ── 記録（端末） ──
 
 export interface KasaneState {
-  /** これまでに賜った絹の疋数（使った分も含む） */
+  /** これまでに賜った絹の疋数（使った分も含む。正解数から出す合計と比べて、増えた分だけ賜る） */
   earned: number;
+  /** 手元の色の絹（色ごとの疋数） */
+  silks: Partial<Record<KasaneColor, number>>;
+  /** 手元のまだ染めていない絹（2026-12-22 版の記録から引き継いだ分。目標の襲に足りない色に染めて使う） */
+  loose: number;
+  /** 目標の襲（選んでいなければ null＝まだ仕立てていない最初の襲が目標） */
+  target: KasaneId | null;
   /** 仕立てた襲と日付 */
   made: Partial<Record<KasaneId, string>>;
   /** 着ている襲（無ければ null） */
   wearing: KasaneId | null;
 }
 
-const EMPTY: KasaneState = { earned: 0, made: {}, wearing: null };
+const empty = (): KasaneState => ({ earned: 0, silks: {}, loose: 0, target: null, made: {}, wearing: null });
 
 function storage(): Storage | null {
   try {
@@ -235,14 +250,19 @@ function storage(): Storage | null {
   }
 }
 
-/** 壊れた値・知らない id は捨てる */
+const count = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) && x > 0 ? Math.floor(x) : 0);
+
+/**
+ * 壊れた値・知らない id や色は捨てる。
+ * 2026-12-22 版の記録（silks が無い）は、使っていない絹（賜った数 − 5×仕立てた数）を「まだ染めていない絹」にする。
+ */
 export function readKasane(): KasaneState {
   const raw = storage()?.getItem(STORAGE_KEYS.kasane);
-  if (!raw) return { ...EMPTY, made: {} };
+  if (!raw) return empty();
   try {
     const v = JSON.parse(raw) as Record<string, unknown>;
-    if (!v || typeof v !== "object" || Array.isArray(v)) return { ...EMPTY, made: {} };
-    const earned = typeof v.earned === "number" && Number.isFinite(v.earned) && v.earned > 0 ? Math.floor(v.earned) : 0;
+    if (!v || typeof v !== "object" || Array.isArray(v)) return empty();
+    const earned = count(v.earned);
     const made: KasaneState["made"] = {};
     if (v.made && typeof v.made === "object" && !Array.isArray(v.made)) {
       for (const [k, d] of Object.entries(v.made as Record<string, unknown>)) {
@@ -250,9 +270,23 @@ export function readKasane(): KasaneState {
       }
     }
     const wearing = typeof v.wearing === "string" && made[v.wearing as KasaneId] ? (v.wearing as KasaneId) : null;
-    return { earned, made, wearing };
+    const silks: KasaneState["silks"] = {};
+    let loose: number;
+    if (v.silks && typeof v.silks === "object" && !Array.isArray(v.silks)) {
+      for (const [c, n] of Object.entries(v.silks as Record<string, unknown>)) {
+        if (c in KASANE_COLORS && count(n) > 0) silks[c as KasaneColor] = count(n);
+      }
+      loose = count(v.loose);
+    } else {
+      loose = Math.max(0, earned - OLD_COST * Object.keys(made).length);
+    }
+    const target =
+      typeof v.target === "string" && BY_ID.has(v.target as KasaneId) && !made[v.target as KasaneId]
+        ? (v.target as KasaneId)
+        : null;
+    return { earned, silks, loose, target, made, wearing };
   } catch {
-    return { ...EMPTY, made: {} };
+    return empty();
   }
 }
 
@@ -268,9 +302,54 @@ function write(state: KasaneState): boolean {
 
 export const KASANE_EVENT = "kobun:kasane-change";
 
-/** 手元に残っている絹の疋数 */
+/** 手元にある絹の疋数（色の絹と、まだ染めていない絹） */
 export function silkLeft(state: KasaneState): number {
-  return Math.max(0, state.earned - KASANE_COST * Object.keys(state.made).length);
+  return state.loose + Object.values(state.silks).reduce((a, n) => a + (n ?? 0), 0);
+}
+
+/** その襲の6枚それぞれに、手元の色の絹が当たっているか（外の衣から順に当てる。単が最後） */
+export function layersFilled(state: KasaneState, id: KasaneId): boolean[] {
+  const have = { ...state.silks };
+  return layersOf(kasaneItem(id)).map((c) => {
+    if ((have[c] ?? 0) <= 0) return false;
+    have[c] = (have[c] ?? 0) - 1;
+    return true;
+  });
+}
+
+/** その襲に、手元の絹でまだ足りない色（外の衣から順、単が最後） */
+export function missingOf(state: KasaneState, id: KasaneId): KasaneColor[] {
+  const layers = layersOf(kasaneItem(id));
+  return layersFilled(state, id).flatMap((ok, i) => (ok ? [] : [layers[i]]));
+}
+
+/** 目標の襲（選んだ襲。選んでいない・仕立て済みなら、まだ仕立てていない最初の襲。全部仕立てたら null） */
+export function targetOf(state: KasaneState): KasaneId | null {
+  if (state.target && !state.made[state.target]) return state.target;
+  return KASANE_ITEMS.find((k) => !state.made[k.id])?.id ?? null;
+}
+
+/** 次に届く絹の色：目標に足りない色。目標がそろっていれば、表の順でほかのまだの襲に足りない色。どれも無ければ白 */
+function nextColor(state: KasaneState): KasaneColor {
+  const t = targetOf(state);
+  const order = t ? [t, ...KASANE_ITEMS.map((k) => k.id).filter((id) => id !== t)] : [];
+  for (const id of order) {
+    if (state.made[id]) continue;
+    const m = missingOf(state, id);
+    if (m.length > 0) return m[0];
+  }
+  return "shiro";
+}
+
+function addSilk(state: KasaneState, c: KasaneColor): KasaneState {
+  return { ...state, silks: { ...state.silks, [c]: (state.silks[c] ?? 0) + 1 } };
+}
+
+/** まだ染めていない絹を、目標に足りない色から順に染める */
+function dyeLoose(state: KasaneState): KasaneState {
+  let s = state;
+  while (s.loose > 0) s = { ...addSilk(s, nextColor(s)), loose: s.loose - 1 };
+  return s;
 }
 
 /** これまでの正解数 → 賜る絹の疋数の合計 */
@@ -278,16 +357,50 @@ export function silkFor(totalCorrect: number): number {
   return totalCorrect > 0 ? Math.floor(totalCorrect / SILK_PER) : 0;
 }
 
+/** 結果画面の札に出す中身 */
+export interface SilkGain {
+  /** 今回賜った絹の色（届いた順） */
+  colors: KasaneColor[];
+  /** 目標の襲（全部仕立てたら null） */
+  target: KasaneId | null;
+  /** 目標の襲まであと何疋 */
+  need: number;
+}
+
 /**
- * 結果画面で呼ぶ（宮仕えの道の人だけ）。これまでの正解数から絹の合計を出し、増えた分を記録して返す（増えなければ0）。
- * 合計は減らさない（記録の読み込みが遅れて小さい数が来ても、前の値のまま）。
+ * 結果画面で呼ぶ（宮仕えの道の人だけ）。これまでの正解数から絹の合計を出し、増えた分を目標に足りない色で賜って記録する。
+ * 増えなければ null。合計は減らさない（記録の読み込みが遅れて小さい数が来ても、前の値のまま）。
  */
-export function noteSilk(totalCorrect: number): number {
+export function noteSilk(totalCorrect: number): SilkGain | null {
   const state = readKasane();
   const total = silkFor(totalCorrect);
-  if (total <= state.earned) return 0;
-  const gained = total - state.earned;
-  return write({ ...state, earned: total }) ? gained : 0;
+  if (total <= state.earned) return null;
+  let s = dyeLoose(state);
+  const colors: KasaneColor[] = [];
+  for (let i = state.earned; i < total; i++) {
+    const c = nextColor(s);
+    colors.push(c);
+    s = addSilk(s, c);
+  }
+  s = { ...s, earned: total };
+  if (!write(s)) return null;
+  const target = targetOf(s);
+  return { colors, target, need: target ? missingOf(s, target).length : 0 };
+}
+
+/** 目標の襲を選ぶ（まだ染めていない絹があれば、その色に染める）。仕立て済みなら false */
+export function setKasaneTarget(id: KasaneId): boolean {
+  if (!BY_ID.has(id)) return false;
+  const state = readKasane();
+  if (state.made[id]) return false;
+  return write(dyeLoose({ ...state, target: id }));
+}
+
+/** まだ染めていない絹を、いまの目標に足りない色に染める */
+export function dyeKasaneLoose(): boolean {
+  const state = readKasane();
+  if (state.loose <= 0) return false;
+  return write(dyeLoose(state));
 }
 
 /** 日付（YYYY-MM-DD） */
@@ -296,13 +409,19 @@ function localDate(now: Date): string {
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
-/** 襲を仕立てる。絹が足りない・仕立て済みなら false。はじめての襲はそのまま着る */
+/** 襲を仕立てる。6色そろっていない・仕立て済みなら false。はじめての襲はそのまま着る。目標だった襲なら目標を外す */
 export function makeKasane(id: KasaneId, now: Date = new Date()): boolean {
   if (!BY_ID.has(id)) return false;
   const state = readKasane();
-  if (state.made[id] || silkLeft(state) < KASANE_COST) return false;
+  if (state.made[id] || missingOf(state, id).length > 0) return false;
+  const silks = { ...state.silks };
+  for (const c of layersOf(kasaneItem(id))) {
+    const n = (silks[c] ?? 0) - 1;
+    if (n > 0) silks[c] = n;
+    else delete silks[c];
+  }
   const made = { ...state.made, [id]: localDate(now) };
-  return write({ ...state, made, wearing: state.wearing ?? id });
+  return write({ ...state, silks, made, wearing: state.wearing ?? id, target: state.target === id ? null : state.target });
 }
 
 /** 仕立てた襲を着る。仕立てていなければ false */
