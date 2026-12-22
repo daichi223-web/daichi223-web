@@ -53,6 +53,7 @@ import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import byodoinMp4 from "@/assets/douga/byodoin.mp4";
 import daibutsuMp4 from "@/assets/douga/daibutsu.mp4";
 import daigokudenMp4 from "@/assets/douga/daigokuden.mp4";
+import dairiMp4 from "@/assets/douga/dairi.mp4";
 import hosshojiMp4 from "@/assets/douga/hosshoji.mp4";
 import rajomonMp4 from "@/assets/douga/rajomon.mp4";
 import suzakumonMp4 from "@/assets/douga/suzakumon.mp4";
@@ -2265,7 +2266,7 @@ function HogakuE({ ie, ieName, muki, saki, iku, yado, onPick }: { ie: Pt; ieName
   );
 }
 
-/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/・suzakumon-3d/・suzakuoji-3d/・daigokuden-3d/・daibutsu-3d/ */
+/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/・suzakumon-3d/・suzakuoji-3d/・daigokuden-3d/・daibutsu-3d/・dairi-3d/ */
 const DOUGA: Partial<Record<string, { src: string; label: string; note: string[] }>> = {
   "heijo-suzakumon": {
     src: suzakumonMp4,
@@ -2286,6 +2287,11 @@ const DOUGA: Partial<Record<string, { src: string; label: string; note: string[]
     src: daibutsuMp4,
     label: "開眼のころの東大寺の大仏殿。扉をくぐり、大仏の顔の高さまで昇る",
     note: ["映像は想像による復元。", "大仏殿の大きさは奈良文化財研究所の研究、大仏は東大寺要録の寸法をもとに作成。"],
+  },
+  dairi: {
+    src: dairiMp4,
+    label: "平安宮の内裏。紫宸殿の南庭から屋根の上へ昇り、清涼殿の東庭へ降りる",
+    note: ["映像は想像による復元。", "殿舎の配置は発掘調査の図、紫宸殿の大きさは今の京都御所をもとに作成。"],
   },
   toshodaiji: {
     src: toshodaijiMp4,
