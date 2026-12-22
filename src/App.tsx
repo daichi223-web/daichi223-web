@@ -22,6 +22,7 @@ import { buildRetryRound, countScored } from './lib/quiz/retryRound';
 import { buildWordQuiz, quizLogCtx, type QuizQuestion, type ResolvedWordQuizType } from './lib/quiz/wordQuiz';
 import { comprehensionOptions, isComprehensionCorrect } from './lib/quiz/exampleComprehension';
 import { optionLabel } from './lib/quiz/chatThread';
+import { qidQuizNoteText, type QidQuizSource } from './lib/quiz/qidQuizNote';
 import { loadWordQuizFiles, loadWordQuizRecords, preloadWordQuizFiles } from './lib/quiz/wordQuizData';
 import { trapsOf } from './lib/quiz/modernTraps';
 import { preloadFace } from './lib/portraitFaces';
@@ -265,9 +266,10 @@ function App() {
   const [showHome, setShowHome] = useState(true);
   // 苦手単語 / SRS 復習用に、特定の qid セットだけで出題する場合に使う
   const [quizQidFilter, setQuizQidFilter] = useState<string[] | null>(null);
-  // 宿題カードから始めた出題（qids は quizQidFilter と同じ配列）。絞り込みが替わったら（=== で比べて）出さない。
-  // 設定欄の「範囲」はこのとき使われないので、宿題の残りから出していることを1行で添える（2026-12-22）
-  const [homeworkQuiz, setHomeworkQuiz] = useState<{ qids: string[]; title?: string } | null>(null);
+  // 語を絞って始めた出題（宿題・苦手復習・?qid=・結果画面の「間違えた語」）。qids は quizQidFilter と同じ配列で、
+  // 絞り込みが替わったら（=== で比べて）出さない。設定欄の「範囲」はこのとき使われないので、どこから出しているかを
+  // 1行で添える（宿題 2026-12-22、苦手・選んだ語 2026-12-23。文は lib/quiz/qidQuizNote.ts）。今日の分は範囲の中から出すので付けない
+  const [qidQuizNote, setQidQuizNote] = useState<{ qids: string[]; source: QidQuizSource } | null>(null);
   // 教材・単語カードから単語クイズに来たときの戻り先（?back=。教材画面と単語カードのパスだけ受け付ける）。ホームに戻ったら消す（2026-10-25、単語カードは 2026-11-06）
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -314,6 +316,7 @@ function App() {
     next.delete('back');
     setSearchParams(next, { replace: true });
     setQuizQidFilter(qids);
+    setQidQuizNote({ qids, source: { kind: 'picked' } });
     setQuizMode('focus');
     setCurrentMode('word');
     setShowHome(false);
@@ -1578,6 +1581,7 @@ function App() {
               catch { setHomeDataError(true); return; }
               if (weak.length === 0) return;
               setQuizQidFilter(weak);
+              setQidQuizNote({ qids: weak, source: { kind: 'weak' } });
               setQuizMode('weak');
               setCurrentMode('word');
               setShowHome(false);
@@ -1603,7 +1607,7 @@ function App() {
               // 1回に出すのはいつもの問題数まで（残りを一度に全部は出さない。2026-12-22 ユーザー）
               if (qids.length === 0) return;
               setReturnTo(null);
-              setHomeworkQuiz({ qids, title });
+              setQidQuizNote({ qids, source: { kind: 'homework', title } });
               setQuizQidFilter(qids);
               setQuizMode('focus');
               setCurrentMode('word');
@@ -1711,6 +1715,7 @@ function App() {
           hasExplanation={(lemma) => lemma in (bundledVocabIndex as Record<string, unknown>)}
           onReview={(qids) => {
             setQuizQidFilter(qids);
+            setQidQuizNote({ qids, source: { kind: 'picked' } });
             setQuizMode('focus');
             setShowResults(false);
             setIsQuizActive(false);
@@ -1825,9 +1830,12 @@ function App() {
             />
           )}
         </div>
-        {currentMode === 'word' && homeworkQuiz && quizQidFilter === homeworkQuiz.qids && (
-          <p className="mb-2 px-1 text-xs font-bold text-rw-ink-soft" data-testid="homework-quiz-note">
-            📝 いまは宿題{homeworkQuiz.title ? `「${homeworkQuiz.title}」` : ''}のまだ正解していない語から出しています
+        {currentMode === 'word' && qidQuizNote && quizQidFilter === qidQuizNote.qids && (
+          <p
+            className="mb-2 px-1 text-xs font-bold text-rw-ink-soft"
+            data-testid={qidQuizNote.source.kind === 'homework' ? 'homework-quiz-note' : 'qid-quiz-note'}
+          >
+            {qidQuizNoteText(qidQuizNote.source)}
           </p>
         )}
 
