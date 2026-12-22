@@ -1,6 +1,8 @@
 /**
  * 襲の衣箱（宮仕えの道。lib/kasane）。
- * KasaneFigure＝着ている襲を、袖口・裾・襟に五つの衣と単の色が重なって見える形で描く（色だけを替えて描くので、襲が増えても絵は要らない）。
+ * KasaneFigure＝着ている襲を、五つの衣と単の6枚が重なって見える絵で描く。絵は Codex の依頼23（色の無い白〜灰の濃淡の絵を衣1枚ごとに分けたもの、
+ * public/kasane/kasane-1〜6.webp。作り方 assets-src/kasane/build.py）に、表の色を乗算で付けて 6→1 の順に重ねる（同じ絵で18種・25色を出す）。
+ * 絹1疋も同じく kinu.webp に色を乗算する。小さい見本（KasaneSwatch・一覧の30px）は白どうしの境目が見えにくいので色の帯のまま。
  * KasaneChest＝学習履歴と都の地図の「わが家」の札に置く衣箱（目標を選ぶ・仕立てる・着る）。SilkGift＝結果画面で絹を賜ったときの札。
  * 材料は襲ごとの6色の絹（五衣と単）。目標の襲に足りない色が、正解50問ごとに1疋ずつ届く（lib/kasane の noteSilk）。
  */
@@ -39,32 +41,40 @@ const hexesOf = (item: KasaneItem): string[] => layersOf(item).map((c) => KASANE
 const BROWN = "#8a5a2b";
 const GOLD = "#c9a23f";
 
-/** 着ている襲の絵（五衣と単。いちばん外の衣が手前、内の衣ほど袖口・裾が外へ出る） */
+/** 色の無い絵（白〜灰の濃淡）に色を乗算で付ける。色は絵の形の中だけ（mask）。重ねても下の衣に色が混ざらないよう isolation で閉じる */
+function Tinted({ src, color }: { src: string; color: string }) {
+  const mask = `url(${src})`;
+  return (
+    <span className="absolute inset-0" style={{ isolation: "isolate" }}>
+      <img src={src} alt="" draggable={false} className="absolute inset-0 h-full w-full select-none" />
+      <span
+        className="absolute inset-0"
+        style={{
+          background: color,
+          mixBlendMode: "multiply",
+          WebkitMaskImage: mask,
+          maskImage: mask,
+          WebkitMaskSize: "100% 100%",
+          maskSize: "100% 100%",
+        }}
+      />
+    </span>
+  );
+}
+
+const LAYER_SRC = [1, 2, 3, 4, 5, 6].map((i) => `/kasane/kasane-${i}.webp`);
+const KINU_SRC = "/kasane/kinu.webp";
+
+/** 着ている襲の絵（五衣と単。いちばん外の衣が上、内の衣ほど袖・裾が外へ出る） */
 export function KasaneFigure({ id, size }: { id: KasaneId; size: number }) {
   const item = kasaneItem(id);
   const L = hexesOf(item);
-  const order = [5, 4, 3, 2, 1, 0];
-  const W = 150;
-  const H = 136;
   return (
-    <svg viewBox={`-25 8 ${W} ${H}`} width={size} height={size * (H / W)} role="img" aria-label={`${item.name}の襲`}>
-      {order.map((j) => {
-        const e = j * 4;
-        return (
-          <g key={j} fill={L[j]} stroke={EDGE} strokeWidth={0.7}>
-            <path d={`M30 24 L${4 - e} ${30 + e * 0.3} L${4 - e} ${62 + e} L30 ${62 + e} Z`} />
-            <path d={`M70 24 L${96 + e} ${30 + e * 0.3} L${96 + e} ${62 + e} L70 ${62 + e} Z`} />
-            <polygon points={`32,20 68,20 ${80 + e * 0.6},${100 + e} ${20 - e * 0.6},${100 + e}`} />
-          </g>
-        );
-      })}
-      {/* 襟：外の衣の打ち合わせの中に、内の衣の襟が順に見える */}
-      {[1, 2, 3, 4, 5].map((k) => {
-        const w = 13 - k * 2;
-        const h = 34 - k * 5;
-        return <polygon key={k} points={`${50 - w},20 ${50 + w},20 50,${20 + h}`} fill={L[k]} stroke={EDGE} strokeWidth={0.5} />;
-      })}
-    </svg>
+    <span role="img" aria-label={`${item.name}の襲`} className="relative inline-block shrink-0" style={{ width: size, height: size }}>
+      {[5, 4, 3, 2, 1, 0].map((j) => (
+        <Tinted key={j} src={LAYER_SRC[j]} color={L[j]} />
+      ))}
+    </span>
   );
 }
 
@@ -99,20 +109,15 @@ function useKasane(): KasaneState {
   return state;
 }
 
-/** 絹1疋の色の見本（無いときは点線の枠） */
+/** 絹1疋（巻いた反物の絵に色を乗算）。無いときは点線の枠 */
 function SilkChip({ color, filled = true, size = 22 }: { color: KasaneColor; filled?: boolean; size?: number }) {
+  if (!filled) {
+    return <span aria-hidden className="inline-block shrink-0 rounded" style={{ width: size, height: size, border: `1.5px dashed ${EDGE}` }} />;
+  }
   return (
-    <span
-      aria-hidden
-      className="inline-block shrink-0 rounded"
-      style={{
-        width: size,
-        height: size * 0.72,
-        background: filled ? KASANE_COLORS[color].hex : "transparent",
-        boxShadow: filled ? `inset 0 0 0 1px ${EDGE}` : undefined,
-        border: filled ? undefined : `1.5px dashed ${EDGE}`,
-      }}
-    />
+    <span aria-hidden className="relative inline-block shrink-0" style={{ width: size, height: size }}>
+      <Tinted src={KINU_SRC} color={KASANE_COLORS[color].hex} />
+    </span>
   );
 }
 
@@ -124,7 +129,7 @@ function Recipe({ item, state }: { item: KasaneItem; state: KasaneState }) {
     <ol className="mt-1 grid grid-cols-6 gap-1" aria-label={`${item.name}の材料`}>
       {layersOf(item).map((c, i) => (
         <li key={i} className="flex flex-col items-center gap-0.5">
-          <SilkChip color={c} filled={filled[i]} size={30} />
+          <SilkChip color={c} filled={filled[i]} size={36} />
           <span className={`text-center text-[9px] leading-tight ${filled[i] ? "font-bold" : "text-rw-ink-soft"}`}>
             {i < 5 ? `衣${i + 1}` : "単"}
             <br />
@@ -358,7 +363,7 @@ export function SilkGift({ gain }: { gain: SilkGain }) {
       <p className="flex flex-wrap items-center gap-1.5 text-[15px] font-black" style={SERIF}>
         <span className="flex gap-0.5">
           {gain.colors.slice(0, 12).map((c, i) => (
-            <SilkChip key={i} color={c} size={20} />
+            <SilkChip key={i} color={c} size={28} />
           ))}
         </span>
         {one ? `${KASANE_COLORS[gain.colors[0]].name}の絹を賜った` : `絹を${gain.colors.length}疋賜った（${colorList(gain.colors)}）`}
