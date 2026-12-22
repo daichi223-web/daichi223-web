@@ -5,6 +5,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { grantProgressItems, grantTamawari, type TamawariId } from '@/lib/tamawari';
 import { readStreak } from '@/lib/streak';
+import { noteSilk, readKasane, silkLeft } from '@/lib/kasane';
+import { readSugata } from '@/lib/sugata';
+import { SilkGift } from '@/components/kasane/Kasane';
 import { TamawariGift } from '@/components/tamawari/TamawariGift';
 import { returnLabels } from '@/lib/returnTo';
 import { nextRangeLabel } from '@/lib/quiz/nextRange';
@@ -92,6 +95,14 @@ export function QuizResultScreen({
     if (got.length > 0) setProgressGifts((prev) => [...prev, ...got.filter((id) => !prev.includes(id))]);
   }, [totalCorrect]);
 
+  // 襲の衣箱（宮仕えの道の人だけ）：これまでの正解数から絹を賜る（lib/kasane の noteSilk）
+  const [silk, setSilk] = useState<{ gained: number; left: number } | null>(null);
+  useEffect(() => {
+    if (readSugata() !== 'miyazukae') return;
+    const gained = noteSilk(totalCorrect);
+    if (gained > 0) setSilk((prev) => ({ gained: (prev?.gained ?? 0) + gained, left: silkLeft(readKasane()) }));
+  }, [totalCorrect]);
+
   return (
     <div className="bg-rw-bg min-h-dvh relative overflow-hidden">
       {header}
@@ -174,6 +185,7 @@ export function QuizResultScreen({
 
             {/* 作中の物（これまでの正解数・続けて学んだ日数） */}
             {progressGifts.length > 0 && <div className="mb-5"><TamawariGift ids={progressGifts} /></div>}
+            {silk && <div className="mb-5"><SilkGift gained={silk.gained} left={silk.left} /></div>}
 
             {/* Perfect Score Celebration */}
             {isPerfectScore && (

@@ -35,12 +35,12 @@ beforeEach(() => {
 const DAY = new Date(2026, 11, 21, 9);
 
 describe("賜り物の表", () => {
-  it("30点（賜り物10・竹取の五つの宝5・作中の物15）。id は重ならず、どの物にも条件がちょうど1つある", () => {
-    expect(TAMAWARI_ITEMS).toHaveLength(30);
+  it("32点（賜り物10・竹取の五つの宝5・作中の物17）。id は重ならず、どの物にも条件がちょうど1つある", () => {
+    expect(TAMAWARI_ITEMS).toHaveLength(32);
     const ids = TAMAWARI_ITEMS.map((t) => t.id);
-    expect(new Set(ids).size).toBe(30);
+    expect(new Set(ids).size).toBe(32);
     const count = (g: string) => TAMAWARI_ITEMS.filter((t) => t.group === g).length;
-    expect(TAMAWARI_GROUPS.map((g) => count(g.id))).toEqual([10, 5, 15]);
+    expect(TAMAWARI_GROUPS.map((g) => count(g.id))).toEqual([10, 5, 17]);
     const used: TamawariId[] = [
       ...STREAK_STEPS.map((s) => s.id),
       ...Object.values(FIELD_ITEMS),
@@ -50,8 +50,8 @@ describe("賜り物の表", () => {
       ...GRAMMAR_CLEAR_STEPS.map((s) => s.id),
       ...DAYS_STEPS.map((s) => s.id),
     ];
-    expect(used).toHaveLength(30);
-    expect(new Set(used).size).toBe(30);
+    expect(used).toHaveLength(32);
+    expect(new Set(used).size).toBe(32);
     for (const id of used) expect(ids).toContain(id);
   });
 
@@ -123,9 +123,10 @@ describe("文法の分野（grammarFieldItems）", () => {
 
 describe("これまでの正解数・続けて学んだ日数（grantProgressItems）", () => {
   it("届いた段の物をすべて。前の段も取りこぼさない", () => {
-    expect(reachedItems(TOTAL_CORRECT_STEPS, 99)).toEqual([]);
-    expect(reachedItems(TOTAL_CORRECT_STEPS, 600)).toEqual(["yasumasa-fue", "atsukane-hichiriki", "ougi-no-hone"]);
+    expect(reachedItems(TOTAL_CORRECT_STEPS, 49)).toEqual([]);
+    expect(reachedItems(TOTAL_CORRECT_STEPS, 600)).toEqual(["michinoku-gami", "yasumasa-fue", "atsukane-hichiriki", "ougi-no-hone"]);
     expect(grantProgressItems({ totalCorrect: 300, longestDays: 7 }, DAY)).toEqual([
+      "michinoku-gami",
       "yasumasa-fue",
       "atsukane-hichiriki",
       "suzume-fuseko",

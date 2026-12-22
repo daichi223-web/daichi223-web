@@ -36,6 +36,7 @@ export const STORAGE_KEYS = {
   kyotoDekigoto: 'kobun.kyoto.dekigoto',        // みんなの都: 町で見つけた出来事の id（JSON 配列。図鑑のます。lib/miyako/dekigoto.ts）
   tamawariItems: 'kobun.tamawari.items',        // 賜り物: もらった物の id と日付（{"hiougi":"2026-12-21"}。id は記録の鍵なので変えない。lib/tamawari.ts）
   tamawariWordStreak: 'kobun.tamawari.wordStreak', // 賜り物: 単語クイズをまたいで続いている連続正解の数（間違えたら0。lib/tamawari.ts）
+  kasane: 'kobun.kasane',                         // 襲の衣箱（宮仕えの道）: 賜った絹の疋数・仕立てた襲と日付・着ている襲（{"earned":3,"made":{"fuji":"2026-12-22"},"wearing":"fuji"}。id は記録の鍵なので変えない。lib/kasane.ts）
   rankingRivals: 'kobun.ranking.rivals',        // ランキング: 自分で選んだ好敵手（pid の配列・最大2人。lib/ranking.ts）
 
   // === 表示設定 (任意で export/import) ===

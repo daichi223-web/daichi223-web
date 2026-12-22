@@ -24,6 +24,7 @@ import { PostName } from './KanshokuPicker';
 import { usePortraitTone } from '@/lib/portraitTone';
 import { useStageFace } from '@/lib/stageFace';
 import { useSugata } from '@/lib/sugata';
+import { KasaneChest } from '@/components/kasane/Kasane';
 import { JOSEI_PART_LABEL, JOSEI_PART_LEVELS } from '@/lib/kanshokuJoseiData';
 
 // StatsPage の theme='noble' 区画。掛軸スタイルで水彩肖像をヒーローに、
@@ -129,6 +130,9 @@ export default function NobleStatsDashboard({ parts, score, onOpenLook }: Props)
         </Link>
       </div>
       )}
+
+      {/* 襲の衣箱（宮仕えの道。2026-12-22 ユーザー指示「女性には、小物よりも着物を替えられる方がいい」。lib/kasane） */}
+      {!shukke && sugata === 'miyazukae' && <KasaneChest className="px-4 py-1 border-b border-rw-rule" />}
 
       {/* ランキングへの入口は学習履歴の「挑戦単語｜今日の復習」の下へ移した（2026-12-09 ユーザー指示。pages/StatsPage.tsx） */}
 

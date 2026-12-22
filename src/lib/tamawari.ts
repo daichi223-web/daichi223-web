@@ -46,7 +46,10 @@ export type TamawariId =
   | "suzume-fuseko"
   | "michitsuna-taka"
   | "yoshihide-fudo"
-  | "kochi-ume";
+  | "kochi-ume"
+  // 紙（2026-12-22 ユーザー「筆や紙などは」）
+  | "michinoku-gami"
+  | "nasuno-gami";
 
 /** 棚の段（賜り物／竹取の五つの宝／作中の物） */
 export type TamawariGroup = "tamawari" | "taketori" | "sakuchu";
@@ -88,6 +91,7 @@ export const STREAK_STEPS: readonly { n: number; id: TamawariId }[] = [
 
 /** これまでの正解数（学習の記録の正解の合計）で賜る数 */
 export const TOTAL_CORRECT_STEPS: readonly { n: number; id: TamawariId }[] = [
+  { n: 50, id: "michinoku-gami" },
   { n: 100, id: "yasumasa-fue" },
   { n: 300, id: "atsukane-hichiriki" },
   { n: 500, id: "ougi-no-hone" },
@@ -111,6 +115,7 @@ export const DAYS_STEPS: readonly { n: number; id: TamawariId }[] = [
   { n: 7, id: "michitsuna-taka" },
   { n: 14, id: "yoshihide-fudo" },
   { n: 30, id: "kochi-ume" },
+  { n: 60, id: "nasuno-gami" },
 ];
 
 /** その数に届いた段の物をすべて（前に届いていた段も。持っている物は grantTamawari が外す） */
@@ -276,6 +281,16 @@ export const TAMAWARI_ITEMS: readonly TamawariItem[] = [
   },
   // ── 作中の物（これまでの正解数） ──
   {
+    id: "michinoku-gami",
+    group: "sakuchu",
+    name: "陸奥紙",
+    yomi: "みちのくにがみ",
+    mark: "紙",
+    how: "これまでに50問正解する",
+    text: "陸奥国でつくられた上等の紙。白くて丈夫。",
+    link: "教材「宣耀殿の女御」（大鏡）では、女御の御髪の一筋を陸奥紙の上に置くと、少しも隙間が見えなかったと語られる。",
+  },
+  {
     id: "yasumasa-fue",
     group: "sakuchu",
     name: "保昌の笛",
@@ -426,6 +441,16 @@ export const TAMAWARI_ITEMS: readonly TamawariItem[] = [
     how: "30日続けて学ぶ",
     text: "菅原道真が大宰府へ発つときに、歌を詠みかけた家の梅。",
     link: "教材「菅公配流」に「東風吹かばにほひおこせよ梅の花あるじなしとて春を忘るな」。",
+  },
+  {
+    id: "nasuno-gami",
+    group: "sakuchu",
+    name: "宮木の那須野紙",
+    yomi: "みやぎのなすのがみ",
+    mark: "紙",
+    how: "60日続けて学ぶ",
+    text: "夫の勝四郎の帰りを七年待った宮木が、死を前にした気持ちを歌に書き残した紙。",
+    link: "教材「浅茅が宿」（雨月物語）では、木の端に貼られた那須野紙がひどく古び、文字もまだらに消えていたが、まさしく妻の筆跡で、「さりともと思ふ心にはかられて世にも今日まで生ける命か」とあった。",
   },
 ];
 
