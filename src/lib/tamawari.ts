@@ -452,6 +452,27 @@ export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>([
   "takimono",
   "kanmuri",
   "sou-no-koto",
+  // 依頼20（2026-12-22 納品）
+  "hotoke-no-hachi",
+  "horai-no-eda",
+  "hinezumi-no-kawaginu",
+  "tatsu-no-tama",
+  "koyasugai",
+  "yasumasa-fue",
+  "atsukane-hichiriki",
+  "ougi-no-hone",
+  "genji-gojuyokan",
+  "ama-no-hagoromo",
+  "saeda",
+  "hafutatsu",
+  "tadanori-makimono",
+  "kokinshu",
+  "michinaga-ya",
+  "fushi-no-kusuri",
+  "suzume-fuseko",
+  "michitsuna-taka",
+  "yoshihide-fudo",
+  "kochi-ume",
 ]);
 
 /** 絵の場所。絵が無い物は null（1字の丸で出す） */
