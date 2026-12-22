@@ -10,6 +10,7 @@ import {
   pickHomeHomeworks,
   progressLine,
   shortTopicLabel,
+  wordButtonLabel,
 } from "../components/HomeHomework";
 import type { Homework } from "../lib/homeworkRules";
 import { qidsInRange } from "../lib/homeworkRules";
@@ -173,5 +174,20 @@ describe("実データの範囲", () => {
   it("101〜150 の意味は 93（決定事項の例）", () => {
     const qids = (slim as unknown as { qid: string }[]).map((q) => q.qid);
     expect(qidsInRange(qids, 101, 150)).toHaveLength(93);
+  });
+});
+
+describe("wordButtonLabel（1回に出すのはいつもの問題数まで）", () => {
+  it("残りが問題数より多ければ「残りから N問」", () => {
+    expect(wordButtonLabel(24, 10)).toBe("単語の残りから10問 ▶");
+    expect(wordButtonLabel(24, 20)).toBe("単語の残りから20問 ▶");
+  });
+  it("残りが問題数以下なら残りの数", () => {
+    expect(wordButtonLabel(10, 10)).toBe("単語の残り10問を解く ▶");
+    expect(wordButtonLabel(3)).toBe("単語の残り3問を解く ▶");
+  });
+  it("問題数が変な値なら10", () => {
+    expect(wordButtonLabel(24, 0)).toBe("単語の残りから10問 ▶");
+    expect(wordButtonLabel(24, Number.NaN)).toBe("単語の残りから10問 ▶");
   });
 });

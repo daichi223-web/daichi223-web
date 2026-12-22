@@ -265,6 +265,9 @@ function App() {
   const [showHome, setShowHome] = useState(true);
   // 苦手単語 / SRS 復習用に、特定の qid セットだけで出題する場合に使う
   const [quizQidFilter, setQuizQidFilter] = useState<string[] | null>(null);
+  // 宿題カードから始めた出題（qids は quizQidFilter と同じ配列）。絞り込みが替わったら（=== で比べて）出さない。
+  // 設定欄の「範囲」はこのとき使われないので、宿題の残りから出していることを1行で添える（2026-12-22）
+  const [homeworkQuiz, setHomeworkQuiz] = useState<{ qids: string[]; title?: string } | null>(null);
   // 教材・単語カードから単語クイズに来たときの戻り先（?back=。教材画面と単語カードのパスだけ受け付ける）。ホームに戻ったら消す（2026-10-25、単語カードは 2026-11-06）
   const [returnTo, setReturnTo] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -1594,10 +1597,13 @@ function App() {
             }}
             onOpenThemePicker={() => setShowThemePicker(true)}
             onOpenTeacherPicker={() => { setThemeFocus('teacher'); setShowThemePicker(true); }}
-            onStartQidQuiz={(qids) => {
-              // 宿題カードの「単語の残りを解く」。?qid= と同じ流れで、まだ正解していない語だけを出す（戻り先はホーム）
+            wordBatchSize={wordNumQuestions}
+            onStartQidQuiz={(qids, title) => {
+              // 宿題カードの「単語の残りを解く」。?qid= と同じ流れで、まだ正解していない語だけを出す（戻り先はホーム）。
+              // 1回に出すのはいつもの問題数まで（残りを一度に全部は出さない。2026-12-22 ユーザー）
               if (qids.length === 0) return;
               setReturnTo(null);
+              setHomeworkQuiz({ qids, title });
               setQuizQidFilter(qids);
               setQuizMode('focus');
               setCurrentMode('word');
@@ -1819,6 +1825,11 @@ function App() {
             />
           )}
         </div>
+        {currentMode === 'word' && homeworkQuiz && quizQidFilter === homeworkQuiz.qids && (
+          <p className="mb-2 px-1 text-xs font-bold text-rw-ink-soft" data-testid="homework-quiz-note">
+            📝 いまは宿題{homeworkQuiz.title ? `「${homeworkQuiz.title}」` : ''}のまだ正解していない語から出しています
+          </p>
+        )}
 
 
         {/* Correct Answer Circle（多義語の○×だけ。単語クイズは答え合わせの吹き出しに移り、ここは使わない） */}

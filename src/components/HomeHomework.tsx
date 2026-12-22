@@ -231,7 +231,22 @@ async function loadCards(): Promise<Card[]> {
 
 // ---- 画面 -----------------------------------------------------------------------------------
 
-export function HomeHomework({ onStartQidQuiz }: { onStartQidQuiz?: (qids: string[]) => void }) {
+/**
+ * 「単語の残りを解く」のボタンの字。1回に出すのは単語クイズの問題数（既定10）までで、残りを一度に全部は出さない
+ * （2026-12-22 ユーザー「一度に全部出すときつくない？」）。解いたらホームのカードの数が減り、続けて押せば残りから出る。
+ */
+export function wordButtonLabel(remaining: number, batchSize = 10): string {
+  const size = Math.max(1, Math.floor(batchSize) || 10);
+  return remaining <= size ? `単語の残り${remaining}問を解く ▶` : `単語の残りから${size}問 ▶`;
+}
+
+export function HomeHomework({
+  onStartQidQuiz,
+  batchSize,
+}: {
+  onStartQidQuiz?: (qids: string[], title?: string) => void;
+  batchSize?: number;
+}) {
   const version = useLearningVersion();
   const [cards, setCards] = useState<Card[]>([]);
 
@@ -291,10 +306,10 @@ export function HomeHomework({ onStartQidQuiz }: { onStartQidQuiz?: (qids: strin
                 {canSolveWords && (
                   <button
                     type="button"
-                    onClick={() => onStartQidQuiz!(word!.remaining)}
+                    onClick={() => onStartQidQuiz!(word!.remaining, h.title)}
                     className="min-h-[36px] px-3 py-1.5 rounded-full border-2 border-rw-ink bg-rw-pop text-[12px] font-black text-rw-ink hover:-translate-y-0.5 transition-transform"
                   >
-                    単語の残りを解く ▶
+                    {wordButtonLabel(word!.remaining.length, batchSize)}
                   </button>
                 )}
                 {openTopics.map((t) => (
