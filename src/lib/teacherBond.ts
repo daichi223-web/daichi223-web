@@ -11,7 +11,8 @@ import { DAILY_MIN, type PastBond } from './teacherBondDays';
  *   やった分にあわせて」。取りに行くのは ranking.ts の syncPastBonds）。取り込めるまでは、前から使っている端末の今の先生だけ段4（今までの口調）。
  * learningEvents.ts から呼ぶので、台詞のデータ（teachers.ts ほか）を import しない。
  */
-export const STAGE_DAYS = [0, 3, 7, 14, 25, 40, 60] as const;
+/** 段2〜7に上がる日数（2026-12-22 ユーザー指示「口調の変化の日数を半分にして」で [0,3,7,14,25,40,60] を半分・切り上げに） */
+export const STAGE_DAYS = [0, 2, 4, 7, 13, 20, 30] as const;
 /** 今までの口調の段。数えられないとき（端末に書けない等）もこれ */
 export const USUAL_STAGE = 4;
 export { DAILY_MIN };

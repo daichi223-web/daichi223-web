@@ -35,16 +35,16 @@ describe('親しさの日数', () => {
     answer(0, DAILY_MIN);
     answer(1, DAILY_MIN - 1); // 足りない日は数えない
     answer(2, 200); // 何問解いても1日
+    expect(bondStage('sei', day(2))).toBe(1); // 2日目のその日のうちは変わらない
+    expect(bondStage('sei', day(3))).toBe(2);
     answer(3, DAILY_MIN);
-    expect(bondStage('sei', day(3))).toBe(1); // 3日目のその日のうちは変わらない
-    expect(bondStage('sei', day(4))).toBe(2);
     expect(bondStage('sei', day(200))).toBe(2); // 休んでも下がらない
   });
 
   it('先生ごとに別。渡さなければ選んでいる先生', () => {
     initTeacherBond();
     localStorage.setItem('kobun.chat.teacher', 'koshikibu');
-    for (let d = 0; d < 7; d++) answer(d, DAILY_MIN);
+    for (let d = 0; d < 4; d++) answer(d, DAILY_MIN);
     expect(bondStage('koshikibu', day(9))).toBe(3);
     expect(bondStage('sei', day(9))).toBe(1);
     answer(9, 1, 'michizane');
@@ -85,7 +85,7 @@ describe('親しさの日数', () => {
     answer(50, 3);
     expect(bondStage('sei', day(50))).toBe(4);
     expect(pastBondsPending()).toBe(true);
-    applyPastBonds({ sei: { d: 40, today: 12, total: 900 }, teika: { d: 3, today: 0, total: 45 } }, day(50));
+    applyPastBonds({ sei: { d: 20, today: 12, total: 900 }, teika: { d: 3, today: 0, total: 45 } }, day(50));
     expect(bondStage('sei', day(50))).toBe(6);
     expect(bondStage('teika', day(50))).toBe(2);
     expect(stageIsNew('sei', 6)).toBe(false); // もう会っている先生は言い直さない
@@ -94,7 +94,7 @@ describe('親しさの日数', () => {
     applyPastBonds({ sei: { d: 1, today: 0, total: 10 } }, day(50));
     expect(bondStage('sei', day(50))).toBe(6);
     answer(51, DAILY_MIN);
-    expect(JSON.parse(localStorage.getItem('kobun.teacher.bond')!).sei.d).toBe(42); // 40日＋取り込んだ日＋次の日
+    expect(JSON.parse(localStorage.getItem('kobun.teacher.bond')!).sei.d).toBe(22); // 20日＋取り込んだ日＋次の日
   });
 
   it('やった分が少なければ、仮の段4から下がる。記録が無ければ段1', () => {
@@ -106,7 +106,7 @@ describe('親しさの日数', () => {
   });
 
   it('お試しの端末は、端末に残る連続学習日数から', () => {
-    localStorage.setItem('kobun.streak.longest', '8');
+    localStorage.setItem('kobun.streak.longest', '5');
     localStorage.setItem('kobun.chat.teacher', 'sei');
     initTeacherBond();
     applyPastBondsFromDevice();
@@ -127,7 +127,7 @@ describe('親しさの日数', () => {
   });
 
   it('日数の区切りと、書き出しの対象', () => {
-    expect([0, 2, 3, 6, 7, 13, 14, 24, 25, 39, 40, 59, 60, 999].map(stageOfDays)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7]);
+    expect([0, 1, 2, 3, 4, 6, 7, 12, 13, 19, 20, 29, 30, 999].map(stageOfDays)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7]);
     expect(EXPORTABLE_KEYS).toContain('kobun.teacher.bond');
   });
 });
