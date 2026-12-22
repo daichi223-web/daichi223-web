@@ -271,7 +271,7 @@ describe('findInflectedSpan: 全件の回帰検査', () => {
       }
     }
     expect(elsewhere).toEqual(KNOWN_ELSEWHERE);
-    expect(total).toBe(1240); // 2026-11-06: 64-1 の第2例文を 64-4 へ移す行を足し、64-1 に別の例を入れた（空欄つき例文 +1）。2026-12-20: めす 167-3 の第2例文を外した（-1）
+    expect(total).toBe(1239); // 2026-11-06: 64-1 の第2例文を 64-4 へ移す行を足し、64-1 に別の例を入れた（空欄つき例文 +1）。2026-12-20: めす 167-3 の第2例文を外した（-1）。2026-12-22: そらごと 263-1 の第2例文（別語「そらに」の文）を外した（-1）
     expect(count.same + count.overlap + count.none + count.elsewhere).toBe(total);
     // 照合が正解と同じ範囲になる割合が落ちていないこと
     expect(count.same).toBeGreaterThanOrEqual(882);
