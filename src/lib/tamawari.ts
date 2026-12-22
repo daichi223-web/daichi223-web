@@ -498,6 +498,9 @@ export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>([
   "michitsuna-taka",
   "yoshihide-fudo",
   "kochi-ume",
+  // 依頼21（2026-12-22 納品）
+  "michinoku-gami",
+  "nasuno-gami",
 ]);
 
 /** 絵の場所。絵が無い物は null（1字の丸で出す） */
