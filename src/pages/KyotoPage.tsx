@@ -52,13 +52,18 @@ import { KOKYU } from "@/lib/miyako/kokyu";
 import { SHISHINDEN } from "@/lib/miyako/shishinden";
 import byodoinMp4 from "@/assets/douga/byodoin.mp4";
 import daibutsuMp4 from "@/assets/douga/daibutsu.mp4";
+import daidairiMp4 from "@/assets/douga/daidairi.mp4";
 import daigokudenMp4 from "@/assets/douga/daigokuden.mp4";
 import dairiMp4 from "@/assets/douga/dairi.mp4";
+import higashisanjoMp4 from "@/assets/douga/higashisanjo.mp4";
 import hosshojiMp4 from "@/assets/douga/hosshoji.mp4";
 import rajomonMp4 from "@/assets/douga/rajomon.mp4";
+import shindenMp4 from "@/assets/douga/shinden.mp4";
+import suzakuMp4 from "@/assets/douga/suzaku.mp4";
 import suzakumonMp4 from "@/assets/douga/suzakumon.mp4";
 import suzakuojiMp4 from "@/assets/douga/suzakuoji.mp4";
 import toshodaijiMp4 from "@/assets/douga/toshodaiji.mp4";
+import tsuchimikadoMp4 from "@/assets/douga/tsuchimikado.mp4";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
 import { IORI, MY_IORI, ioriOf, readIori, writeIori, type Iori } from "@/lib/miyako/iori";
 import { kisetsuOf } from "@/lib/miyako/iorie";
@@ -2266,7 +2271,7 @@ function HogakuE({ ie, ieName, muki, saki, iku, yado, onPick }: { ie: Pt; ieName
   );
 }
 
-/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/・suzakumon-3d/・suzakuoji-3d/・daigokuden-3d/・daibutsu-3d/・dairi-3d/ */
+/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/・suzakumon-3d/・suzakuoji-3d/・daigokuden-3d/・daibutsu-3d/・dairi-3d/・suzaku-heian-3d/・daidairi-3d/・shinden-3d/・higashisanjo-3d/・tsuchimikado-3d/ */
 const DOUGA: Partial<Record<string, { src: string; label: string; note: string[] }>> = {
   "heijo-suzakumon": {
     src: suzakumonMp4,
@@ -2292,6 +2297,31 @@ const DOUGA: Partial<Record<string, { src: string; label: string; note: string[]
     src: dairiMp4,
     label: "平安宮の内裏。紫宸殿の南庭から屋根の上へ昇り、清涼殿の東庭へ降りる",
     note: ["映像は想像による復元。", "殿舎の配置は発掘調査の図、紫宸殿の大きさは今の京都御所をもとに作成。"],
+  },
+  suzaku: {
+    src: suzakuMp4,
+    label: "できたころの平安京の朱雀大路。羅城門の上を越えて、大路を北へ進む",
+    note: ["映像は想像による復元。", "大路の幅と溝は延喜式をもとに作成。町の家や人は推定。"],
+  },
+  daidairi: {
+    src: daidairiMp4,
+    label: "平安宮の朝堂院。応天門をこえて北へ進み、大極殿の前へ降りる",
+    note: ["映像は想像による復元。", "配置は京都市の発掘資料の図をもとに作成。高さと色は推定。"],
+  },
+  shinden: {
+    src: shindenMp4,
+    label: "寝殿造の屋敷が並ぶ町。空から降りて、東三条殿の寝殿と池へ近づく",
+    note: ["映像は想像による復元。", "まわりの屋敷の配置と形は推定。"],
+  },
+  higashisanjo: {
+    src: higashisanjoMp4,
+    label: "藤原氏の東三条殿。池をわたり、反橋をこえて寝殿の南庭へ進む",
+    note: ["映像は想像による復元。", "配置は太田静六・川本重雄の復元図をもとに作成。高さと色は推定。"],
+  },
+  tsuchimikado: {
+    src: tsuchimikadoMp4,
+    label: "藤原道長の土御門殿の秋。遣水のほとりから池をこえて、寝殿を見る",
+    note: ["紫式部日記の冒頭のころ（1008年）の姿。", "映像は想像による復元。配置は太田静六の復原図をもとに作成。"],
   },
   toshodaiji: {
     src: toshodaijiMp4,
