@@ -56,12 +56,18 @@ import daidairiMp4 from "@/assets/douga/daidairi.mp4";
 import daigokudenMp4 from "@/assets/douga/daigokuden.mp4";
 import dairiMp4 from "@/assets/douga/dairi.mp4";
 import higashisanjoMp4 from "@/assets/douga/higashisanjo.mp4";
+import hojojiMp4 from "@/assets/douga/hojoji.mp4";
 import hosshojiMp4 from "@/assets/douga/hosshoji.mp4";
+import ichiMp4 from "@/assets/douga/ichi.mp4";
+import ninnajiMp4 from "@/assets/douga/ninnaji.mp4";
 import rajomonMp4 from "@/assets/douga/rajomon.mp4";
+import sanjusangendoMp4 from "@/assets/douga/sanjusangendo.mp4";
 import shindenMp4 from "@/assets/douga/shinden.mp4";
+import shinsenenMp4 from "@/assets/douga/shinsenen.mp4";
 import suzakuMp4 from "@/assets/douga/suzaku.mp4";
 import suzakumonMp4 from "@/assets/douga/suzakumon.mp4";
 import suzakuojiMp4 from "@/assets/douga/suzakuoji.mp4";
+import tojiMp4 from "@/assets/douga/toji.mp4";
 import toshodaijiMp4 from "@/assets/douga/toshodaiji.mp4";
 import tsuchimikadoMp4 from "@/assets/douga/tsuchimikado.mp4";
 import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, readFound, type Dekigoto } from "@/lib/miyako/dekigoto";
@@ -2271,7 +2277,7 @@ function HogakuE({ ie, ieName, muki, saki, iku, yado, onPick }: { ie: Pt; ieName
   );
 }
 
-/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/・suzakumon-3d/・suzakuoji-3d/・daigokuden-3d/・daibutsu-3d/・dairi-3d/・suzaku-heian-3d/・daidairi-3d/・shinden-3d/・higashisanjo-3d/・tsuchimikado-3d/ */
+/** 建ったころの姿の動画（段階の id → 動画と、下に添える一言）。模型と書き出しは E:/A2A/_work/ の toshodaiji-3d/・rajomon-3d/・byodoin-3d/・hosshoji-3d/・suzakumon-3d/・suzakuoji-3d/・daigokuden-3d/・daibutsu-3d/・dairi-3d/・suzaku-heian-3d/・daidairi-3d/・shinden-3d/・higashisanjo-3d/・tsuchimikado-3d/・toji-3d/・ichi-3d/・shinsenen-3d/・ninnaji-3d/・hojoji-3d/・sanjusangendo-3d/ */
 const DOUGA: Partial<Record<string, { src: string; label: string; note: string[] }>> = {
   "heijo-suzakumon": {
     src: suzakumonMp4,
@@ -2322,6 +2328,36 @@ const DOUGA: Partial<Record<string, { src: string; label: string; note: string[]
     src: tsuchimikadoMp4,
     label: "藤原道長の土御門殿の秋。遣水のほとりから池をこえて、寝殿を見る",
     note: ["紫式部日記の冒頭のころ（1008年）の姿。", "映像は想像による復元。配置は太田静六の復原図をもとに作成。"],
+  },
+  toji: {
+    src: tojiMp4,
+    label: "羅城門の西に西寺、東に東寺。九条大路の南を東へ進み、東寺の南大門の前へ",
+    note: ["映像は想像による復元。", "配置は東寺の伽藍復元図をもとに作成。西寺は東寺を左右に返した形。高さと色は推定。"],
+  },
+  ichi: {
+    src: ichiMp4,
+    label: "東市。七条大路から南門を入り、店（肆）の並ぶあいだを市楼の前へ",
+    note: ["映像は想像による復元。", "配置は中村の想定復原図をもとに作成。店の形・売り物・人は推定。"],
+  },
+  shinsenen: {
+    src: shinsenenMp4,
+    label: "大内裏の南東の神泉苑。池をわたり、緑釉瓦の乾臨閣の前へ",
+    note: ["映像は想像による復元。", "配置は京都市の復元想定図をもとに作成。高さと形は推定。"],
+  },
+  ninnaji: {
+    src: ninnajiMp4,
+    label: "大内山のふもとの仁和寺。南大門から金堂へ進み、右に八角円堂を見る",
+    note: ["映像は想像による復元。", "平安時代の配置は分かっていない。八角円堂は発掘の位置、ほかは今の境内の位置に置いた。形は推定。"],
+  },
+  hojoji: {
+    src: hojojiMp4,
+    label: "藤原道長の法成寺。南大門から池をこえて、九体の阿弥陀をまつる阿弥陀堂へ",
+    note: ["映像は想像による復元。", "配置は清水擴の復元案をもとに作成。高さと色は推定。"],
+  },
+  sanjusangendo: {
+    src: sanjusangendoMp4,
+    label: "蓮華王院（三十三間堂）。長い東の正面にそって北へ進み、堂の全体を見わたす",
+    note: ["映像は想像による復元。", "本堂は創建と同じ大きさで建て直された今の堂をもとに作成。塔・門・色は推定。"],
   },
   toshodaiji: {
     src: toshodaijiMp4,
