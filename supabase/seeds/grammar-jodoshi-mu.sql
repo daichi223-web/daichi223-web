@@ -1,3 +1,5 @@
+-- 流さない。流すと、いまの問題を消して古い中身に戻ります。問題の登録には scripts/apply-drills.mjs を使ってください。
+do $$ begin raise exception '流すと、いまの問題を消して古い中身に戻ります。問題の登録には scripts/apply-drills.mjs を使ってください。'; end $$;
 -- ============================================================
 -- 文法道場 seed: 助動詞「む」（縦通し用 1 単元）
 -- 適用順: 007_grammar_dojo.sql の後。再実行可能（topic 単位で delete→insert）。

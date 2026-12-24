@@ -712,8 +712,15 @@ function main() {
   // 引数に id を渡すと、その教材だけを変換する（index.json は既存を読んで
   // 該当行だけ差し替える）。全件上書きは手で直したトークン整合・hint・決め手を
   // 壊すので、部分的な作り直しにはこちらを使う。
-  //   node scripts/convert-to-v3.mjs b1d89ce45e 2e45c61a81
+  //   node scripts/convert-to-v3.mjs <教材の id>
+  // id が無いときは受け付けない。和歌の教材（public/waka/ に構成ファイルがあるもの）は、
+  // 作り直すと歌の組み方と合わなくなるので断る。
   const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
+  const waka = only.filter((id) => existsSync(join(ROOT, "public", "waka", `${id}.json`)));
+  if (only.length === 0 || waka.length > 0) {
+    console.error(only.length === 0 ? "教材の id を指定してください。全部の作り直しは、手で直した所が消えるので受け付けません。" : `和歌の教材は作り直せません: ${waka.join(", ")}`);
+    process.exit(1);
+  }
   const all = readdirSync(IN_DIR).filter((f) => f.endsWith(".json") && f !== "index.json");
   const files = only.length > 0 ? all.filter((f) => only.includes(f.slice(0, -5))) : all;
   if (only.length > 0) {

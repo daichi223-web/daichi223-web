@@ -2,17 +2,19 @@
 // 文法道場・ドリル投入（grammar_drills へ upsert）
 //
 // service_role キーで REST 経由 upsert するため、ダッシュボードへの
-// 貼り付け不要。JSON 配列ファイルを渡すと、その topic 群を入れ替える。
+// 貼り付け不要。JSON 配列ファイルを渡すと、その問題を足す・直す。
 //
 // 使い方:
 //   node --env-file=.env.local scripts/apply-drills.mjs supabase/seeds/<batch>.json
-//   --merge を付けると topic 削除をせず id で upsert（既存レベルの問題を残したまま追加）
+//     渡した問題を id で足す・直す。ほかの問題は消さない（前からある --merge も同じ意味）
+//   … --replace
+//     その単元を、渡したファイルの問題だけにする。消える問題があれば数を知らせて止まり、--delete=<数> を付けたときだけ消す
 //
 // JSON 形式（1要素 = 1ドリル）:
 //   { "id","topic_id","kind","prompt","context"|null,"choices":[...],
 //     "answer":"..."|[...],"explanation","ref_heading","sort" }
 //
-// 同梱 topic は事前に delete してから insert（再実行可能）。
+// 先に足してから、消すものを消す（途中で止まっても、単元が空にならない）。何度流しても同じ結果になる。
 // ============================================================
 
 import { readFile } from "node:fs/promises";
@@ -46,17 +48,32 @@ for (const r of rows) {
 }
 
 const topics = [...new Set(rows.map((r) => r.topic_id))];
-const merge = process.argv.includes("--merge");
-console.log(`対象 topic: ${topics.join(", ")}（${rows.length}問${merge ? "・merge" : ""}）`);
+const replace = process.argv.includes("--replace");
+console.log(`対象 topic: ${topics.join(", ")}（${rows.length}問・${replace ? "入れ替え" : "足す・直す"}）`);
 
-if (merge) {
-  const up = await sb.from("grammar_drills").upsert(rows, { onConflict: "id" });
-  if (up.error) { console.error("✘ upsert失敗:", up.error.message); process.exit(1); }
-} else {
-  const del = await sb.from("grammar_drills").delete().in("topic_id", topics);
+// 入れ替えのとき、本番にあってファイルに無い問題（別の seed で入れた問題など）を先に数える
+const gone = [];
+if (replace) {
+  const mine = new Set(rows.map((r) => r.id));
+  for (let from = 0; ; from += 1000) {
+    const cur = await sb.from("grammar_drills").select("id,topic_id").in("topic_id", topics).order("id").range(from, from + 999);
+    if (cur.error) { console.error("✘ 今ある問題を読めない:", cur.error.message); process.exit(1); }
+    gone.push(...cur.data.filter((r) => !mine.has(r.id)));
+    if (cur.data.length < 1000) break;
+  }
+  if (gone.length > 0 && !process.argv.includes(`--delete=${gone.length}`)) {
+    console.error(`✘ ファイルに無い問題が ${gone.length} 問、本番から消えるので止まりました。`);
+    for (const t of topics) { const n = gone.filter((r) => r.topic_id === t).length; if (n) console.error(`   ${String(n).padStart(3)}  ${t}`); }
+    console.error(`   足す・直すだけなら --replace を外す。消してよければ --delete=${gone.length} を付ける。`);
+    process.exit(1);
+  }
+}
+
+const up = await sb.from("grammar_drills").upsert(rows, { onConflict: "id" });
+if (up.error) { console.error("✘ upsert失敗:", up.error.message); process.exit(1); }
+if (gone.length > 0) {
+  const del = await sb.from("grammar_drills").delete().in("id", gone.map((r) => r.id));
   if (del.error) { console.error("✘ delete失敗:", del.error.message); process.exit(1); }
-  const ins = await sb.from("grammar_drills").insert(rows);
-  if (ins.error) { console.error("✘ insert失敗:", ins.error.message); process.exit(1); }
 }
 
 // 検証

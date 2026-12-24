@@ -223,6 +223,8 @@ def process_file(md_path: Path, category: str) -> list[dict]:
 
 
 def main():
+    from _mamori import need, write_json  # 関数だけを借りる道具があるので、ここで読み込む
+    need(VAULT, INBOX)
     all_examples = []
     per_category = {}
     per_lemma = {}
@@ -244,10 +246,7 @@ def main():
 
     out = ROOT / 'public' / 'examples.json'
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(
-        json.dumps(all_examples, ensure_ascii=False, indent=2),
-        encoding='utf-8',
-    )
+    write_json(out, all_examples)
 
     # Also by-lemma index (for quick vocab modal lookup)
     idx_out = ROOT / 'public' / 'examples-by-lemma.json'
@@ -255,10 +254,7 @@ def main():
     for lemma, exs in per_lemma.items():
         # Sort by meaning_idx
         by_lemma[lemma] = sorted(exs, key=lambda e: (e['meaning_idx'], e['source_work']))
-    idx_out.write_text(
-        json.dumps(by_lemma, ensure_ascii=False, indent=2),
-        encoding='utf-8',
-    )
+    write_json(idx_out, by_lemma)
 
     print(f"総例文数: {len(all_examples)}")
     print(f"カバーlemma数: {len(per_lemma)}")

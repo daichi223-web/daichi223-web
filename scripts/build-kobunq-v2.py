@@ -15,6 +15,7 @@ build-kobunq-v2.py — 単語学習 全面刷新 Phase A の ETL その1
 
 usage: python scripts/build-kobunq-v2.py
 """
+import glob
 import json
 import os
 import re
@@ -96,6 +97,8 @@ def load_excel_rows():
 
 
 def main():
+    if not glob.glob(os.path.join(ROOT, "data", "enrich", "core-*.json")):
+        sys.exit("増補の元データ data/enrich/core-*.json が無いので、何も書かずに止まりました。語の直しは、いまの kobunQ.v2.json の該当の行で行ってください。")
     excel = load_excel_rows()
     with open(KOBUNQ, encoding="utf-8") as f:
         kobunq = json.load(f)

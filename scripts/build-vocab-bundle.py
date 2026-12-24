@@ -126,6 +126,8 @@ def load_match_table():
 
 
 def main():
+    from _mamori import need, write_json  # 関数だけを借りる道具があるので、ここで読み込む
+    need(VAULT, INBOX)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     # Read all MD files from vault categories + AI-generated inbox
@@ -224,10 +226,7 @@ def main():
 
     # Write lemma index（アプリに同梱する src/data に出す。public/vocab/ に index.* を置かない）
     idx_file = ROOT / 'src' / 'data' / 'vocabIndex.json'
-    idx_file.write_text(
-        json.dumps(lemma_map, ensure_ascii=False, indent=2),
-        encoding='utf-8',
-    )
+    write_json(idx_file, lemma_map)
 
     print(f"MDエントリ書き出し: {len(seen_slugs)} 件 → {OUT_DIR}/")
     print(f"問題lemma→vocab 索引: {len(lemma_map)} 件 → {idx_file}")

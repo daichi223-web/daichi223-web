@@ -192,6 +192,8 @@ def iter_md_files():
 
 
 def main():
+    from _mamori import need, write_json  # 関数だけを借りる道具があるので、ここで読み込む
+    need(VAULT)
     OUT_DIR.mkdir(parents=True, exist_ok=True)
 
     # Remove old vocab- only, keep other files
@@ -232,10 +234,7 @@ def main():
     # Sort by genre then title
     index.sort(key=lambda x: (x.get('genre') or '', x.get('title') or ''))
 
-    (OUT_DIR / 'index.json').write_text(
-        json.dumps(index, ensure_ascii=False, indent=2),
-        encoding='utf-8',
-    )
+    write_json(OUT_DIR / 'index.json', index)
 
     print(f"教材総数: {len(records)}")
     print(f"ジャンル別:")

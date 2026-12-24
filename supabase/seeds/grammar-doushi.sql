@@ -1,3 +1,5 @@
+-- 流さない。流すと、いまの問題を消して古い中身に戻ります。問題の登録には scripts/apply-drills.mjs を使ってください。
+do $$ begin raise exception '流すと、いまの問題を消して古い中身に戻ります。問題の登録には scripts/apply-drills.mjs を使ってください。'; end $$;
 -- ============================================================
 -- 文法道場 seed: 動詞の活用（用言 Layer 1）
 -- 既存 public/grammar の各 doushi-*.json の解説・例文・活用表に整合。

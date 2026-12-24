@@ -71,6 +71,8 @@ def variants(s):
 
 
 def main():
+    from _mamori import need  # 関数だけを借りる道具があるので、ここで読み込む
+    need(VAULT, INBOX)
     lemmas_q = load_q_lemmas()
     md_stems = load_md_stems()
     md_norm_map = {norm(m): m for m in md_stems}

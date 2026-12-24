@@ -1,3 +1,5 @@
+-- 流さない。流すと、いまの問題を消して古い中身に戻ります。問題の登録には scripts/apply-drills.mjs を使ってください。
+do $$ begin raise exception '流すと、いまの問題を消して古い中身に戻ります。問題の登録には scripts/apply-drills.mjs を使ってください。'; end $$;
 -- ============================================================
 -- 文法道場 seed: 形容詞・形容動詞の活用（用言 Layer 1）
 -- 既存 keiyoshi-katsuyo / keiyoshi-ku / keiyoshi-shiku.json に整合。
