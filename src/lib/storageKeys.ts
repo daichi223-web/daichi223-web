@@ -72,5 +72,8 @@ export const STORAGE_KEYS = {
   guest: 'kobun.guest',                          // お試し（ゲスト）の端末の印。?guest=1 で付く（lib/guest.ts）
 } as const;
 
-// Export/Import で扱うキー一覧 (上記 STORAGE_KEYS の値全部)
-export const EXPORTABLE_KEYS: readonly string[] = Object.values(STORAGE_KEYS);
+/** 書き出さない・読み込まない鍵。サーバーから読み直せる控えで、同じ学校のほかの人の表示が入る */
+export const NOT_EXPORTED_KEYS: readonly string[] = [STORAGE_KEYS.rankingBoardCache, STORAGE_KEYS.rankingHomeSummary];
+
+// Export/Import で扱うキー一覧 (上記 STORAGE_KEYS の値のうち、NOT_EXPORTED_KEYS のほか全部)
+export const EXPORTABLE_KEYS: readonly string[] = Object.values(STORAGE_KEYS).filter((k) => !NOT_EXPORTED_KEYS.includes(k));

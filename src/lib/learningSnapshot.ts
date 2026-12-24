@@ -27,7 +27,8 @@ const PAGE = 1000;
 /** 覚えておく時間。この間にホームへ戻っても取り直さない（回答を記録したら、その時点で捨てる） */
 const TTL_MS = 60_000;
 
-async function fetchAllRows<T>(table: 'word_stats' | 'srs_state', columns: string, userId: string): Promise<T[]> {
+/** その利用者の行を全部（1,000行ずつ続きまで）取る。失敗したら投げる */
+export async function fetchAllRows<T>(table: 'word_stats' | 'srs_state', columns: string, userId: string): Promise<T[]> {
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await supabase

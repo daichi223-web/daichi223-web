@@ -17,6 +17,7 @@
 import { supabase } from './supabase';
 import { currentAuthUid } from './anonAuth';
 import { EXPORTABLE_KEYS } from './storageKeys';
+import { fetchAllRows } from './learningSnapshot';
 
 export const BACKUP_VERSION = 1;
 
@@ -46,14 +47,12 @@ function readLocalStorage(): Record<string, string> {
 
 async function readServerData(userId: string | null) {
   if (!userId) return { wordStats: [], srsState: [] };
-  const [ws, srs] = await Promise.all([
-    supabase.from('word_stats').select('qid, correct, incorrect, last_seen').eq('user_id', userId),
-    supabase.from('srs_state').select('qid, box, next_review, last_review').eq('user_id', userId),
+  // 読めなければ投げる（中身の欠けたファイルを「ダウンロードしました」と渡さない）
+  const [wordStats, srsState] = await Promise.all([
+    fetchAllRows<Record<string, unknown>>('word_stats', 'qid, correct, incorrect, last_seen', userId),
+    fetchAllRows<Record<string, unknown>>('srs_state', 'qid, box, next_review, last_review', userId),
   ]);
-  return {
-    wordStats: ws.data ?? [],
-    srsState: srs.data ?? [],
-  };
+  return { wordStats, srsState };
 }
 
 export async function exportAll(): Promise<BackupFile> {

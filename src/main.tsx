@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 
 import PullToRefresh from './components/PullToRefresh.tsx'
 import RequireAccount from './components/RequireAccount.tsx'
+import ErrorBoundary from './components/ErrorBoundary.tsx'
 import { ensureAnonSession } from './lib/anonAuth.ts'
 import { captureGuestParam } from './lib/guest.ts'
 import { applyUnlockFromUrl } from './lib/fullAccess.ts'
@@ -81,6 +82,7 @@ const TextDetail = lazy(() => import('./pages/TextDetail.tsx'))
 const TextsIndex = lazy(() => import('./pages/TextsIndex.tsx'))
 const SearchPage = lazy(() => import('./pages/SearchPage.tsx'))
 const StatsPage = lazy(() => import('./pages/StatsPage.tsx'))
+const NotFound = lazy(() => import('./pages/NotFound.tsx'))
 
 // Supabase Anonymous Sign-in を起動時に一度だけ発火する。
 // RLS が auth.uid ベースに締まっているので、学習記録系の書き込み前に
@@ -108,6 +110,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <Suspense fallback={<Fallback />}>
         {/* 初回起動時の登録ガード（/account・/auth/callback・/teacher・/test-grading は対象外） */}
         <RequireAccount>
+        <ErrorBoundary>
         <Routes>
           {/* 単語クイズ（ルート） */}
           <Route path="/" element={<App />} />
@@ -149,7 +152,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/read/grammar/today" element={<GrammarToday />} />
           <Route path="/read/grammar/:topicId" element={<GrammarDojoTopic />} />
           <Route path="/read/vocab" element={<VocabPage />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
+        </ErrorBoundary>
         <Suspense fallback={null}>
           <FeedbackLink />
         </Suspense>

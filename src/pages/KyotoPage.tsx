@@ -334,12 +334,18 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     if (plot && !teraMode) return { name: "わが家", p: [plot.x + (plot.big ? 1 : 0.5), plot.y + (plot.big ? 1 : 0.5)] as Pt };
     return { name: "大内裏", p: [16, 3] as Pt };
   }, [capital, founded, teraMode, myTera, plot]);
+  /** 下の札（土地・寺・庵を選ぶ札、出来事・名所の札）をすべて閉じる。札を開く前と、見る都を替える前に呼ぶ */
+  const tojiru = useCallback(() => {
+    setPick(null);
+    setTeraPick(false);
+    setIoriPick(false);
+    setSpot(null);
+  }, [setSpot]);
   const onDeki = useRef((_: string) => {});
   onDeki.current = (id) => {
     const fresh = !found.includes(id);
     if (fresh) setFound(addFound(id, found));
-    setSpotOnly(null);
-    setTeraPick(false);
+    tojiru();
     setDeki({ id, fresh });
   };
   // 地図は1回だけ作り、進みが変わったら中身を替える
@@ -355,8 +361,9 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
       (name) => {
         // 山里への札を押したら、住む所を選ぶ画面にする
         const fuda = IORI.some((i) => i.name === name);
-        setIoriPick(fuda);
-        setSpot(fuda ? null : name);
+        tojiru();
+        if (fuda) setIoriPick(true);
+        else setSpot(name);
       },
       setPick,
       (id) => onDeki.current(id),
@@ -386,25 +393,25 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
   const startPick = (big: boolean) => {
     const at =
       plot && !!plot.big === big ? plot : big ? BIG_FIRST[capital] : plotsFor(capital, me.n)[0];
-    setSpot(null);
+    tojiru();
     setPick(at);
     scene.current?.lookPlot(at, true);
   };
   const build = (p: Plot) => {
+    if (old) return; // 前の都の家は替えない
     setHomes(writeHome(capital, p));
-    setPick(null);
+    tojiru();
     setSpot(MY_HOME);
     scene.current?.lookPlot(p);
   };
   const goHome = () => {
     if (!plot) return;
-    setIoriPick(false);
+    tojiru();
     setSpot(MY_HOME);
     scene.current?.lookPlot(plot);
   };
   const goIori = (i: Iori) => {
-    setIoriPick(false);
-    setTeraPick(false);
+    tojiru();
     setSpot(MY_IORI);
     scene.current?.lookIori(i.p);
   };
@@ -415,23 +422,23 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     if (i) goIori(i);
     else if (teraMode && myTera) goTera(myTera);
     else if (plot) goHome();
-    else setSpot(null);
+    else tojiru();
   };
   const pickIori = ioriOk
     ? () => {
-        setSpot(null);
+        tojiru();
         setIoriPick(true);
       }
     : undefined;
   const siteOfTera = (t: Tera) => SITES.find((s) => s.cap === t.capital && s.name === t.name);
   const goTera = (t: Tera) => {
-    setTeraPick(false);
-    setIoriPick(false);
+    tojiru();
     setSpot(MY_TERA);
     const s = siteOfTera(t);
     if (s) scene.current?.lookSite(s);
   };
   const liveIn = (t: Tera) => {
+    if (old) return; // 前の都の寺は替えない
     setTeras(writeTera(capital, t.name));
     goTera(t);
   };
@@ -457,12 +464,12 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     return () => window.clearTimeout(id);
   }, [playing, back, view.built]);
   const walk = (b: number, play = false) => {
-    setSpot(null);
+    tojiru();
     setBack(b);
     setPlaying(play);
   };
   const toNow = () => {
-    setSpot(null);
+    tojiru();
     setBack(null);
     setPlaying(false);
     scene.current?.lookHome();
@@ -483,6 +490,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
     setNews(null);
     const s = siteOfStage(stage.id, capital);
     if (s) scene.current?.lookSite(s);
+    tojiru();
     setSpot(s?.name ?? null);
   };
 
@@ -572,8 +580,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
                 aria-pressed={preview === v}
                 onClick={() => {
                   setPreview(v);
-                  setTeraPick(false);
-                  setSpot(null);
+                  tojiru();
                 }}
                 className="min-h-[44px] px-2.5 text-[12px] font-black"
                 style={preview === v ? { background: v ? SUMI : MATSU, color: "#fff" } : undefined}
@@ -604,7 +611,7 @@ function Miyako({ entryYear, tally, who, teacher, top }: Props) {
             onClick={() => {
               if (myTera) goTera(myTera);
               else {
-                setSpot(null);
+                tojiru();
                 setTeraPick(true);
               }
             }}
