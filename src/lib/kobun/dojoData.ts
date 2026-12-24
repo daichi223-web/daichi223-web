@@ -527,22 +527,34 @@ export async function markWatched(topicId: string): Promise<void> {
   if (error) console.warn("[dojo] markWatched failed:", error);
 }
 
-/** ドリルセッション結果で到達度を更新（冪等 upsert） */
+/**
+ * ドリルセッション結果で到達度を更新（冪等 upsert）。書いた最高点を返す。
+ * 画面を開いている間に、別の端末・別のタブで上がった最高点を下げないように、書く直前の値を読んで大きいほうを書く
+ * （読めないときは、渡された値のまま書く）。
+ */
 export async function saveTopicResult(
   topicId: string,
   result: { drillTotal: number; drillCorrect: number; masteryPct: number }
-): Promise<void> {
+): Promise<number> {
   const userId = await getUserId();
+  const { data: saved } = await supabase
+    .from("grammar_topic_progress")
+    .select("mastery_pct")
+    .eq("user_id", userId)
+    .eq("topic_id", topicId)
+    .maybeSingle();
+  const masteryPct = Math.max(result.masteryPct, Number(saved?.mastery_pct ?? 0));
   const { error } = await supabase.from("grammar_topic_progress").upsert(
     {
       user_id: userId,
       topic_id: topicId,
       drill_total: result.drillTotal,
       drill_correct: result.drillCorrect,
-      mastery_pct: result.masteryPct,
+      mastery_pct: masteryPct,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "user_id,topic_id" }
   );
   if (error) console.warn("[dojo] saveTopicResult failed:", error);
+  return masteryPct;
 }

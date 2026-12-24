@@ -194,6 +194,7 @@ export default function ReadingTest() {
   const start = useCallback(() => {
     setIdx(0);
     setGardenNews(null);
+    setNewTeachers([]);
     resetAnswerStreak(); // 連続正解はこの回の中で数える（同じ問題をもう一度解くときも数え直す）
     setAnswers(questions.map(() => null));
     setStartAt(Date.now());

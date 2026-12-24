@@ -89,7 +89,9 @@ export function lookupVocabStatus(
   pos?: string,
   tag?: { conjugationType?: string | null; honorific?: string | null } | null,
 ): VocabStatus {
-  const candidates = [baseForm, tokenText].filter(Boolean) as string[];
+  // 助詞・助動詞は、単語帳の同じ形の語（「て」＝手、「なり」＝成る など）に当てない。解説の側（vocabAlias の posCompatible）と同じ決まり
+  const functional = pos === '助動詞' || /助詞$/.test(pos ?? '');
+  const candidates = functional ? [] : ([baseForm, tokenText].filter(Boolean) as string[]);
   let qids: string[] = [];
   for (const c of candidates) {
     qids = getQuizQidsForLemma(c, pos);

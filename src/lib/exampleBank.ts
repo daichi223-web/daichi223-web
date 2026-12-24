@@ -8,6 +8,8 @@
  * 語ごとに遅延読み込みし、一度読んだらメモリに置く（1ファイル数KB）。
  */
 
+import { fetchJsonAsset } from './fetchJson';
+
 export type BankExample = {
   jp: string;
   translation?: string;
@@ -34,22 +36,16 @@ export async function loadExampleBank(lemma: string): Promise<ExampleBank | null
   if (running) return running;
 
   const p = (async () => {
-    try {
-      const res = await fetch(`/example-bank/${encodeURIComponent(lemma)}.json`);
-      if (!res.ok) {
-        cache.set(lemma, null);
-        return null;
-      }
-      const data = (await res.json()) as ExampleBank;
-      const value = data && Array.isArray(data.examples) ? data : null;
-      cache.set(lemma, value);
-      return value;
-    } catch {
-      cache.set(lemma, null);
+    const res = await fetchJsonAsset<ExampleBank>(`/example-bank/${encodeURIComponent(lemma)}.json`);
+    inflight.delete(lemma);
+    // 「用例が無い」と覚えるのは、ファイルが無いときだけ。通信の失敗は覚えず、次に開いたときに取り直す
+    if (!res.ok) {
+      if (res.kind === 'not-found') cache.set(lemma, null);
       return null;
-    } finally {
-      inflight.delete(lemma);
     }
+    const value = res.data && Array.isArray(res.data.examples) ? res.data : null;
+    cache.set(lemma, value);
+    return value;
   })();
   inflight.set(lemma, p);
   return p;

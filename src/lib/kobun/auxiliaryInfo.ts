@@ -5,6 +5,8 @@
  * 校本・古典文法書 (高等学校古典文法) に基づく標準。
  */
 
+import { auxEntryOf } from '@/lib/kobun/auxTable';
+
 export type AuxInfo = {
   conjugationType?: string; // 活用型 (例: ラ変型, 下二段型, 形容詞型, 特殊型)
   connection?: string;      // 接続 (例: 連用形, 未然形, 終止形(ラ変は連体形))
@@ -140,6 +142,31 @@ function resolveAuxKey(
   return AUXILIARY_INFO[text] ? text : (baseForm ?? text);
 }
 
+/** 接続の文から、その意味の印のある側だけを取り出す（「体言・連体形 (断定) / 終止形… (伝聞推定)」） */
+function pickSide(value: string | undefined, mark: string): string | undefined {
+  if (!value || !value.includes(' / ')) return value;
+  const side = value.split(' / ').find((s) => s.trimEnd().endsWith(mark));
+  return side?.trimEnd().slice(0, -mark.length).trimEnd() || undefined;
+}
+
+/**
+ * 助動詞の接続・活用型を引く。基本形で引けない形（ける・たる・べき など）は、本文の形と意味から語を決めて引く（auxTable）。
+ * 同じ名前で接続の違う語は意味で分ける：なり＝断定と伝聞・推定（活用型は断定の値なので、伝聞・推定では出さない）、
+ * たり＝表にあるのは完了・存続の値なので、断定では出さない。
+ */
+function auxInfoOf(baseForm: string | undefined, text: string, meaning: string | undefined): AuxInfo | undefined {
+  const entry = meaning ? auxEntryOf(text, meaning) : null;
+  const info = AUXILIARY_INFO[resolveAuxKey(baseForm, text, meaning)] ?? (entry ? AUXILIARY_INFO[entry.name] : undefined);
+  if (!info || !entry) return info;
+  const dantei = entry.meanings.includes('断定');
+  if (entry.name === 'たり' && dantei) return undefined;
+  if (entry.name !== 'なり') return info;
+  return {
+    connection: pickSide(info.connection, dantei ? '(断定)' : '(伝聞推定)')?.replace('終止形ラ変連体形', '終止形 (ラ変は連体形)'),
+    conjugationType: dantei ? info.conjugationType : undefined,
+  };
+}
+
 /**
  * grammarTag が空・不完全なフィールドを補完して返す。
  */
@@ -160,8 +187,8 @@ export function enrichGrammarInfo(
   let connection = '';
 
   if (pos === '助動詞') {
-    // baseForm → meaning で曖昧解消した見出し語で逆引き
-    const aux = AUXILIARY_INFO[resolveAuxKey(baseForm, text, meaning)];
+    // baseForm → meaning で曖昧解消した見出し語で逆引き。引けなければ、本文の形と意味から語を決める
+    const aux = auxInfoOf(baseForm, text, meaning);
     if (aux) {
       if (!type && aux.conjugationType) type = aux.conjugationType;
       if (aux.connection) connection = aux.connection;

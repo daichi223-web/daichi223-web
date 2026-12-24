@@ -275,10 +275,10 @@ export default function GrammarDojoTopic() {
       drillCorrect: r.correct,
       masteryPct: bestPct,
     })
-      .then(() => getAllTopicProgressOrThrow())
-      .then((saved) => {
+      .then(async (pct) => ({ pct, saved: await getAllTopicProgressOrThrow() }))
+      .then(({ pct, saved }) => {
         const row = saved[key];
-        const ok = !!row && row.masteryPct === bestPct && row.drillTotal === r.total && row.drillCorrect === r.correct;
+        const ok = !!row && row.masteryPct === pct && row.drillTotal === r.total && row.drillCorrect === r.correct;
         if (!ok && sessionSeq.current === seq) setResultSaveFailed(true);
         // 賜り物：保存できた到達度で、分野の単元がすべてクリアになったか（2026-12-21 ユーザー指示「文法のクリアなどで」）
         if (ok) {

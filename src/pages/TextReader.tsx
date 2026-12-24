@@ -112,10 +112,14 @@ function ReiwaLayerSelector({
   );
 }
 
+/** 教材が替わったら、識別の答え・開いた札・読み込んだ本文を前の教材から持ち越さないように、画面ごと作り直す */
 export default function TextReader() {
-  const params = useParams<{ textId: string }>();
+  const { textId = "" } = useParams<{ textId: string }>();
+  return <TextReaderBody key={textId} textId={textId} />;
+}
+
+function TextReaderBody({ textId }: { textId: string }) {
   const [searchParams] = useSearchParams();
-  const textId = params.textId ?? "";
   const layerParam = searchParams.get("layer");
 
   const [text, setText] = useState<KobunText | null>(null);
