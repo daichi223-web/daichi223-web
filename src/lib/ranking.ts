@@ -162,11 +162,13 @@ export async function fetchBoard(grade?: number): Promise<Board> {
 
 // ---- 最後に読んだ板（開いた直後にすぐ出す。2026-12-09 ユーザー「ランキングの読み込みに時間がかかる」） ----
 const BOARD_CACHE_MAX_MS = 7 * 864e5;
+/** 控えの版。先生の板は、組・番号を出す相手を絞る前（版の無い控え）の分を使わない */
+const BOARD_CACHE_VERSION = 2;
 
 function writeBoardCache(board: Board, grade?: number): void {
   if (board.status === 'ineligible') return;
   try {
-    localStorage.setItem(STORAGE_KEYS.rankingBoardCache, JSON.stringify({ at: Date.now(), grade: grade ?? null, board }));
+    localStorage.setItem(STORAGE_KEYS.rankingBoardCache, JSON.stringify({ v: BOARD_CACHE_VERSION, at: Date.now(), grade: grade ?? null, board }));
   } catch {
     // 入らなくても画面は動く
   }
@@ -177,7 +179,11 @@ export function readBoardCache(grade?: number): Board | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.rankingBoardCache);
     if (!raw) return null;
-    const c = JSON.parse(raw) as { at: number; grade: number | null; board: Board };
+    const c = JSON.parse(raw) as { v?: number; at: number; grade: number | null; board: Board };
+    if (c?.board?.status === 'viewer' && c.v !== BOARD_CACHE_VERSION) {
+      localStorage.removeItem(STORAGE_KEYS.rankingBoardCache);
+      return null;
+    }
     if (!c?.board || typeof c.at !== 'number' || Date.now() - c.at > BOARD_CACHE_MAX_MS) return null;
     if ((c.grade ?? null) !== (grade ?? null)) return null;
     return c.board;

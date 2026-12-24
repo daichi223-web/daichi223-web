@@ -30,6 +30,8 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { isAnonymousUser } from "./_mergeTicket.js";
+import { requireStaff } from "./_requireStaff.js";
+import { staffCohortOf } from "./_staffAccess.js";
 import { getEncryptionKey, decrypt } from "./_pii.js";
 import { schoolCode, isTeacherEmail } from "../src/lib/schools.js";
 import { bonusWeeks, weekBonusOf, weekStartJst, monthStartJst, prevMonthStartJst, jstDateKey, jstDateMs, recordPlaces, anonNumbers, displayName } from "../src/lib/rankingRules.js";
@@ -92,6 +94,17 @@ async function viewerOf(user: User): Promise<Viewer | null> {
   const school = schoolCode(data.cohort);
   if (o.role === "teacher" || isTeacherEmail(user.email)) return { kind: "teacher", school, grade };
   return grade === null ? null : { kind: "student", school, grade };
+}
+
+/**
+ * 先生の画面に組・番号を出してよいか。出すのは、招待されて自分の学校を見る先生（表 staff_access）と、
+ * 同じ端末で教員画面にログインしている人（Cookie）だけ。メールの形とプロフィールの role は、出す理由にしない
+ */
+async function maySeeClassNumbers(req: VercelRequest, user: User, school: string): Promise<boolean> {
+  const owner = await requireStaff({ method: "GET", headers: { cookie: req.headers?.cookie } }).then(() => true, () => false);
+  if (owner) return true;
+  const cohort = await staffCohortOf(user.id).catch(() => null);
+  return cohort !== null && schoolCode(cohort) === school;
 }
 
 /** 先生の画面に出す、生徒の組・番号（読めない人は入れない）。出ている人の分だけ復号する */
@@ -838,10 +851,10 @@ async function board(user: User, req: VercelRequest, res: VercelResponse) {
   const grade =
     Number.isInteger(q) && q >= 1 && q <= 6 ? q : v.grade !== null && grades.includes(v.grade) ? v.grade : grades[0] ?? v.grade ?? 1;
   const { weekStart, monthStart, records, shown, view } = await readBoard(v.school, grade, null);
-  // 先生には組・番号も出す（読めなくても板は返す）
+  // 権限のある先生には組・番号も出す（読めなくても板は返す）
   let cn = new Map<string, { cls: number | null; num: number | null }>();
   try {
-    cn = await classNumbersOf(shown.map((m) => m.user_id));
+    if (await maySeeClassNumbers(req, user, v.school)) cn = await classNumbersOf(shown.map((m) => m.user_id));
   } catch (e) {
     console.error("[ranking] class numbers", e instanceof Error ? e.message : e);
   }
