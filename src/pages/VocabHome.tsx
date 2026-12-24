@@ -381,7 +381,6 @@ function FlickIndex({
       nav.removeEventListener("touchend", onEnd);
       nav.removeEventListener("touchcancel", onCancel);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // マウス・ペン（pointer）。指は上の touch で受けるので見ない

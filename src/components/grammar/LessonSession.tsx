@@ -138,7 +138,6 @@ export function LessonSession({
   useEffect(() => {
     logEvent({ area: "grammar", action: "view", targetType: "lesson", targetId: topic.id, ctx: { step: "start", sections: plan.sections.length } });
     // 開いたときに1回だけ
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // まとめに着いたら、終えた印と記録
@@ -147,7 +146,6 @@ export function LessonSession({
     markLessonDone(topic.id);
     logEvent({ area: "grammar", action: "view", targetType: "lesson", targetId: topic.id, ctx: { step: "done", correct: tally.ok, answered: tally.n } });
     // まとめに着いたときだけ
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [last.t]);
 
   // 新しく出たものが見えるところまで送る

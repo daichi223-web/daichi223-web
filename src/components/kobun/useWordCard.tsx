@@ -99,7 +99,6 @@ export function useWordCard(o: Options) {
     const t = o.tokens.get(card.id)?.token;
     if (t && o.textId) recordHintOpen(o.textId, t.text, { id: t.id, base: t.grammarTag?.baseForm, pos: t.grammarTag?.pos, ref: t.grammarRefId });
     if (t) o.onPin?.(t.id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [card?.pinned, card?.id]);
 
   // 固定中：外をクリック（タップ）か Esc で閉じる

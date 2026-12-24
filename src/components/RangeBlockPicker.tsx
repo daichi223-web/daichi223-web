@@ -38,7 +38,6 @@ export function RangeBlockPicker({ value, onChange, min = 1, max = 330, classNam
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // 開いたときの値で幅を決める
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const wordLabel = value.from && value.to ? `${value.from}〜${value.to}` : value.from ? `${value.from}〜` : value.to ? `〜${value.to}` : `${min}〜${max}`;

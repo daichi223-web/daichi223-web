@@ -167,7 +167,6 @@ export default function AccountPage() {
   // 登録が済んでいて required で来た場合は、統合待ちが無ければそのまま戻す
   useEffect(() => {
     if (required && registered && !pending) navigate(next, { replace: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [required, registered, pending]);
 
   return (

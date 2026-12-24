@@ -96,7 +96,6 @@ export default function StatsPage() {
   const navType = useNavigationType();
   useEffect(() => {
     if (navType !== 'POP') window.scrollTo(0, 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const lemmaIndex = useMemo(buildLemmaIndex, []);

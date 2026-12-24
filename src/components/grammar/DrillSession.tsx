@@ -164,7 +164,6 @@ export function DrillSession({
     if (!answered || !drill) return;
     loadTopic(drill.topicId);
     // 答えたときに1回
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answered, drill?.topicId]);
 
   // 答えたら、答え合わせ（自分の答えの吹き出し）が上に来るまで送る（単語クイズと同じ動き）

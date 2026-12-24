@@ -71,7 +71,6 @@ export function QuizLookSettings({ className = '' }: { className?: string }) {
       .catch(() => { /* 読めなければ今までどおり条件だけ見せる */ });
     return () => { alive = false; };
     // locked は描画ごとに新しい配列なので、中身（id の並び）で比べる
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [needLinks, locked.join(','), unlocked.join(',')]);
 
   return (

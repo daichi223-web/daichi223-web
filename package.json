@@ -9,6 +9,7 @@
     "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
     "preview": "vite preview",
     "test": "vitest",
+    "check": "tsc --noEmit -p tsconfig.api.json && tsc --noEmit -p tsconfig.node.json && npm run lint && vitest run",
     "test:ui": "vitest --ui",
     "demo": "tsx scripts/demo.ts",
     "check:cycles": "madge src --circular --extensions ts,tsx,js,jsx",
