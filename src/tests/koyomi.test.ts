@@ -17,9 +17,27 @@ describe("旧暦", () => {
     expect(hi("2027-02-07")).toBe("正月一日");
     expect(hi("2028-06-23")).toBe("閏五月一日");
     expect(hi("2031-04-22")).toBe("閏三月一日");
-    expect(hi("2032-11-03")).toBe(hi("2032-11-03"));
+    expect(hi("2032-11-03")).toBe("十月一日");
     expect(kyureki(jst("2026-10-10"))).toBeNull();
     expect(kyureki(jst("2040-01-01"))).toBeNull();
+  });
+  it("2028年から先も、国立天文台の伝統的七夕・中秋の名月と、正月一日の日が合う", () => {
+    expect(hi("2028-08-26")).toBe("七月七日");
+    expect(hi("2029-09-22")).toBe("八月十五日");
+    for (const d of ["2028-01-27", "2029-02-13", "2030-02-03", "2031-01-23", "2032-02-11"]) expect(hi(d), d).toBe("正月一日");
+  });
+  it("表の全部の日が、日本と同じ UTC+9 で朔を決める暦（Node の dangi 暦）と、月・日・閏月まで合う", () => {
+    const f = new Intl.DateTimeFormat("en-u-ca-dangi", { timeZone: "Asia/Tokyo", month: "numeric", day: "numeric" });
+    let n = 0;
+    for (let t = jst("2026-10-11"); ; t += 86400e3, n++) {
+      const k = kyureki(t);
+      if (!k) break;
+      const p = Object.fromEntries(f.formatToParts(t).map((x) => [x.type, x.value]));
+      expect(`${k.month}${k.uruu ? "bis" : ""}/${k.day}`, new Date(t).toISOString().slice(0, 10)).toBe(`${p.month}/${p.day}`);
+    }
+    expect(n).toBeGreaterThan(2300);
+    // 表の次の日も一日＝最後の月の大小も合っている
+    expect(f.formatToParts(jst("2026-10-11") + n * 86400e3).find((x) => x.type === "day")?.value).toBe("1");
   });
   it("日付は日本時間の0時に変わる", () => {
     expect(kyureki(Date.parse("2026-12-19T23:59:00+09:00"))?.hi).toBe("十一日");

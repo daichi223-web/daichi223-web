@@ -13,8 +13,8 @@ const DAY = 86400e3;
 const dayNo = (ms: number): number => Math.floor((ms + 9 * 3600e3) / DAY);
 
 // ---- 旧暦 ----
-/** 2026-10-11（旧暦九月一日）からの、月の大（30日）小（29日） */
-const DAISHO = "小大大大小大小大小小大小小大大大小大大小大小大小小大小小大大小大大小大大小小大小小大大小大小大大小大大小大小大小大小大小大小大大小大小大小大小小大小大大小大";
+/** 2026-10-11（旧暦九月一日）からの、月の大（30日）小（29日）。手で写さず、計算の結果を機械で貼る（koyomi.test.ts が全部の日を照合する） */
+const DAISHO = "小大大大小大小大小小大小小大大大小大大小大小小大小小大大小大大小大大小小大小小大大小大小大大小大小大小大小大小大小大小大大小大小大小大小小大小大大小大大小大";
 const HAJIME = dayNo(Date.parse("2026-10-11T00:00:00+09:00"));
 /** 閏月になる、はじめからの月の番号（2028年の閏五月、2031年の閏三月） */
 const URUU = [21, 56];
@@ -23,7 +23,7 @@ const kanji = (n: number): string => (n <= 10 ? KAN[n] : n < 20 ? `十${KAN[n - 
 const TSUKI = ["睦月", "如月", "弥生", "卯月", "皐月", "水無月", "文月", "葉月", "長月", "神無月", "霜月", "師走"];
 const YOMI = ["むつき", "きさらぎ", "やよい", "うづき", "さつき", "みなづき", "ふみづき", "はづき", "ながつき", "かんなづき", "しもつき", "しわす"];
 export type Kyureki = { month: number; day: number; uruu: boolean; name: string; yomi: string; tsuki: string; hi: string; kisetsu: string };
-/** 旧暦の日付。表に無い日（2032年の秋から先）は null */
+/** 旧暦の日付。表に無い日（2033-01-31 から先）は null */
 export function kyureki(ms: number): Kyureki | null {
   let d = dayNo(ms) - HAJIME;
   if (d < 0) return null;
