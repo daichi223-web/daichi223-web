@@ -1,5 +1,5 @@
 import { effectiveStage, rankFullName } from './nobleData';
-import { rankScoreOf } from './fieldMastery';
+import { rankScoreOf } from './wordTier';
 import { readPeakTiers } from './peakTiers';
 import { readWeekBonus, withWeekBonus } from './weekBonus';
 
