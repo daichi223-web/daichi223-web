@@ -74,6 +74,7 @@ import { DEKIGOTO, addFound, basyoReady, dekigotoNow, dekigotoOf, miyakoOf, read
 import { IORI, MY_IORI, ioriOf, readIori, writeIori, type Iori } from "@/lib/miyako/iori";
 import { kisetsuOf } from "@/lib/miyako/iorie";
 import { IORI_NAKA } from "@/lib/miyako/yamazato";
+import { gyojiOf, madaSaki, type Gyoji } from "@/lib/miyako/gyoji";
 import { HOGAKU, hogaku, kanshi, kyureki, tenichi, tomaru, tsukiNoNa } from "@/lib/miyako/koyomi";
 import type { Pt } from "@/lib/miyako/art";
 import { JANRU, SAKUHIN, TEMA, TOKI, type Janru } from "@/lib/miyako/sakuhin";
@@ -2100,7 +2101,10 @@ function KoyomiSheet({
   const k = kyureki(ms),
     e = kanshi(ms),
     t = tenichi(ms),
-    m = k && tsukiNoNa(k.day);
+    m = k && tsukiNoNa(k.day),
+    mada = madaSaki(ms),
+    // 行事は平安京の宮中のものなので、平安京のときだけ出す
+    gyoji = mada ? [mada] : ie ? gyojiOf(ms) : [];
   const fusagu = useMemo(() => (ie && t.muki !== null ? saki.filter((s) => hogaku(ie, s.p) === t.muki) : []), [ie, saki, t.muki]);
   const [erabu, setErabu] = useState<string | null>(null);
   const iku = saki.find((s) => s.name === erabu) ?? fusagu[0];
@@ -2144,6 +2148,9 @@ function KoyomiSheet({
             <strong style={{ color: AI }}>{m.name}</strong>　{m.text}
           </p>
         )}
+        {gyoji.map((g) => (
+          <GyojiBun key={g.id} g={g} />
+        ))}
         {ie && (
           <section className="mt-3 border-t border-rw-rule pt-3">
             <h3 className="text-[16px] font-black" style={SERIF}>
@@ -2203,6 +2210,42 @@ function KoyomiSheet({
         )}
       </div>
     </Overlay>
+  );
+}
+/** 今日の行事：名と説明、つなぐ教材 */
+function GyojiBun({ g }: { g: Gyoji }) {
+  // 教材は、公開中のときだけ本文へ行ける
+  const [yomu, setYomu] = useState<NonNullable<Gyoji["yomu"]>>([]);
+  useEffect(() => {
+    let off = false;
+    if (g.yomu) void getPublishedSlugs().then((s) => !off && setYomu(g.yomu!.filter((y) => !s || s.has(y.id))));
+    return () => {
+      off = true;
+    };
+  }, [g.yomu]);
+  return (
+    <section className="mt-3 border-t border-rw-rule pt-3" data-testid="gyoji">
+      <h3 className="text-[16px] font-black" style={SERIF}>
+        {g.name}
+        {g.yomi && <span className="ml-2 text-[12px] font-bold text-rw-ink-soft">{g.yomi}</span>}
+      </h3>
+      <p className="mt-1 text-[14px] leading-relaxed">
+        {g.text.split("**").map((t, i) =>
+          i % 2 ? (
+            <strong key={i} style={{ color: AI }}>
+              {t}
+            </strong>
+          ) : (
+            t
+          ),
+        )}
+      </p>
+      {yomu.map((y) => (
+        <Link key={y.id} to={`/read/texts/${y.id}`} className="mr-4 inline-flex min-h-[44px] items-center text-[13px] font-black underline underline-offset-4">
+          「{y.name}」の本文を読む
+        </Link>
+      ))}
+    </section>
   );
 }
 /** 今夜の月の形 */
