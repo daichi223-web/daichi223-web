@@ -1,0 +1,6 @@
+# 改行は LF にそろえる（本番の Vercel も手元の写しも同じ中身にする）
+* text=auto eol=lf
+# もとから CRLF で入っている3本は、中身を1バイトも変えない
+data/kobun-grammar.json -text
+src/assets/kobun-grammar.json -text
+public/out/kobun_sense_window.jsonl -text
