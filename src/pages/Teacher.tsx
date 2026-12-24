@@ -412,34 +412,6 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
     }
   };
 
-  const deleteAllData = async () => {
-    if (!confirm("本当に全データ（answers, candidates, overrides）を削除しますか？\n\nこの操作は取り消せません。")) {
-      return;
-    }
-
-    const confirmText = prompt('削除を実行するには "DELETE_ALL_DATA" と入力してください:');
-    if (confirmText !== "DELETE_ALL_DATA") {
-      alert("キャンセルしました");
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const result = await callAPI("/api/teacher?action=deleteAllData", { confirm: "DELETE_ALL_DATA" });
-      alert(`削除完了:\n${JSON.stringify(result.deleted, null, 2)}`);
-
-      // データを再取得
-      const data = await callAPI("/api/teacher?action=listRecentAnswers&limit=50");
-      setRows(data);
-      const candidatesData = await callAPI("/api/teacher?action=listCandidates&limit=300");
-      setCandidates(candidatesData.candidates || []);
-    } catch (e: any) {
-      alert(`エラー: ${e.message}`);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   // Login form when no valid token
   if (!token && !loading) {
     return <LoginForm onLogin={(tok) => setToken(tok)} />;
@@ -511,12 +483,6 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
             >
               <span className="sm:hidden">📤出</span>
               <span className="hidden sm:inline">📤 候補をエクスポート</span>
-            </button>
-            <button
-              onClick={deleteAllData}
-              className="px-2.5 py-1.5 text-sm sm:px-4 sm:py-2 sm:text-base bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition"
-            >
-              🗑️ 全データ削除
             </button>
             <button
               onClick={async () => {

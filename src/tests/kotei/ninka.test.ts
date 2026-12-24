@@ -41,7 +41,7 @@ beforeAll(async () => {
 });
 
 describe('教員の操作は、本人確認なしでは通らない', () => {
-  it('操作の数', () => expect(ACTIONS.length).toBe(31));
+  it('操作の数', () => expect(ACTIONS.length).toBe(30));
   it.each(['GET', 'POST'])('%s で、確認の材料が無いとき', async (method) => {
     const passed: string[] = [];
     for (const a of ACTIONS) {

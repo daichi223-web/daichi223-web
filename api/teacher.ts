@@ -10,7 +10,6 @@
 // action は query（cron から使う）と body の両方を受ける。
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import aggregateCandidates from "./_teacher_aggregateCandidates.js";
-import deleteAllData from "./_teacher_deleteAllData.js";
 import exportCandidatesJSON from "./_teacher_exportCandidatesJSON.js";
 import listCandidates from "./_teacher_listCandidates.js";
 import listRecentAnswers from "./_teacher_listRecentAnswers.js";
@@ -32,7 +31,6 @@ type Handler = (req: VercelRequest, res: VercelResponse) => Promise<unknown> | u
 
 const ROUTES: Record<string, Handler> = {
   aggregateCandidates,
-  deleteAllData,
   exportCandidatesJSON,
   listCandidates,
   listRecentAnswers,
