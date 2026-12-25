@@ -385,14 +385,14 @@ function App() {
     const toWriting = modeParam === 'word' && searchParams.get('type') === 'meaning-writing' && wordQuizType !== 'meaning-writing';
     if (toWriting) setOnceQuizType('meaning-writing');
     // ここから下はホームの「単語」「多義語」タイル（onSwitchMode）と同じ考え：
-    // モードも絞り込みも変わらないときは作り直しの useEffect が走らないので、出題が空・結果画面のままならここで作り直す。
+    // モードも絞り込みも変わらないときは作り直しの useEffect が走らないので、出題が空か、終わっているならここで作り直す。
     const unchanged = modeParam === currentMode && quizQidFilter == null && !toWriting;
     setQuizQidFilter(null);
     setQuizMode('normal');
     setCurrentMode(modeParam);
     setShowHome(false);
     // 読み込んだ直後の1回目は「Initial quiz setup」が出題を作る。ここでも呼ぶと選択肢を二重に取りに行くので呼ばない
-    if (!justLoaded && unchanged && (currentQuizData.length === 0 || showResults)) {
+    if (!justLoaded && unchanged && (currentQuizData.length === 0 || !isQuizActive)) {
       void setupQuiz(undefined, null, undefined, modeParam);
     }
   }, [allWords.length, modeParam]);
@@ -1440,6 +1440,10 @@ function App() {
     return null;
   };
 
+  // いま出している多義語の問題の見出し語。○×は1問ずつ語が変わるので、問題のほうから取る
+  const getCurrentPolysemyLemma = (): string | null =>
+    (polysemyQuizType === 'true-false' ? getCurrentTrueFalseQuestion()?.correctAnswer?.lemma : getCurrentPolysemyWord()?.lemma) ?? null;
+
   const getProgress = () => {
     // 進捗 % 計算ヘルパ: 分母 0 で Infinity になるのを防ぐ + 表示は total を超えない
     const calc = (rawCurrent: number, total: number) => {
@@ -1501,8 +1505,8 @@ function App() {
         if (lemmaIsAnswer && !nextButtonVisible) return '';
         if (q?.correct?.lemma) return q.correct.lemma;
       } else {
-        const w = getCurrentPolysemyWord();
-        if (w?.lemma) return w.lemma;
+        const l = getCurrentPolysemyLemma();
+        if (l) return l;
       }
     }
     return '';
@@ -1589,13 +1593,13 @@ function App() {
             }}
             onSwitchMode={(mode) => {
               // モードも絞り込みも変わらないときは作り直しの useEffect が走らない。
-              // 出題が空・結果画面のままなら、ここで作り直す（途中の出題はそのまま続ける）
+              // 出題が空か、終わっている（結果画面・結果画面からホームへ戻ったあと）なら、ここで作り直す（途中の出題はそのまま続ける）
               const unchanged = mode === currentMode && quizQidFilter == null;
               setQuizQidFilter(null);
               setQuizMode('normal');
               setCurrentMode(mode);
               setShowHome(false);
-              if (unchanged && (currentQuizData.length === 0 || showResults)) {
+              if (unchanged && (currentQuizData.length === 0 || !isQuizActive)) {
                 void setupQuiz(undefined, null, undefined, mode);
               }
             }}
@@ -1707,7 +1711,7 @@ function App() {
           quizMode={quizMode}
           todayGrowth={todayGrowth}
           wordRangeIsAll={wordRange.from === 1 && wordRange.to === 330}
-          polysemyRangeIsAll={polysemyRange.from === 1 && polysemyRange.to === 330}
+          polysemyAllAsked={currentMode === 'polysemy' && polysemyState.words.length >= getPolysemyWords(allWords, 1, 330).length}
           wrongAnswers={wrongAnswers}
           cumulativeStats={cumulativeStats}
           returnTo={returnTo}
@@ -1717,6 +1721,8 @@ function App() {
             setQuizQidFilter(qids);
             setQidQuizNote({ qids, source: { kind: 'picked' } });
             setQuizMode('focus');
+            // 間違えた語は、多義語の結果からでも単語クイズで出す（モードが多義語のままだと、出題の形が合わない）
+            setCurrentMode('word');
             setShowResults(false);
             setIsQuizActive(false);
             void setupQuiz(qids, null, undefined, 'word');
@@ -1890,6 +1896,7 @@ function App() {
 
                 {polysemyQuizType === 'example-comprehension' && getCurrentPolysemyWord() && (
                   <ExampleComprehensionContent
+                    key={polysemyState.currentWordIndex}
                     word={getCurrentPolysemyWord()!}
                     onCheck={handleExampleComprehensionCheck}
                     onNext={handleExampleComprehensionNext}
@@ -1898,6 +1905,7 @@ function App() {
 
                 {polysemyQuizType === 'context-writing' && getCurrentPolysemyWord() && (
                   <ContextWritingContent
+                    key={polysemyState.currentWordIndex}
                     word={getCurrentPolysemyWord()!}
                     exampleIndex={polysemyState.currentExampleIndex}
                     onJudged={handleContextWritingJudged}
@@ -1913,7 +1921,7 @@ function App() {
                 ? lemmaOfQid(currentWritingQid)
                 : currentMode === 'word'
                 ? getCurrentQuestion()?.correct?.lemma
-                : getCurrentPolysemyWord()?.lemma;
+                : getCurrentPolysemyLemma();
               if (!activeLemma) return null;
               if (!showWritingResult && !nextButtonVisible) return null;
               const available = hasVocab(activeLemma);

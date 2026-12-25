@@ -24,8 +24,8 @@ type Props = {
   todayGrowth: string | null;
   /** 単語モードの範囲が 1〜330 の全部か（単語王の判定） */
   wordRangeIsAll: boolean;
-  /** 多義語モードの範囲が 1〜330 の全部か（単語最強王の判定） */
-  polysemyRangeIsAll: boolean;
+  /** 多義語モードで、この回に 1〜330 の多義語を全部出したか（単語最強王の判定） */
+  polysemyAllAsked: boolean;
   wrongAnswers: Array<{ lemma: string; sense: string; qid: string }>;
   cumulativeStats: { totalAnswered: number; totalCorrect: number; masteredCount: number };
   /** 教材・単語カードから来たときの戻り先 */
@@ -55,7 +55,7 @@ export function QuizResultScreen({
   quizMode,
   todayGrowth,
   wordRangeIsAll,
-  polysemyRangeIsAll,
+  polysemyAllAsked,
   wrongAnswers,
   cumulativeStats,
   returnTo,
@@ -75,10 +75,10 @@ export function QuizResultScreen({
   const showGinkgoAnimation = isPerfectScore && totalScore >= 20;
 
   // 単語王：330問完全制覇（範囲1-330）
-  const isMasterAchievement = isPerfectScore && totalScore === 330 && wordRangeIsAll;
+  const isMasterAchievement = isPerfectScore && currentMode === 'word' && totalScore === 330 && wordRangeIsAll;
 
-  // 単語最強王：多義語モード200問完全制覇（範囲1-330。多義語の見出し語数。2026-10-16 に8意味を追加して 196→200）
-  const isUltimateMasterAchievement = isPerfectScore && totalScore === 200 && polysemyRangeIsAll;
+  // 単語最強王：多義語モードで、範囲1-330 の多義語を全部出して完全制覇（語の数は単語データから数える。App.tsx）
+  const isUltimateMasterAchievement = isPerfectScore && polysemyAllAsked;
 
   // 賜り物（2026-12-21 ユーザー指示「御衣の組」「賜り物の絵にする」）：単語王＝禄の御衣、単語最強王＝恩賜の御衣。
   // 前にもらっていても絵は出す。記録は持っていないときだけ（lib/tamawari）
@@ -200,7 +200,7 @@ export function QuizResultScreen({
                     }}>
                       単語最強王
                     </p>
-                    <p className="text-base font-black text-rw-primary mb-1">全200問完全制覇！</p>
+                    <p className="text-base font-black text-rw-primary mb-1">全{totalScore}問完全制覇！</p>
                     <p className="text-sm text-rw-ink-soft">あなたは最強の単語マスターです！</p>
                     <TamawariGift ids={['onshi-onzo']} big />
                   </>

@@ -30,10 +30,10 @@ export function TrueFalseQuizContent({ question, onAnswer, nextButtonVisible, on
   const [selectedAnswer, setSelectedAnswer] = useState<boolean | null>(null);
 
   // 問題が変わったら答えの状態を戻す。描く前に戻す（useEffect だと次の問題の正解が1コマ光る。WordQuizContent と同じ。2026-12-21）
-  const questionKey = `${question.example}\u0000${question.meaning}`;
-  const [shownKey, setShownKey] = useState(questionKey);
-  if (shownKey !== questionKey) {
-    setShownKey(questionKey);
+  // 文の中身や番号でなく、問題そのもので見分ける（同じ例文・同じ意味の問題が続くことも、出題を作り直して同じ番号に別の問題が来ることもある）
+  const [shown, setShown] = useState(question);
+  if (shown !== question) {
+    setShown(question);
     setAnswered(false);
     setAnsweredCorrectly(null);
     setSelectedAnswer(null);
