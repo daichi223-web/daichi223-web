@@ -4,7 +4,7 @@ import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link } from 'react-router-dom';
 import { writeShukke } from '@/lib/shugyo';
 import { STAGES, rankFullName } from '@/lib/nobleData';
-import { readPeakTiers } from '@/lib/peakTiers';
+import { readMyScore } from '@/lib/myStage';
 import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
 import { ShukkeButton } from '@/components/ranking/ShukkeButtons';
 import {
@@ -33,13 +33,6 @@ const TABS: { id: BoardKind; label: string }[] = [
   { id: 'total', label: '累計' },
   { id: 'stage', label: '出世争い' },
 ];
-
-/** この端末の位階の点数（ホームと同じ：peak-lock 済みの★の合計） */
-function localScore(): number {
-  let s = 0;
-  for (const v of Object.values(readPeakTiers())) s += v;
-  return s;
-}
 
 const rankName = (n: number) => rankFullName(STAGES[n - 1]?.rank ?? '');
 
@@ -72,7 +65,7 @@ export default function RankingPage() {
   useEffect(() => {
     // 進みの送信と板の読み込みを同時に始める（待ち合わせない）。進みを送れたら、自分の位を新しくするためにもう一度読む
     void (async () => {
-      const [sent] = await Promise.all([syncRankingProgress(localScore()).catch(() => 'fail' as const), load()]);
+      const [sent] = await Promise.all([syncRankingProgress(readMyScore()).catch(() => 'fail' as const), load()]);
       if (sent === 'sent') await load();
     })();
   }, [load]);
@@ -175,7 +168,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
     return (
       <>
         <Suspense fallback={<p className="text-[13px] text-rw-ink-soft">読み込み中…</p>}>
-          <ShugyoView score={Math.max(me.score, localScore())} reload={reload} />
+          <ShugyoView score={Math.max(me.score, readMyScore())} reload={reload} />
         </Suspense>
         <GradeUpNote monk />
       </>
@@ -273,7 +266,7 @@ function TensuNote() {
         ))}
       </ul>
       <p className="mt-2">1日にたくさん解いた分も、1語につき★4まで増えます。★5から先は、別の日に復習すると増えます。一度ついた★は減りません。</p>
-      <p className="mt-2"><b>週のボーナス</b>は、1週間（月曜から）の正解数で決まります。もう一度の練習は数えません。</p>
+      <p className="mt-2"><b>週のボーナス</b>は、1週間（月曜から）の正解数で決まります。12月21日の週から数えています。もう一度の練習は数えません。</p>
       <table className="mt-1 text-center tabular-nums">
         <tbody>
           <tr><th className="pr-2 text-left font-bold">正解数</th>{WEEK_BONUS.map(([n]) => <td key={n} className="px-1.5">{n}</td>)}</tr>
@@ -357,7 +350,7 @@ function Viewer({ board, tab, setTab, onGrade, sample, setSample }: {
       <>
         {modeSwitch}
         <Suspense fallback={<p className="text-[13px] text-rw-ink-soft">読み込み中…</p>}>
-          <ShugyoView score={localScore()} />
+          <ShugyoView score={readMyScore()} />
         </Suspense>
       </>
     );
