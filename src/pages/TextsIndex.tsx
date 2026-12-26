@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { getPublishedSlugs } from '../lib/textPublications';
+import { usePublishedSlugs } from '../hooks/usePublishedSlugs';
 import { hasFullAccess } from '../lib/fullAccess';
 import bundledTextsIndex from '../data/textsIndex.json';
 import './TextDetail.css';
@@ -28,11 +28,9 @@ export default function TextsIndex() {
   const [filterGenre, setFilterGenre] = useState('');
   const [filterEra, setFilterEra] = useState('');
   const [filterAuthor, setFilterAuthor] = useState('');
-  const [publishedSet, setPublishedSet] = useState<Set<string> | null>(null);
-
-  useEffect(() => {
-    getPublishedSlugs().then((s) => setPublishedSet(s));
-  }, []);
+  // 公開中の教材。分かるまでは一覧を出さない（HomeV3 と同じ）
+  const publishedSet = usePublishedSlugs();
+  const ready = publishedSet !== undefined || hasFullAccess();
 
   const genres = useMemo(() => {
     if (!index) return [];
@@ -64,7 +62,7 @@ export default function TextsIndex() {
   }, [index]);
 
   const filtered = useMemo(() => {
-    if (!index) return [];
+    if (!index || !ready) return [];
     const fullAccess = hasFullAccess();
     return index.filter((t) => {
       // When publishedSet is a Set (=table exists), hide non-published texts
@@ -82,7 +80,7 @@ export default function TextsIndex() {
       }
       return true;
     });
-  }, [index, query, filterGenre, filterEra, filterAuthor]);
+  }, [index, ready, publishedSet, query, filterGenre, filterEra, filterAuthor]);
 
   return (
     <div className="text-detail">
@@ -93,7 +91,7 @@ export default function TextsIndex() {
         <h1>古文教材一覧</h1>
         <div className="text-detail-meta">
           <span className="meta-chip">
-            {index ? `${filtered.length} / ${index.length}本` : '読み込み中'}
+            {index && ready ? `${filtered.length} / ${index.length}本` : '読み込み中'}
           </span>
           {publishedSet && (
             <span className="meta-chip" style={{ fontSize: '0.72rem' }}>
@@ -149,8 +147,8 @@ export default function TextsIndex() {
         </select>
       </div>
 
-      {!index && <div className="text-detail-loading">読み込み中…</div>}
-      {index && filtered.length === 0 && (
+      {!(index && ready) && <div className="text-detail-loading">読み込み中…</div>}
+      {index && ready && filtered.length === 0 && (
         <div className="text-detail-loading">該当する教材がありません</div>
       )}
 

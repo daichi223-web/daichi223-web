@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { loadAllProgress } from "@/lib/kobun/progress";
 import { useState, useEffect, useMemo, useRef, useLayoutEffect } from "react";
 import type { ReadingProgress } from "@/lib/kobun/types";
-import { getPublishedSlugs } from "@/lib/textPublications";
+import { usePublishedSlugs } from "@/hooks/usePublishedSlugs";
 import { hasFullAccess } from "@/lib/fullAccess";
 import bundledTextsIndex from "@/data/textsIndex.json";
 import { getAllTopicProgress, fetchTodayReviewCount } from "@/lib/kobun/dojoData";
@@ -100,7 +100,9 @@ const layerVar: Record<number, string> = {
 export default function HomeV3() {
   const [progress, setProgress] = useState<Record<string, ReadingProgress>>({});
   const [index] = useState<TextIndexEntry[]>(bundledTextsIndex as TextIndexEntry[]);
-  const [publishedSet, setPublishedSet] = useState<Set<string> | null>(null);
+  // 公開中の教材。分かるまでは一覧を出さない
+  const publishedSet = usePublishedSlugs();
+  const ready = publishedSet !== undefined || hasFullAccess();
   const [query, setQuery] = useState("");
   // 開いている作品（時代・ジャンル・作品の組）。戻ってきても開いたままにする
   const [openWorks, setOpenWorks] = useState<Set<string>>(() => {
@@ -131,7 +133,6 @@ export default function HomeV3() {
 
   useEffect(() => {
     setProgress(loadAllProgress());
-    getPublishedSlugs().then((s) => setPublishedSet(s));
     // 道場の状態（レベル・復習期日）— 失敗してもカード自体は表示する
     // 復習のバッジは「今日の分」の数（2026-11-06。たまっている総数は出さない。取れなければ 0＝バッジなし）
     Promise.all([getAllTopicProgress(), fetchTodayReviewCount().catch(() => 0)])
@@ -139,9 +140,9 @@ export default function HomeV3() {
       .catch(() => {});
   }, []);
 
-  // 検索/作品詳細から戻った際にスクロール位置を復元
+  // 検索/作品詳細から戻った際にスクロール位置を復元（一覧が出てから）
   useLayoutEffect(() => {
-    if (restoredRef.current) return;
+    if (!ready || restoredRef.current) return;
     const raw = sessionStorage.getItem(HOME_SCROLL_KEY);
     if (!raw) return;
     try {
@@ -160,10 +161,11 @@ export default function HomeV3() {
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [ready]);
 
-  // matrix 横スクロールとページ縦スクロールを sessionStorage に書き戻す
+  // matrix 横スクロールとページ縦スクロールを sessionStorage に書き戻す（一覧が出る前の位置は書かない）
   useEffect(() => {
+    if (!ready) return;
     let pending = false;
     const save = () => {
       if (pending) return;
@@ -190,7 +192,7 @@ export default function HomeV3() {
       wrap?.removeEventListener("scroll", save);
       window.removeEventListener("scroll", save);
     };
-  }, []);
+  }, [ready]);
 
   const filtered = useMemo(() => {
     const fullAccess = hasFullAccess();
@@ -290,7 +292,7 @@ export default function HomeV3() {
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0 mt-1">
           <span className="bg-rw-primary-soft text-rw-primary font-bold text-xs px-2.5 py-1 rounded-full">
-            {`${filtered.length} / ${index.length}本`}
+            {ready ? `${filtered.length} / ${index.length}本` : "読み込み中"}
           </span>
           {publishedSet && (
             <span className="bg-rw-accent-soft text-rw-accent font-bold text-[10px] px-2 py-1 rounded-full">
@@ -343,7 +345,9 @@ export default function HomeV3() {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {!ready ? (
+        <div className="text-rw-ink-soft px-5 py-10 text-center text-sm">読み込み中...</div>
+      ) : filtered.length === 0 ? (
         <div className="text-rw-ink-soft px-5 py-10 text-center text-sm">
           該当する教材がありません
         </div>

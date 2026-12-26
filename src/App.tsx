@@ -45,6 +45,7 @@ import { logEvent, markQuestionShown } from './lib/learningEvents';
 import { composeTodaySet, estimateToday, countGrowth, growthLine, minNewFor, todayLeft, TODAY_SIZE, type TodayParts } from './lib/todaySession';
 import { getActiveQuizRange, type QuizRange } from './lib/quizRange';
 import { nextWordRange } from './lib/quiz/nextRange';
+import { asTrueFalseQuestion, asWordQuestion } from './lib/quiz/questionShape';
 import { readStreak } from './lib/streak';
 import { resetAnswerStreak } from './lib/answerStreak';
 import { appendReview, reviewBack, reviewForward, reviewNextLabel, type WordReviewEntry } from './lib/quiz/wordReview';
@@ -110,6 +111,8 @@ interface PolysemyState {
   words: MultiMeaningWord[];
   userAnswers: any[];
   quizType: PolysemyQuizType;
+  /** 何回目の出題か。作り直すたびに変わり、問題の部品を新しくする（同じ語が1番目に来ても、前の答えを残さない） */
+  round: number;
 }
 
 // 重複回避用ヘルパー関数（sessionStorage 利用）
@@ -517,7 +520,8 @@ function App() {
     currentExampleIndex: 0,
     words: [],
     userAnswers: [],
-    quizType: 'example-comprehension'
+    quizType: 'example-comprehension',
+    round: 0
   });
 
   // 学習の出来事の記録（分析用）: 問いが切り替わった時刻を記し、回答に応答時間を付ける
@@ -881,7 +885,8 @@ function App() {
       currentExampleIndex: 0,
       words: selectedWords,
       userAnswers: [],
-      quizType: polysemyQuizType
+      quizType: polysemyQuizType,
+      round: setupSeqRef.current
     });
 
     if (polysemyQuizType === 'true-false') {
@@ -1393,10 +1398,8 @@ function App() {
   }, [currentQuestionIndex, currentQuizData.length, isQuizActive, currentMode, polysemyQuizType, polysemyState.currentWordIndex, polysemyState.words.length]);
 
   const getCurrentQuestion = (): QuizQuestion | null => {
-    if (currentMode === 'word' && currentQuestionIndex < currentQuizData.length) {
-      return currentQuizData[currentQuestionIndex] as QuizQuestion;
-    }
-    return null;
+    // モードを切り替えた直後は、前のモードの問題がまだ残っている（lib/quiz/questionShape）
+    return currentMode === 'word' ? asWordQuestion(currentQuizData[currentQuestionIndex]) : null;
   };
 
   // 見直し中の控え（単語クイズだけ）。null なら見直していない
@@ -1427,10 +1430,9 @@ function App() {
   }, [feedbackQ, feedbackQuizType]);
 
   const getCurrentTrueFalseQuestion = (): TrueFalseQuestion | null => {
-    if (currentMode === 'polysemy' && polysemyQuizType === 'true-false' && currentQuestionIndex < currentQuizData.length) {
-      return currentQuizData[currentQuestionIndex] as TrueFalseQuestion;
-    }
-    return null;
+    return currentMode === 'polysemy' && polysemyQuizType === 'true-false'
+      ? asTrueFalseQuestion<TrueFalseQuestion>(currentQuizData[currentQuestionIndex])
+      : null;
   };
 
   const getCurrentPolysemyWord = () => {
@@ -1896,7 +1898,7 @@ function App() {
 
                 {polysemyQuizType === 'example-comprehension' && getCurrentPolysemyWord() && (
                   <ExampleComprehensionContent
-                    key={polysemyState.currentWordIndex}
+                    key={`${polysemyState.round}-${polysemyState.currentWordIndex}`}
                     word={getCurrentPolysemyWord()!}
                     onCheck={handleExampleComprehensionCheck}
                     onNext={handleExampleComprehensionNext}
@@ -1905,7 +1907,7 @@ function App() {
 
                 {polysemyQuizType === 'context-writing' && getCurrentPolysemyWord() && (
                   <ContextWritingContent
-                    key={polysemyState.currentWordIndex}
+                    key={`${polysemyState.round}-${polysemyState.currentWordIndex}`}
                     word={getCurrentPolysemyWord()!}
                     exampleIndex={polysemyState.currentExampleIndex}
                     onJudged={handleContextWritingJudged}

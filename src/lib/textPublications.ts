@@ -38,6 +38,14 @@ export async function getPublishedSlugs(): Promise<Set<string> | null> {
   }
 }
 
+/**
+ * 覚えている公開中の教材（通信しない。古くても返す）。まだ取れていないときは undefined。
+ * 一覧の画面の初めの値に使う（教材から戻ったときに「読み込み中」を挟まない。取り直しは hooks/usePublishedSlugs）
+ */
+export function peekPublishedSlugs(): Set<string> | undefined {
+  return cache.get(getCohort())?.set;
+}
+
 export function invalidatePublishedSlugsCache(): void {
   cache.clear();
 }
