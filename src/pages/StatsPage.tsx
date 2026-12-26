@@ -16,6 +16,7 @@ import {
   computeTier as computeSharedTier,
   rankScoreOf,
 } from '@/lib/fieldMastery';
+import { useWeekBonus, withWeekBonus } from '@/lib/weekBonus';
 import { partsFromFieldMastery } from '@/lib/nobleData';
 import { readPeakTiers, updatePeakTiers } from '@/lib/peakTiers';
 import { useShukke } from '@/lib/shugyo';
@@ -207,6 +208,7 @@ export default function StatsPage() {
     return out;
   }, [groupAgg, allGroups, quizTypeStats, srsBoxByQid]);
 
+  const weekBonus = useWeekBonus();
   const blueprintMetrics = useMemo(() => {
     const ids: ChapterId[] = ['ch1', 'ch2', 'ch3', 'ch4', 'ch5'];
     type Acc = {
@@ -253,7 +255,7 @@ export default function StatsPage() {
         avgTierPct: a.total > 0 ? Math.round((a.tierSum / (a.total * 12)) * 100) : 0,
       };
     }
-    const rankScore = rankScoreOf(
+    const stars = rankScoreOf(
       allGroups
         .filter((g) => {
           const ch = chapterFor(g);
@@ -261,8 +263,8 @@ export default function StatsPage() {
         })
         .map((g) => tierByGroup[g] ?? 0)
     );
-    return { totalLearned, totalMastered, fieldMastery, rankScore };
-  }, [allGroups, tierByGroup]);
+    return { totalLearned, totalMastered, fieldMastery, rankScore: withWeekBonus(stars, weekBonus) };
+  }, [allGroups, tierByGroup, weekBonus]);
 
   const fieldMastery = blueprintMetrics.fieldMastery;
 

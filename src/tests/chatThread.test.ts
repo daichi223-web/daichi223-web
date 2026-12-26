@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  buildThread, optionLabel, auxShort, NO_ANSWER_LABEL,
+  buildThread, optionLabel, auxShort, NO_ANSWER_LABEL, DONT_KNOW_LABEL,
   type ChatBubble, type ThreadInput, type WordQuizKind,
 } from '../lib/quiz/chatThread';
 import { TEACHER_IDS, fillTemplate, pickVariant } from '../lib/teachers';
@@ -191,7 +191,9 @@ describe('buildThread 4択系（word-meaning / word-reverse / sentence-meaning /
     const ng = buildThread({ teacher: 'teika', word: HAZUKASHI, quizType: 'word-meaning', selected: OTHER, seed: 's' });
     expect(find(ng.bubbles, 'verdict')!.verdict).toBe('ng');
     const noSel = buildThread({ teacher: 'teika', word: HAZUKASHI, quizType: 'word-meaning', seed: 's' });
-    expect(noSel.bubbles[0]).toEqual({ side: 'me', kind: 'answer', text: NO_ANSWER_LABEL });
+    // 「わからない」を選んだとき：自分の吹き出しはその文字、先生は答えだけを言う（誤答・白紙への台詞は言わない）
+    expect(noSel.bubbles[0]).toEqual({ side: 'me', kind: 'answer', text: DONT_KNOW_LABEL });
+    expect(noSel.bubbles[1]).toMatchObject({ kind: 'verdict', verdict: 'ng', text: expect.stringMatching(/^答えは「.+」。$/) });
   });
 
   it('核・罠・決め手・意味マップが無い語は、判定と例文だけ', () => {

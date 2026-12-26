@@ -13,6 +13,7 @@ import { getQuizTypeCorrect, type QuizTypeStats } from '@/lib/quizTypeStats';
 import { useLearningVersion } from '@/hooks/useLearningVersion';
 import { CHAPTERS, chapterFor } from '@/utils/chapters';
 import { readPeakTiers, updatePeakTiers } from '@/lib/peakTiers';
+import { useWeekBonus, withWeekBonus } from '@/lib/weekBonus';
 
 export type ChapterId = 'ch1' | 'ch2' | 'ch3' | 'ch4' | 'ch5';
 
@@ -270,5 +271,6 @@ export function useFieldMastery(): FieldMasteryResult & { loading: boolean; tota
     return n;
   }, [stats]);
 
-  return { ...result, totalAnswered, loading };
+  const bonus = useWeekBonus();
+  return { ...result, rankScore: withWeekBonus(result.rankScore, bonus), totalAnswered, loading };
 }

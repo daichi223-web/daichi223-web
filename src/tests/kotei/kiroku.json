@@ -9,7 +9,7 @@
  "action=\"answer\" area=\"grammar\" chosen=式 correct=式 ctx（target） format=\"reibun-imi\" targetId=式 targetType=\"reibun\"",
  "action=\"answer\" area=\"text\" chosen=式 correct=式 ctx（answer・attempt・form・group・verdict） format=\"shikibetsu\" targetId=式 targetType=\"shikibetsu\"",
  "action=\"answer\" area=\"text\" chosen=式 correct=式 ctx（group・no・source・span・tokenIds） format=式 targetId=式 targetType=\"readq\"",
- "action=\"answer\" area=\"vocab\" chosen=式 correct=式 ctx（choices・mode・retry・reverse・teacher） format=式か式 route=式 targetId=式 targetType=\"word\"",
+ "action=\"answer\" area=\"vocab\" chosen=式 correct=式 ctx（choices・mode・retry・reverse・teacher・unknown） format=式か式 route=式 targetId=式 targetType=\"word\"",
  "action=\"answer\" area=\"vocab\" chosen=式 correct=式 ctx（choices・mode） format=\"example-comprehension\" route=式 targetId=式 targetType=\"word\"",
  "action=\"answer\" area=\"vocab\" chosen=式 correct=式 ctx（mode・shown） format=\"true-false\" route=式 targetId=式 targetType=\"word\"",
  "action=\"answer\" area=\"vocab\" correct=式 ctx（answer・matched・mode・retry・score・self・teacher・verdict） format=\"context-writing\"か\"meaning-writing\" route=式 targetId=式 targetType=\"word\"",

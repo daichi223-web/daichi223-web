@@ -107,6 +107,27 @@ export function weekStartJst(nowMs: number): number {
   return day0 - JST_MS;
 }
 
+/** 週のボーナス得点（2026-12-26 ユーザー指示）。[その週の正解数, その週のボーナスの合計]。画面の説明（RankingPage の TensuNote）もこの表から */
+export const WEEK_BONUS: readonly (readonly [number, number])[] = [
+  [250, 5], [500, 10], [1000, 20], [1500, 30], [2000, 40], [2500, 50],
+];
+/** 1週の正解数に応じたボーナス */
+export function weekBonusOf(correct: number): number {
+  return WEEK_BONUS.reduce((best, [n, p]) => (correct >= n ? p : best), 0);
+}
+/** ボーナスを数え始めた週（2026-12-21 の月曜0時 JST）。前の週までさかのぼらない（位が急に大きく動くため） */
+export const WEEK_BONUS_START = Date.UTC(2026, 11, 21) - JST_MS;
+const WEEK_MS = 7 * DAY_MS;
+/** 数える週の始まり（JST の月曜0時）の並び。from が週の始まりでない・数え始めより前・先の週なら、はじめから */
+export function bonusWeeks(from: unknown, nowMs: number): number[] {
+  const now = weekStartJst(nowMs);
+  const t = typeof from === 'string' ? Date.parse(from) : NaN;
+  const ok = t >= WEEK_BONUS_START && t <= now && weekStartJst(t) === t;
+  const weeks: number[] = [];
+  for (let w = ok ? t : WEEK_BONUS_START; w <= now; w += WEEK_MS) weeks.push(w);
+  return weeks;
+}
+
 /** その時刻が入る月の1日0時（JST）の UTC ミリ秒 */
 export function monthStartJst(nowMs: number): number {
   const jst = new Date(nowMs + JST_MS);

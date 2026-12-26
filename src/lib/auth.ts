@@ -126,6 +126,7 @@ export function clearRankingLocal(): void {
   try {
     localStorage.removeItem(STORAGE_KEYS.rankingBoardCache);
     localStorage.removeItem(STORAGE_KEYS.rankingHomeSummary);
+    localStorage.removeItem(STORAGE_KEYS.nobleWeekBonus);
     localStorage.removeItem(STORAGE_KEYS.rankingIneligible);
     localStorage.removeItem(STORAGE_KEYS.rankingShukke);
     localStorage.removeItem(STORAGE_KEYS.rankingShugyoSent);

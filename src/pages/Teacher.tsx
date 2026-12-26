@@ -2140,7 +2140,7 @@ function NoblePreviewView() {
           <h3 className="text-lg font-bold text-slate-800">段位プレビュー (二十一階)</h3>
           <p className="text-xs text-slate-500 mt-1">
             生徒が段位上昇したときに表示される水彩肖像と装束構成を一覧確認できます。
-            昇進は単語330語の★（0〜12）の合計点で決まります（最大3960点）。
+            昇進は単語330語の★（0〜12）の合計に、週のボーナスを足した点数で決まります（最大3960点）。
           </p>
         </div>
         <button

@@ -987,8 +987,9 @@ function App() {
   const isRetryQuestion = (): boolean =>
     currentMode === 'word' && !!(currentQuizData[currentQuestionIndex] as QuizQuestion | undefined)?.retry;
 
-  const handleAnswer = (selectedOption: Word, correctOption: Word, isReverse = false) => {
-    const isCorrect = selectedOption.qid === correctOption.qid;
+  // selectedOption が null＝「わからない」。不正解として記録し、chosen は空・ctx.unknown に印
+  const handleAnswer = (selectedOption: Word | null, correctOption: Word, isReverse = false) => {
+    const isCorrect = selectedOption?.qid === correctOption.qid;
     const isRetry = isRetryQuestion();
     if (currentMode === 'word') {
       // 見直し用に、答えた中身を持っておく（「つぎへ」で控えへ移す）
@@ -1017,13 +1018,14 @@ function App() {
         : {};
       logEvent({
         area: 'vocab', action: 'answer', targetType: 'word', targetId: correctOption.qid,
-        correct: isCorrect, chosen: selectedOption.qid,
+        correct: isCorrect, chosen: selectedOption?.qid,
         format: currentMode === 'word' ? (q?.resolvedType ?? wordQuizType) : polysemyQuizType,
         route: quizMode,
         ctx: {
           mode: currentMode, reverse: isReverse || undefined, choices: q?.options?.map((o) => o.qid),
           teacher: readChatTeacher(),
           ...(isRetry ? { retry: true } : {}),
+          ...(selectedOption ? {} : { unknown: true }),
           ...logCtx,
         },
       });

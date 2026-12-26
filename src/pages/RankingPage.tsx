@@ -1,3 +1,5 @@
+import { WEEK_BONUS } from '@/lib/rankingRules';
+import { useWeekBonus } from '@/lib/weekBonus';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { writeShukke } from '@/lib/shugyo';
@@ -259,17 +261,26 @@ const HOSHI_NOTE: [string, string][] = [
   ['★10〜12', '2週間ほどかけて何度も復習し、9割近く正解する'],
 ];
 function TensuNote() {
+  const bonus = useWeekBonus();
   return (
     <details className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2 text-[12px] leading-relaxed text-rw-ink">
       <summary className="cursor-pointer font-bold">点数はどうすると増える？</summary>
       <p className="mt-2"><b>今週・今月・累計</b>は、単語・文法・教材の問題に正解した数です。</p>
-      <p className="mt-2"><b>出世争い</b>の点数は、単語330語についた★の合計です。★は1語につき12までで、満点は3960点です。</p>
+      <p className="mt-2"><b>出世争い</b>の点数は、単語330語についた★の合計に、週のボーナスを足したものです。★は1語につき12までで、満点は3960点です。</p>
       <ul className="mt-1 space-y-0.5">
         {HOSHI_NOTE.map(([k, t]) => (
           <li key={k} className="flex gap-2"><span className="w-[58px] flex-shrink-0 font-bold">{k}</span><span>{t}</span></li>
         ))}
       </ul>
       <p className="mt-2">1日にたくさん解いた分も、1語につき★4まで増えます。★5から先は、別の日に復習すると増えます。一度ついた★は減りません。</p>
+      <p className="mt-2"><b>週のボーナス</b>は、1週間（月曜から）の正解数で決まります。もう一度の練習は数えません。</p>
+      <table className="mt-1 text-center tabular-nums">
+        <tbody>
+          <tr><th className="pr-2 text-left font-bold">正解数</th>{WEEK_BONUS.map(([n]) => <td key={n} className="px-1.5">{n}</td>)}</tr>
+          <tr><th className="pr-2 text-left font-bold">点数</th>{WEEK_BONUS.map(([n, p]) => <td key={n} className="px-1.5">+{p}</td>)}</tr>
+        </tbody>
+      </table>
+      {bonus > 0 && <p className="mt-1">あなたのこれまでのボーナスは{bonus}点です。</p>}
     </details>
   );
 }

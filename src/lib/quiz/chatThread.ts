@@ -92,6 +92,8 @@ export type ThreadInput = {
 };
 
 export const NO_ANSWER_LABEL = '（無回答）';
+/** 4択の「わからない」（選んだ選択肢が無い答え）。選択肢と自分の吹き出しの文字 */
+export const DONT_KNOW_LABEL = 'わからない';
 
 /** 意味の注記の「補助」「補助動詞」を、品詞分解の略記「補動」にそろえて表示する（2026-11-02 ユーザー指示。データは変えない） */
 export function auxShort(label: string): string {
@@ -194,12 +196,15 @@ export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdv
     ? selectedLabel
       ? quizType === 'blank-fill' ? withHeadword(selectedLabel, input.selected.lemma) : selectedLabel
       : optionLabel(input.selected, quizType)
-    : NO_ANSWER_LABEL;
+    : DONT_KNOW_LABEL;
   bubbles.push({ side: 'me', kind: 'answer', text: myText });
 
   // 2. 判定（保留で自己判定が決まったら、その後ろに selfRight / selfWrong）
   const outcome = decideOutcome(input);
-  bubbles.push({ side: 'teacher', kind: 'verdict', text: say(outcome.lineKey, outcome.vars), verdict: outcome.verdict });
+  // 「わからない」には、誤答や白紙への台詞ではなく、答えだけを言う
+  const dontKnow = !isWriting && !input.selected && outcome.verdict === 'ng';
+  const verdictText = dontKnow ? fillTemplate(NEUTRAL_LINES.blank[0], outcome.vars) : say(outcome.lineKey, outcome.vars);
+  bubbles.push({ side: 'teacher', kind: 'verdict', text: verdictText, verdict: outcome.verdict });
   // 連続正解のお褒め（2026-11-19）。判定のすぐ後の1吹き出し。記述の保留→自己判定で正解は、自己判定の台詞の後ろ
   const praise = (): void => {
     const text = streakPraise(input.teacher, input.streak, seed, input.voice !== false && !isPoliteStage(input.teacher, input.stage));

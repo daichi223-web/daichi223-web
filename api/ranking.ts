@@ -32,7 +32,7 @@ import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { isAnonymousUser } from "./_mergeTicket.js";
 import { getEncryptionKey, decrypt } from "./_pii.js";
 import { schoolCode, isTeacherEmail } from "../src/lib/schools.js";
-import { weekStartJst, monthStartJst, prevMonthStartJst, jstDateKey, jstDateMs, recordPlaces, anonNumbers, displayName } from "../src/lib/rankingRules.js";
+import { bonusWeeks, weekBonusOf, weekStartJst, monthStartJst, prevMonthStartJst, jstDateKey, jstDateMs, recordPlaces, anonNumbers, displayName } from "../src/lib/rankingRules.js";
 import {
   validateUpdate,
   isResetName,
@@ -728,7 +728,35 @@ async function nicknameResetOf(userId: string, strict = false): Promise<{ at: st
   return { at: r?.nickname_reset_at ?? null, keys };
 }
 
-async function summary(user: User, res: VercelResponse) {
+/**
+ * 本人の週のボーナス得点（rankingRules.ts の WEEK_BONUS）。from＝端末がまだ数え終えていない週（それより前は端末が覚えている）。
+ * 読めないときは null（ホームのほかの集計は返す）
+ */
+async function weekBonus(userId: string, from: unknown) {
+  const nowMs = Date.now();
+  const weeks = bonusWeeks(from, nowMs);
+  if (weeks.length === 0) return null;
+  try {
+    const points = await Promise.all(
+      weeks.map(async (w, i) => {
+        const { data, error } = await supabaseAdmin.rpc("ranking_window_counts", {
+          p_users: [userId],
+          p_from: new Date(w).toISOString(),
+          p_to: new Date(weeks[i + 1] ?? nowMs).toISOString(),
+        });
+        if (error) throw new Error(`ranking_window_counts: ${error.message}`);
+        return weekBonusOf(((data ?? []) as { n: number }[])[0]?.n ?? 0);
+      }),
+    );
+    const week = points.pop() ?? 0;
+    return { from: new Date(weeks[0]).toISOString(), next: new Date(weeks[weeks.length - 1]).toISOString(), closed: points.reduce((a, b) => a + b, 0), week };
+  } catch (e) {
+    console.error("[ranking] week bonus", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+async function summary(user: User, req: VercelRequest, res: VercelResponse) {
   const me = await ensureMember(user);
   if (!me) {
     const v = await viewerOf(user);
@@ -754,10 +782,11 @@ async function summary(user: User, res: VercelResponse) {
   const nowMs = Date.now();
   const weekStart = new Date(weekStartJst(nowMs)).toISOString();
   const monthStart = new Date(monthStartJst(nowMs)).toISOString();
-  const [counts, wood, saved] = await Promise.all([
+  const [counts, wood, saved, bonus] = await Promise.all([
     correctCounts(`${me.school}|y${entryYear}|${weekStart}|${monthStart}`, ids, weekStart, monthStart),
     kyotoWood(`${me.school}|y${entryYear}`, ids),
     me.visible ? null : shugyoOf(me),
+    weekBonus(user.id, req.query?.bonusFrom),
   ]);
   return res.status(200).json({
     status: "joined",
@@ -767,6 +796,7 @@ async function summary(user: User, res: VercelResponse) {
     kyoto: { ...kyotoTallyOf(ids, counts), wood },
     shukke: !me.visible,
     shugyo: saved,
+    bonus,
   });
 }
 
@@ -955,7 +985,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     if (!user) return res.status(401).json({ error: "unauthorized" });
 
     if (action === "board") return await board(user, req, res);
-    if (action === "summary") return await summary(user, res);
+    if (action === "summary") return await summary(user, req, res);
     if (action === "bond") return await bond(user, req, res);
     if (action === "update") return await update(user, req.body, res);
     if (action === "shugyo") return await shugyo(user, req.body, res);

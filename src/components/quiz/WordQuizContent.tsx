@@ -6,7 +6,7 @@ import { ChatFeedback } from './ChatFeedback';
 import { dataParser } from '../../utils/dataParser';
 import type { WritingJudgeResult } from '../../lib/writingJudge';
 import { prepareWritingJudge } from '../../lib/writingJudgeRuntime';
-import { buildThread, optionLabel, withHeadword, type SiblingSense } from '../../lib/quiz/chatThread';
+import { DONT_KNOW_LABEL, buildThread, optionLabel, withHeadword, type SiblingSense } from '../../lib/quiz/chatThread';
 import { deciderTypeOf } from '../../lib/kobun/vocabIndexList';
 import { TEACHERS, TEACHER_VOICE_ENABLED, teacherImage } from '../../lib/teachers';
 import { useChatTeacher } from '../../lib/chatTeacher';
@@ -61,7 +61,8 @@ type WordQuizType = 'word-meaning' | 'word-reverse' | 'sentence-meaning' | 'blan
 export interface WordQuizContentProps {
   question: QuizQuestion;
   quizType: WordQuizType;
-  onAnswer: (selected: Word, correct: Word, isReverse?: boolean) => void;
+  /** selected が null＝「わからない」を選んだ（不正解） */
+  onAnswer: (selected: Word | null, correct: Word, isReverse?: boolean) => void;
   onWritingSubmit: (userAnswer: string, correctAnswer: string) => void;
   nextButtonVisible: boolean;
   onNext: () => void;
@@ -178,11 +179,11 @@ export function WordQuizContent({
     );
   }
 
-  const handleOptionClick = (option: Word) => {
+  const handleOptionClick = (option: Word | null) => {
     if (answeredCorrectly !== null) return;
 
     setSelectedOption(option);
-    const isCorrect = option.qid === question.correct.qid;
+    const isCorrect = option?.qid === question.correct.qid;
     setAnsweredCorrectly(isCorrect);
     onAnswer(option, question.correct, quizType === 'word-reverse');
   };
@@ -547,6 +548,21 @@ export function WordQuizContent({
             </button>
           );
         })}
+        {/* わからない（2026-12-26 生徒の要望・ユーザー指示）。当てずっぽうで正解になるのを避けたいときに選ぶ。不正解として記録する */}
+        <button
+          onClick={() => handleOptionClick(null)}
+          className={`w-full text-left p-3 rounded-xl border-2 transition font-medium flex items-center ${
+            answeredCorrectly === null
+              ? 'bg-rw-paper border-dashed border-rw-rule text-rw-ink-soft hover:border-rw-ink-soft'
+              : `pointer-events-none ${selectedOption ? 'bg-rw-paper border-dashed border-rw-rule text-rw-ink-soft' : 'text-rw-ink font-black'}`
+          }`}
+          style={{ minHeight: '44px', ...(answeredCorrectly !== null && !selectedOption ? answerTone('var(--rw-ng)') : {}) }}
+        >
+          <span className="inline-flex items-center justify-center w-7 h-7 mr-3 rounded-full font-black text-sm flex-shrink-0 bg-rw-bg text-rw-ink-soft">
+            {answeredCorrectly !== null && !selectedOption ? '×' : '？'}
+          </span>
+          <span className="flex-1">{DONT_KNOW_LABEL}</span>
+        </button>
       </div>
 
       {/* 答え合わせ（LINE 風）。右＝選んだ答え、左＝先生の判定・核イメージ・罠・例文と訳・意味マップ。
