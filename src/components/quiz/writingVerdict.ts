@@ -13,7 +13,7 @@ export const senseLabel = (w: Word): string => {
 export function writingPrompt(lemma: string, hasExample: boolean): { label: string; note: string; placeholder: string } {
   return {
     label: hasExample ? `この文での「${lemma}」の意味を、ひとことで` : `「${lemma}」の意味を、ひとことで`,
-    note: '活用や敬語の形は問いません',
+    note: '活用や敬語の形は問いません。分からないときは、空欄のまま「採点する」を押すと答えが出ます',
     placeholder: '意味をひとことで',
   };
 }

@@ -155,7 +155,7 @@ insert into grammar_drills (id, topic_id, kind, prompt, context, choices, answer
   ('doushi-shimo-nidan-02','doushi-shimo-nidan','katsuyo-fill','下二段「受く」の連体形はどれ？', null,
    '["受く","受くる","受け","受くれ"]'::jsonb, '"受くる"'::jsonb,
    '下二段の連体形はウル＝受くる。','活用表',2),
-  ('doushi-shimo-nidan-03','doushi-shimo-nidan','shikibetsu','四段活用と下二段活用を見分けるポイントは？', null,
+  ('doushi-shimo-nidan-03','doushi-shimo-nidan','shikibetsu','四段活用と比べたとき、下二段活用だけに当てはまる特徴は？', null,
    '["終止形と連体形が異なる","未然形がア段になる","命令形がない","語幹がない"]'::jsonb, '"終止形と連体形が異なる"'::jsonb,
    '下二段は終止「受く」≠連体「受くる」。四段は終止＝連体。','見分け方',3),
   ('doushi-shimo-nidan-04','doushi-shimo-nidan','katsuyo-fill','下二段の活用語尾（え・え・う・うる・うれ・えよ）。已然形は？', null,

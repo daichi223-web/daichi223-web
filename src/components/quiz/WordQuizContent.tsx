@@ -114,6 +114,12 @@ export function WordQuizContent({
     setShowModernTranslation(false);
   }
 
+  // 問題が出た時刻。「つぎへ」を素早く2回押したとき、2回目が次の問題の「採点する」に当たって無回答になるのを防ぐ
+  const shownAtRef = React.useRef(0);
+  React.useEffect(() => {
+    shownAtRef.current = Date.now();
+  }, [question]);
+
   // 記述は読み（かな）と教員の判断でも照合する。答える前に裏で用意しておく
   React.useEffect(() => {
     if (quizType === 'meaning-writing') prepareWritingJudge();
@@ -183,6 +189,7 @@ export function WordQuizContent({
 
   const handleWritingSubmitClick = () => {
     if (showWritingResult) return;
+    if (!userAnswer.trim() && Date.now() - shownAtRef.current < 600) return;
     onWritingSubmit(userAnswer, question.correct.qid);
   };
 
@@ -235,6 +242,8 @@ export function WordQuizContent({
               // Enter で採点。かな漢字変換の確定の Enter では採点しない
               if (!isSubmitEnter(e)) return;
               e.preventDefault();
+              // 空欄のまま Enter に触れただけでは採点しない（無回答にするのは「採点する」を押したときだけ）
+              if (!userAnswer.trim()) return;
               handleWritingSubmitClick();
             }}
             readOnly={showWritingResult}

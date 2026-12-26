@@ -1124,10 +1124,7 @@ function App() {
   };
 
   const handleWritingSubmit = async (userAnswer: string, correctQid: string) => {
-    if (!userAnswer.trim()) {
-      showErrorMessage('回答を入力してください。');
-      return;
-    }
+    // 空欄のまま「採点する」を押したら、無回答（不正解）として答えを見せる（2026-12-26 生徒の要望「わからなかったときに空欄で」）
     const target = allWords.find(w => w.qid === correctQid);
     if (!target) return;
 
@@ -1156,6 +1153,12 @@ function App() {
 
     // 「もう一度」は直前に正解を見たあとの回答なので、正解の辞書の候補（answers 表）には入れない
     if (isRetry) return;
+
+    // 無回答は本文が無いので送らない（前の問題の返事を、この問題の印にしないように消しておく）
+    if (!userAnswer.trim()) {
+      writingAnswerIdRef.current = null;
+      return;
+    }
 
     // 回答の本文を保存（バックグラウンド、awaitしない）
     const anonId = localStorage.getItem('anonId') || `anon_${Date.now()}`;
