@@ -153,6 +153,9 @@ function pickSide(value: string | undefined, mark: string): string | undefined {
  * 助動詞の接続・活用型を引く。基本形で引けない形（ける・たる・べき など）は、本文の形と意味から語を決めて引く（auxTable）。
  * 同じ名前で接続の違う語は意味で分ける：なり＝断定と伝聞・推定（活用型は断定の値なので、伝聞・推定では出さない）、
  * たり＝表にあるのは完了・存続の値なので、断定では出さない。
+ * ごとし＝「ごとくに・ごとくなる」などは「ごとくなり」の形なので、活用型はそちらの値にする。
+ * らし＝「実らしき」のように体言に付いて形の変わるものは、表の「らし」（終止形に付く・無変化型）と違うので出さない。
+ * き＝カ変・サ変には未然形にも付く（来し・せし）ので、それを添える（文法道場の jodoshi-ki と同じ）。
  */
 function auxInfoOf(baseForm: string | undefined, text: string, meaning: string | undefined): AuxInfo | undefined {
   const entry = meaning ? auxEntryOf(text, meaning) : null;
@@ -160,6 +163,11 @@ function auxInfoOf(baseForm: string | undefined, text: string, meaning: string |
   if (!info || !entry) return info;
   const dantei = entry.meanings.includes('断定');
   if (entry.name === 'たり' && dantei) return undefined;
+  if (entry.name === 'らし' && text === 'らしき') return undefined;
+  if (entry.name === 'ごとし' && /^ごとく(なら|なり|に|なる|なれ)$/.test(text)) {
+    return { ...info, conjugationType: AUXILIARY_INFO['ごとくなり'].conjugationType };
+  }
+  if (entry.name === 'き') return { ...info, connection: `${info.connection} (カ変・サ変は未然形にも付く)` };
   if (entry.name !== 'なり') return info;
   return {
     connection: pickSide(info.connection, dantei ? '(断定)' : '(伝聞推定)')?.replace('終止形ラ変連体形', '終止形 (ラ変は連体形)'),
