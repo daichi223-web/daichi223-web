@@ -269,7 +269,7 @@ function TensuNote() {
           <li key={k} className="flex gap-2"><span className="w-[58px] flex-shrink-0 font-bold">{k}</span><span>{t}</span></li>
         ))}
       </ul>
-      <p className="mt-2">同じ語を1日に何度も解くより、いろいろな語を、日をあけて復習するほうが増えます。一度ついた★は減りません。</p>
+      <p className="mt-2">1日にたくさん解いた分も、1語につき★4まで増えます。★5から先は、別の日に復習すると増えます。一度ついた★は減りません。</p>
     </details>
   );
 }
