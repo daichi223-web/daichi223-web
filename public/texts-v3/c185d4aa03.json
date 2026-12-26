@@ -876,12 +876,10 @@
           "text": "さ",
           "start": 116,
           "end": 117,
-          "layer": 3,
+          "layer": 0,
           "grammarTag": {
-            "pos": "係助詞",
-            "meaning": "強意"
-          },
-          "grammarRefId": "joshi-fuku-kakari"
+            "pos": "副詞"
+          }
         },
         {
           "id": "s1-t65",
@@ -891,7 +889,7 @@
           "layer": 3,
           "grammarTag": {
             "pos": "係助詞",
-            "meaning": "提示"
+            "meaning": "強意"
           },
           "grammarRefId": "joshi-fuku-kakari",
           "hint": "係助詞「こそ」: 強意。已然形で結ぶ係り結び。本文では「来めれ」(連体形/已然形「めり」) で結ぶ。"
@@ -901,10 +899,12 @@
           "text": "は",
           "start": 119,
           "end": 120,
-          "layer": 0,
+          "layer": 3,
           "grammarTag": {
-            "pos": "副詞"
-          }
+            "pos": "係助詞",
+            "meaning": "提示"
+          },
+          "grammarRefId": "joshi-fuku-kakari"
         },
         {
           "id": "s1-t67",
