@@ -5,6 +5,7 @@ import { fetchTopicMetas, topicMetaFromIndex } from "@/lib/kobun/grammarTopicMet
 import { fetchDojoTopicLevels, fetchDrillIndex, getAllTopicProgressOrThrow } from "@/lib/kobun/dojoData";
 import { computeDojoLevel } from "@/lib/kobun/dojoLevel";
 import { CURRICULUM, orderIndex } from "@/lib/kobun/curriculum";
+import { OVERVIEW_TOPICS } from "@/lib/kobun/overviewTopics";
 import { topicStatus, type TopicState } from "@/lib/kobun/topicStatus";
 import { readDojoLastTopic, readDojoRange, readDojoStartPoint, writeDojoRange } from "@/lib/kobun/dojoLocal";
 import { DOJO_QUIZ_PATH, DOJO_RANGE_TOPICS, fieldBlocks } from "@/lib/kobun/dojoRange";
@@ -42,6 +43,8 @@ interface Unit {
  * 「単語」の単元（vocab-*）はここに出さない（2026-11-06）。単語道場 /tango-dojo と同じ中身のため、入口はそちらに一本化した。
  */
 const CATEGORY_ORDER: Category[] = ["用言", "助動詞", "助詞", "敬語", "識別"];
+/** ?cat=（読解のホーム・旧リファレンスのリンク）で最初から開いておく分野 */
+const CAT_PARAM: Record<string, Category> = { yougen: "用言", jodoshi: "助動詞", joshi: "助詞", keigo: "敬語" };
 const CATEGORY_EMOJI: Record<Category, string> = { 用言: "✍️", 助動詞: "⚙️", 助詞: "🔗", 敬語: "👑", 識別: "🔍" };
 
 /** 分野の開閉を覚える鍵（今までと同じ。覚えた値が無いときは全部閉じて始める） */
@@ -118,6 +121,8 @@ export default function GrammarDojoHome() {
   const [recordedTopics, setRecordedTopics] = useState<Set<string>>(() => new Set());
   const [sheetOpen, setSheetOpen] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>(() => {
+    const cat = CAT_PARAM[new URLSearchParams(location.search).get("cat") ?? ""];
+    if (cat) return { [cat]: true }; // 分野を指して来たときは、そこだけ開く
     try {
       const raw = localStorage.getItem(OPEN_KEY);
       if (raw) return JSON.parse(raw);
@@ -490,7 +495,11 @@ export default function GrammarDojoHome() {
         {/* 調べる：解説・例文事典・学び始め（記録がある人・出発点がある人向け。初めての生徒は上の小さな行にある） */}
         <SectionHead>{T.headLookup}</SectionHead>
         <div className="flex flex-col gap-2">
-          <LookupLink to="/read/reference" title={T.lookupReference} />
+          {Object.keys(OVERVIEW_TOPICS).map((id) => {
+            const m = topicMetaFromIndex(id);
+            return m && <LookupLink key={id} to={`/read/grammar/${id}`} title={T.lookupOverview(m.title)} desc={m.summary} />;
+          })}
+          <LookupLink to="/read/affixes" title={T.lookupAffixes} />
           <LookupLink to="/read/grammar/reibun" title={T.lookupReibun} desc={T.lookupReibunDesc} />
           {recheck && <LookupLink to="/manabinaoshi" title={T.lookupManabi} />}
         </div>

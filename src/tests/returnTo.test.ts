@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  dojoBack, drillUrlFromReference, makeReturnTo, quizUrlWithReturn, referenceUrlFromTopic, returnLabels, safeDojoBackPath, safeReturnPath,
+  dojoBack, explainUrl, makeReturnTo, quizUrlWithReturn, returnLabels, safeDojoBackPath, safeReturnPath,
   tokenIdFromHash, topicUrlWithBack, wordCardBack, wordCardUrlWithBack,
 } from "@/lib/returnTo";
 
@@ -157,15 +157,6 @@ describe("文法道場の単元ページ：戻り先", () => {
     const next = topicUrlWithBack("jodoshi-mu", safeDojoBackPath("/read/grammar/list"));
     expect(dojoBack(new URLSearchParams(next.split("?")[1]).get("back")).path).toBe("/read/grammar/list");
   });
-  it("解説ページの「← ドリルに戻る」は今のまま：一覧から来た単元へ戻り、その単元の戻り先も一覧のまま", () => {
-    const ref = referenceUrlFromTopic("jodoshi-mu", "/read/grammar/list");
-    const p = new URLSearchParams(ref.split("?")[1]);
-    const drill = drillUrlFromReference(p.get("from"), p.get("back"));
-    expect(drill).toBe("/read/grammar/jodoshi-mu?back=%2Fread%2Fgrammar%2Flist");
-    expect(dojoBack(new URLSearchParams(drill!.split("?")[1]).get("back"))).toEqual({ path: "/read/grammar/list", label: "← 文法道場", fromOutside: false });
-    // 戻り先が無い単元（一覧から普通に開いた）でも今までと同じ URL
-    expect(drillUrlFromReference("jodoshi-mu", null)).toBe("/read/grammar/jodoshi-mu");
-  });
   it("単語カードの戻り先は文法道場の経路を受けない（今のまま）", () => {
     expect(wordCardBack("/read/grammar/list")).toEqual({ path: "/vocab", label: "← 単語一覧" });
   });
@@ -178,20 +169,11 @@ describe("文法道場の単元ページ：戻り先", () => {
     expect(got).toBe("/read/texts/97a9d9174a?layer=2#t=s1-t20");
     expect(dojoBack(got).label).toBe("← 教材に戻る");
   });
-  it("解説ページへは来た単元を渡し、解説ページはその単元ページへ戻すリンクを作る", () => {
-    expect(referenceUrlFromTopic("jodoshi-mu", null)).toBe("/read/reference/jodoshi-mu?from=jodoshi-mu");
-    const url = referenceUrlFromTopic("jodoshi-mu", "/manabinaoshi");
-    const p = new URLSearchParams(url.split("?")[1]);
-    expect(p.get("from")).toBe("jodoshi-mu");
-    expect(drillUrlFromReference(p.get("from"), p.get("back"))).toBe("/read/grammar/jodoshi-mu?back=%2Fmanabinaoshi");
-    expect(drillUrlFromReference("jodoshi-mu", null)).toBe("/read/grammar/jodoshi-mu");
-  });
-  it("解説ページ：from が無い・単元の ID の形でないときは「ドリルに戻る」を出さない。通せない戻り先は捨てる", () => {
-    expect(drillUrlFromReference(null, null)).toBeNull();
-    expect(drillUrlFromReference("", null)).toBeNull();
-    expect(drillUrlFromReference("../teacher", null)).toBeNull();
-    expect(drillUrlFromReference("https://example.com", null)).toBeNull();
-    expect(drillUrlFromReference("a/b", null)).toBeNull();
-    expect(drillUrlFromReference("jodoshi-mu", "https://example.com")).toBe("/read/grammar/jodoshi-mu");
+  it("解説を読むリンクは、単元ページの解説の位置を開く。戻り先はそのまま読める", () => {
+    expect(explainUrl("jodoshi-mu")).toBe("/read/grammar/jodoshi-mu#kaisetsu");
+    const back = makeReturnTo("/read/texts/97a9d9174a", "?layer=2", "s1-t20");
+    const u = new URL(explainUrl("jodoshi-mu", back), "https://x.test");
+    expect(u.hash).toBe("#kaisetsu");
+    expect(u.searchParams.get("back")).toBe("/read/texts/97a9d9174a?layer=2#t=s1-t20");
   });
 });

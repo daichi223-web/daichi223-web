@@ -73,10 +73,10 @@ function normalizeEra(raw: string | undefined): string {
 }
 
 const grammarCategories = [
-  { label: "用言", href: "/read/reference?cat=yougen", layer: 1 },
-  { label: "助動詞", href: "/read/reference?cat=jodoshi", layer: 2 },
-  { label: "助詞", href: "/read/reference?cat=joshi", layer: 3 },
-  { label: "敬語", href: "/read/reference?cat=keigo", layer: 4 },
+  { label: "用言", href: "/read/grammar/list?cat=yougen#units", layer: 1 },
+  { label: "助動詞", href: "/read/grammar/list?cat=jodoshi#units", layer: 2 },
+  { label: "助詞", href: "/read/grammar/list?cat=joshi#units", layer: 3 },
+  { label: "敬語", href: "/read/grammar/list?cat=keigo#units", layer: 4 },
 ];
 
 const layerBgColors: Record<number, string> = {
@@ -435,10 +435,10 @@ export default function HomeV3() {
         </>
       )}
 
-      {/* 文法リファレンス */}
+      {/* 文法の単元（解説・動画・問題） */}
       <div className="px-[18px] pt-2 pb-1">
         <div className="text-[10px] font-black text-rw-ink-soft tracking-[1.5px] mb-2">
-          文法リファレンス
+          文法の単元（解説・動画・問題）
         </div>
         <div className="flex flex-wrap gap-1.5">
           {grammarCategories.map((cat) => (

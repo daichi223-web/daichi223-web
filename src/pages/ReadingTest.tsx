@@ -6,6 +6,7 @@
  */
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { explainUrl } from "@/lib/returnTo";
 import type { KobunText, TextAnalysis } from "@/lib/kobun/types";
 import type { Word } from "@/types";
 import { fetchJsonAsset } from "@/lib/fetchJson";
@@ -567,7 +568,7 @@ export default function ReadingTest() {
                               {x.lemma ? (
                                 <Link to={`/word/${encodeURIComponent(x.lemma)}`}>→ 単語カード「{x.lemma}」</Link>
                               ) : (
-                                <Link to={`/read/reference/${x.grammarRefId}`}>→ 文法解説</Link>
+                                <Link to={explainUrl(x.grammarRefId!, textId ? `/read/texts/${textId}` : null)}>→ 文法解説</Link>
                               )}
                             </p>
                           )}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { explainUrl } from "@/lib/returnTo";
 import type { GrammarDrill } from "@/lib/kobun/types";
 import { fetchTodayReviewWithBankAndStatus } from "@/lib/kobun/dojoData";
 import { DrillSession, type DrillResult } from "@/components/grammar/DrillSession";
@@ -331,7 +332,7 @@ export default function GrammarDojoReview() {
                         <span className="text-[12px] tracking-tight text-rw-ink-soft min-w-0">
                           {boxDots(r.before)} {T.advancedFrom} <span className="text-rw-accent font-black">{boxDots(r.after)}</span>
                         </span>
-                        <Link to={`/read/reference/${info.topicId}`} className="ml-auto shrink-0 text-xs font-black text-rw-primary hover:underline">
+                        <Link to={explainUrl(info.topicId)} className="ml-auto shrink-0 text-xs font-black text-rw-primary hover:underline">
                           {T.reference}
                         </Link>
                       </li>

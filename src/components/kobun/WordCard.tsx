@@ -9,7 +9,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { grammarMeaningLabel } from "@/lib/kobun/grammarMeaningLabel";
 import { Link, useLocation } from "react-router-dom";
-import { makeReturnTo, quizUrlWithReturn, topicUrlWithBack, wordCardUrlWithBack } from "@/lib/returnTo";
+import { explainUrl, makeReturnTo, quizUrlWithReturn, topicUrlWithBack, wordCardUrlWithBack } from "@/lib/returnTo";
 import type { Token, TokenAnalysis } from "@/lib/kobun/types";
 import { resolveVocabKey } from "@/lib/vocabAlias";
 import { getQuizQidsForLemma } from "@/lib/vocabLookup";
@@ -290,7 +290,7 @@ export function WordCard({ token, analysis, anchor, pinned, touch, avoidBottom, 
             {showVocabLinks && !offList && qids.length > 0 && (
               <Link to={quizUrlWithReturn(qids, makeReturnTo(location.pathname, location.search, token.id))}>→ 単語クイズ</Link>
             )}
-            {showGrammarLinks && <Link to={`/read/reference/${token.grammarRefId}`}>→ 文法解説</Link>}
+            {showGrammarLinks && <Link to={explainUrl(token.grammarRefId!, makeReturnTo(location.pathname, location.search, token.id))}>→ 文法解説</Link>}
             {/* 単元ページから、この教材のこの語へ戻れるよう戻り先を付ける（2026-11-06） */}
             {quizTopic && <Link to={topicUrlWithBack(quizTopic, makeReturnTo(location.pathname, location.search, token.id))}>→ 文法のクイズ</Link>}
           </div>
