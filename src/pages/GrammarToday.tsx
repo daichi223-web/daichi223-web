@@ -516,6 +516,7 @@ function GrammarToday() {
               drills={session.drills}
               supportBank={session.supportBank.length ? session.supportBank : session.drills}
               route="today"
+              studyLink
               onAnswered={onDrillAnswered}
               onComplete={handleDrillComplete}
               onSaveFailed={(n) => {
@@ -527,6 +528,7 @@ function GrammarToday() {
               key={`c${mySeq}`}
               questions={session.cards}
               route={auxRoute}
+              studyLink
               boxes={session.boxes}
               srs={session.srs}
               continueStreak={session.drills.length > 0}

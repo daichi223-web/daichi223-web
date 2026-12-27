@@ -43,6 +43,7 @@ import { usePortraitTone } from "@/lib/portraitTone";
 import { readMyStage } from "@/lib/myStage";
 import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
 import { ChoiceList, DrillContext, ExampleBlock, QuestionHead, QuizProgress } from "@/components/quiz/ChoiceQuestion";
+import { StudyTopicLink } from "@/components/grammar/StudyTopicLink";
 import { drillFace } from "@/lib/quiz/drillFace";
 import { InfoRow, SentenceCard } from "./AuxCardParts";
 import { AuxMeaningGroups } from "./AuxMeaningGroups";
@@ -103,6 +104,8 @@ export interface AuxCardSessionProps {
   continueStreak?: boolean;
   /** 1問に答えた時点で1回だけ呼ぶ（2026-12-14 F2 追加）。省いたときは今までと同じ */
   onAnswered?: (a: AuxCardAnswered) => void;
+  /** 問題の下に「この単元を学ぶ」を出す（単元ページの外で解くとき） */
+  studyLink?: boolean;
 }
 
 /** ChatFeedback の見出し（「〇〇」の意味）に使う仮の語。qid は記録には使わない（ChatFeedback は qid を読まない） */
@@ -110,7 +113,7 @@ function cardWord(key: string, lemma: string): Word {
   return { qid: key, lemma, sense: "", meaning_idx: 0, group: 0, examples: [] };
 }
 
-export function AuxCardSession({ questions, route, boxes, srs, onComplete, onSaveFailed, continueStreak, onAnswered }: AuxCardSessionProps) {
+export function AuxCardSession({ questions, route, boxes, srs, onComplete, onSaveFailed, continueStreak, onAnswered, studyLink = false }: AuxCardSessionProps) {
   const [idx, setIdx] = useState(0);
   const [chosen, setChosen] = useState<number | null>(null);
   const [correctCount, setCorrectCount] = useState(0);
@@ -316,6 +319,7 @@ export function AuxCardSession({ questions, route, boxes, srs, onComplete, onSav
         </div>
       )}
       <QuizProgress no={idx + 1} total={questions.length} score={correctCount} />
+      {studyLink && <StudyTopicLink topicId={q.topicId} answered={answered} />}
     </div>
   );
 }

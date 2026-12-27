@@ -215,12 +215,13 @@ export default function GrammarDojoReview() {
               <span className="ml-auto shrink-0 text-[10px] font-black text-rw-paper bg-rw-primary px-2 py-0.5 rounded-full">{phase === "drill" ? T.stageDrill : T.stageAux}</span>
             </div>
             {phase === "drill" ? (
-              <DrillSession key={round} drills={batch.drills} supportBank={batch.supportBank} onComplete={handleDrillComplete} />
+              <DrillSession key={round} drills={batch.drills} supportBank={batch.supportBank} studyLink onComplete={handleDrillComplete} />
             ) : (
             <AuxCardSession
               key={round}
               questions={batch.cards}
               route="review"
+              studyLink
               boxes={batch.boxes}
               srs={batch.srs}
               continueStreak={batch.drills.length > 0}

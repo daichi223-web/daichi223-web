@@ -24,6 +24,7 @@ import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
 import { ChoiceList, DrillContext, ExampleBlock, QuestionHead, QuizProgress } from "@/components/quiz/ChoiceQuestion";
 import { drillFace } from "@/lib/quiz/drillFace";
 import { MarkdownContent } from "./MarkdownContent";
+import { StudyTopicLink } from "./StudyTopicLink";
 
 /** 選択肢の表示順をシャッフル（正解が先頭に固定されるのを防ぐ）。入力は破壊しない。 */
 function shuffleChoices(arr: string[]): string[] {
@@ -78,6 +79,7 @@ export function DrillSession({
   onSaveFailed,
   route,
   onAnswered,
+  studyLink = false,
 }: {
   drills: GrammarDrill[];
   supportBank?: GrammarDrill[];
@@ -91,6 +93,8 @@ export function DrillSession({
   route?: string;
   /** 1問に答えた時点で1回だけ呼ぶ（手前の問題・もう一度も1問として。2026-12-14 F2 追加）。省いたときは今までと同じ */
   onAnswered?: (a: DrillAnswered) => void;
+  /** 問題の下に「この単元を学ぶ」を出す（単元ページの外で解くとき） */
+  studyLink?: boolean;
 }) {
   const [idx, setIdx] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -418,6 +422,7 @@ export function DrillSession({
       )}
 
       <QuizProgress no={mainNo} total={drills.length} score={correctCount} />
+      {studyLink && <StudyTopicLink topicId={drill.topicId} answered={answered} />}
     </div>
   );
 }
