@@ -1,10 +1,19 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import type { GrammarTopic, SectionPriority } from "@/lib/kobun/types";
+import type { GrammarMedia, GrammarTopic, SectionPriority } from "@/lib/kobun/types";
 import { TextExampleCard } from "@/components/kobun/TextExampleCard";
 import { fetchJsonAsset } from "@/lib/fetchJson";
 import { drillUrlFromReference } from "@/lib/returnTo";
 import { MarkdownContent } from "@/components/grammar/MarkdownContent";
+import { VideoEmbed } from "@/components/grammar/VideoEmbed";
+import { fetchMedia } from "@/lib/kobun/dojoData";
+import { logEvent } from "@/lib/learningEvents";
+
+/** 自分の動画が無い「まとめ」の解説で、代わりに出す単元（動画は個別の単元に登録してある） */
+const MEDIA_FROM: Record<string, string[]> = {
+  "jodoshi-hitei": ["jodoshi-zu"],
+  "jodoshi-ukemi-shieki-sonkei": ["jodoshi-ru", "jodoshi-su"],
+};
 
 const priorityOrder: Record<SectionPriority, number> = {
   essential: 0,
@@ -48,6 +57,7 @@ export default function ReferenceTopic() {
   const [searchParams] = useSearchParams();
   const drillUrl = drillUrlFromReference(searchParams.get("from"), searchParams.get("back"));
   const [topic, setTopic] = useState<GrammarTopic | null>(null);
+  const [media, setMedia] = useState<GrammarMedia[]>([]);
   const [error, setError] = useState(false);
   const [openSections, setOpenSections] = useState<Set<number>>(new Set());
   const [showExamples, setShowExamples] = useState(false);
@@ -65,6 +75,22 @@ export default function ReferenceTopic() {
       if (r.ok) setTopic(r.data);
       else setError(true);
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [topicId]);
+
+  // 講義動画（単元ページと同じもの）。読めなくても解説は出す
+  useEffect(() => {
+    if (!topicId) return;
+    let cancelled = false;
+    setMedia([]);
+    void Promise.all((MEDIA_FROM[topicId] ?? [topicId]).map(fetchMedia))
+      .then((lists) => {
+        if (cancelled) return;
+        setMedia([...new Map(lists.flat().map((m) => [m.storagePath, m])).values()]);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -148,6 +174,21 @@ export default function ReferenceTopic() {
 
         <h1 className="text-2xl md:text-3xl font-black tracking-tight text-rw-ink mb-2">{topic.title}</h1>
         <p className="text-sm text-rw-ink-soft mb-6 leading-relaxed">{topic.summary}</p>
+
+        {/* 講義動画 */}
+        {media.length > 0 && (
+          <div className="mb-6 space-y-4">
+            {media.map((m) => (
+              <VideoEmbed
+                key={m.storagePath}
+                media={m}
+                onPlay={() =>
+                  logEvent({ area: "grammar", action: "view", targetType: "video", targetId: topicId, route: "reference", ctx: { path: m.storagePath } })
+                }
+              />
+            ))}
+          </div>
+        )}
 
         {/* ポイント */}
         {topic.keyPoints && topic.keyPoints.length > 0 && (
