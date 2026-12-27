@@ -1,8 +1,10 @@
+import { WEEK_BONUS } from '@/lib/rankingRules';
+import { useWeekBonus } from '@/lib/weekBonus';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { writeShukke } from '@/lib/shugyo';
 import { STAGES, rankFullName } from '@/lib/nobleData';
-import { readPeakTiers } from '@/lib/peakTiers';
+import { readMyScore } from '@/lib/myStage';
 import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
 import { ShukkeButton } from '@/components/ranking/ShukkeButtons';
 import {
@@ -31,13 +33,6 @@ const TABS: { id: BoardKind; label: string }[] = [
   { id: 'total', label: '累計' },
   { id: 'stage', label: '出世争い' },
 ];
-
-/** この端末の位階の点数（ホームと同じ：peak-lock 済みの★の合計） */
-function localScore(): number {
-  let s = 0;
-  for (const v of Object.values(readPeakTiers())) s += v;
-  return s;
-}
 
 const rankName = (n: number) => rankFullName(STAGES[n - 1]?.rank ?? '');
 
@@ -70,7 +65,7 @@ export default function RankingPage() {
   useEffect(() => {
     // 進みの送信と板の読み込みを同時に始める（待ち合わせない）。進みを送れたら、自分の位を新しくするためにもう一度読む
     void (async () => {
-      const [sent] = await Promise.all([syncRankingProgress(localScore()).catch(() => 'fail' as const), load()]);
+      const [sent] = await Promise.all([syncRankingProgress(readMyScore()).catch(() => 'fail' as const), load()]);
       if (sent === 'sent') await load();
     })();
   }, [load]);
@@ -173,7 +168,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
     return (
       <>
         <Suspense fallback={<p className="text-[13px] text-rw-ink-soft">読み込み中…</p>}>
-          <ShugyoView score={Math.max(me.score, localScore())} reload={reload} />
+          <ShugyoView score={Math.max(me.score, readMyScore())} reload={reload} />
         </Suspense>
         <GradeUpNote monk />
       </>
@@ -225,6 +220,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
         {tab === 'stage' && `位の高い順。同じ位は点数の順。あなたの上${STAGE_ABOVE}人と下${STAGE_BELOW}人を出します。${unsyncedNote(people)}`}
         <span className="ml-1">☆で好敵手を選べます（{MAX_RIVALS}人まで）。</span>
       </p>
+      <TensuNote />
       {note && <p className="text-[11.5px] font-bold mb-2" style={{ color: 'var(--rw-ng)' }}>{note}</p>}
 
       {tab === 'stage' && (
@@ -247,6 +243,38 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       <Settings key={`${me.named}|${!!me.nicknameReset}`} me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
       <GradeUpNote />
     </>
+  );
+}
+
+/** 点数のしくみ（2026-12-26 生徒の要望「点数はどういう仕組みで増えるのか」）。★の条件は lib/fieldMastery.ts の computeTier。条件を変えたらここも直す */
+const HOSHI_NOTE: [string, string][] = [
+  ['★1〜4', '正解を重ねる。4回以上解いて、7割以上正解すると★4'],
+  ['★5', '別の日の復習でも正解する'],
+  ['★6〜9', '記述や、多義語モードでも正解する'],
+  ['★10〜12', '2週間ほどかけて何度も復習し、9割近く正解する'],
+];
+function TensuNote() {
+  const bonus = useWeekBonus();
+  return (
+    <details className="mb-3 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2 text-[12px] leading-relaxed text-rw-ink">
+      <summary className="cursor-pointer font-bold">点数はどうすると増える？</summary>
+      <p className="mt-2"><b>今週・今月・累計</b>は、単語・文法・教材の問題に正解した数です。</p>
+      <p className="mt-2"><b>出世争い</b>の点数は、単語330語についた★の合計に、週のボーナスを足したものです。★は1語につき12までで、満点は3960点です。</p>
+      <ul className="mt-1 space-y-0.5">
+        {HOSHI_NOTE.map(([k, t]) => (
+          <li key={k} className="flex gap-2"><span className="w-[58px] flex-shrink-0 font-bold">{k}</span><span>{t}</span></li>
+        ))}
+      </ul>
+      <p className="mt-2">1日にたくさん解いた分も、1語につき★4まで増えます。★5から先は、別の日に復習すると増えます。一度ついた★は減りません。</p>
+      <p className="mt-2"><b>週のボーナス</b>は、1週間（月曜から）の正解数で決まります。12月21日の週から数えています。もう一度の練習は数えません。</p>
+      <table className="mt-1 text-center tabular-nums">
+        <tbody>
+          <tr><th className="pr-2 text-left font-bold">正解数</th>{WEEK_BONUS.map(([n]) => <td key={n} className="px-1.5">{n}</td>)}</tr>
+          <tr><th className="pr-2 text-left font-bold">点数</th>{WEEK_BONUS.map(([n, p]) => <td key={n} className="px-1.5">+{p}</td>)}</tr>
+        </tbody>
+      </table>
+      {bonus > 0 && <p className="mt-1">あなたのこれまでのボーナスは{bonus}点です。</p>}
+    </details>
   );
 }
 
@@ -322,7 +350,7 @@ function Viewer({ board, tab, setTab, onGrade, sample, setSample }: {
       <>
         {modeSwitch}
         <Suspense fallback={<p className="text-[13px] text-rw-ink-soft">読み込み中…</p>}>
-          <ShugyoView score={localScore()} />
+          <ShugyoView score={readMyScore()} />
         </Suspense>
       </>
     );

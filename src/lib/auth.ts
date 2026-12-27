@@ -126,6 +126,7 @@ export function clearRankingLocal(): void {
   try {
     localStorage.removeItem(STORAGE_KEYS.rankingBoardCache);
     localStorage.removeItem(STORAGE_KEYS.rankingHomeSummary);
+    localStorage.removeItem(STORAGE_KEYS.nobleWeekBonus);
     localStorage.removeItem(STORAGE_KEYS.rankingIneligible);
     localStorage.removeItem(STORAGE_KEYS.rankingShukke);
     localStorage.removeItem(STORAGE_KEYS.rankingShugyoSent);
@@ -230,6 +231,11 @@ export async function confirmPendingMerge(): Promise<{ ok: true; merged: MergeRe
   const j = (await resp.json().catch(() => ({}))) as { ok?: boolean; merged?: MergeResult; error?: string };
   if (resp.ok && j.ok && j.merged) {
     discardPendingMerge();
+    // 統合した記録には前の週の分もあるので、週のボーナスははじめから数え直す
+    try {
+      localStorage.removeItem(STORAGE_KEYS.nobleWeekBonus);
+      localStorage.removeItem(STORAGE_KEYS.rankingHomeSummary);
+    } catch { /* noop */ }
     return { ok: true, merged: j.merged };
   }
   // 期限切れ・無効チケットは持っていても使えないので捨てる。サーバ障害(5xx)は再試行できるよう残す

@@ -7,6 +7,7 @@
 //   登録した生徒は、板を開いた・進みを送ったときにサーバーが行を作る。ニックネームが無い人は「匿名 N」で届く
 // supabase と官職の表は使うときに読む（純関数のテストが接続設定なしで動くように・ホームの読み込みを重くしないように）。
 
+import { readWeekBonusState, saveWeekBonus, type WeekBonusReply } from './weekBonus';
 import { STORAGE_KEYS } from './storageKeys';
 import { STAGES, effectiveStage, rankFullName, robeColorOf } from './nobleData';
 import { readSugataChoice, writeSugata, type Sugata } from './sugata';
@@ -243,9 +244,10 @@ function writeHomeSummary(summary: HomeSummary | null): void {
 
 /** ホームの1行の中身を読む。出せない端末（未登録・お試し・学年の無い登録）は null */
 export async function fetchHomeSummary(): Promise<HomeSummary | null> {
+  const bonusFrom = readWeekBonusState()?.from ?? null;
   let resp: Response;
   try {
-    resp = await call('GET', undefined, '', 'summary');
+    resp = await call('GET', undefined, bonusFrom ? `&bonusFrom=${encodeURIComponent(bonusFrom)}` : '', 'summary');
   } catch (e) {
     if (e instanceof RankingError && e.status === 401) return null;
     throw e;
@@ -256,12 +258,13 @@ export async function fetchHomeSummary(): Promise<HomeSummary | null> {
   }
   if (!resp.ok) throw await errorOf(resp);
   type Res =
-    | { status: 'joined'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean; shugyo?: GyoSaved | null }
+    | { status: 'joined'; weekStart: string; entryYear: number; week: number; kyoto: KyotoTally; shukke: boolean; shugyo?: GyoSaved | null; bonus?: WeekBonusReply | null }
     | { status: 'viewer'; weekStart: string; myGrade?: number | null; cohorts: HomeCohort[] }
     | { status: 'ineligible' };
   const json = (await resp.json()) as Res;
   let summary: HomeSummary | null = null;
   if (json.status === 'joined') {
+    saveWeekBonus(bonusFrom, json.bonus);
     summary = { kind: 'student', weekStart: json.weekStart, entryYear: json.entryYear, week: json.week, kyoto: json.kyoto, shukke: json.shukke, shugyo: json.shugyo };
   } else if (json.status === 'viewer') {
     summary = { kind: 'teacher', weekStart: json.weekStart, myGrade: json.myGrade ?? null, cohorts: json.cohorts };

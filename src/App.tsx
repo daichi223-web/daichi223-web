@@ -987,8 +987,9 @@ function App() {
   const isRetryQuestion = (): boolean =>
     currentMode === 'word' && !!(currentQuizData[currentQuestionIndex] as QuizQuestion | undefined)?.retry;
 
-  const handleAnswer = (selectedOption: Word, correctOption: Word, isReverse = false) => {
-    const isCorrect = selectedOption.qid === correctOption.qid;
+  // selectedOption が null＝「わからない」。不正解として記録し、chosen は空・ctx.unknown に印
+  const handleAnswer = (selectedOption: Word | null, correctOption: Word, isReverse = false) => {
+    const isCorrect = selectedOption?.qid === correctOption.qid;
     const isRetry = isRetryQuestion();
     if (currentMode === 'word') {
       // 見直し用に、答えた中身を持っておく（「つぎへ」で控えへ移す）
@@ -1017,13 +1018,14 @@ function App() {
         : {};
       logEvent({
         area: 'vocab', action: 'answer', targetType: 'word', targetId: correctOption.qid,
-        correct: isCorrect, chosen: selectedOption.qid,
+        correct: isCorrect, chosen: selectedOption?.qid,
         format: currentMode === 'word' ? (q?.resolvedType ?? wordQuizType) : polysemyQuizType,
         route: quizMode,
         ctx: {
           mode: currentMode, reverse: isReverse || undefined, choices: q?.options?.map((o) => o.qid),
           teacher: readChatTeacher(),
           ...(isRetry ? { retry: true } : {}),
+          ...(selectedOption ? {} : { unknown: true }),
           ...logCtx,
         },
       });
@@ -1124,10 +1126,7 @@ function App() {
   };
 
   const handleWritingSubmit = async (userAnswer: string, correctQid: string) => {
-    if (!userAnswer.trim()) {
-      showErrorMessage('回答を入力してください。');
-      return;
-    }
+    // 空欄のまま「採点する」を押したら、無回答（不正解）として答えを見せる（2026-12-26 生徒の要望「わからなかったときに空欄で」）
     const target = allWords.find(w => w.qid === correctQid);
     if (!target) return;
 
@@ -1156,6 +1155,12 @@ function App() {
 
     // 「もう一度」は直前に正解を見たあとの回答なので、正解の辞書の候補（answers 表）には入れない
     if (isRetry) return;
+
+    // 無回答は本文が無いので送らない（前の問題の返事を、この問題の印にしないように消しておく）
+    if (!userAnswer.trim()) {
+      writingAnswerIdRef.current = null;
+      return;
+    }
 
     // 回答の本文を保存（バックグラウンド、awaitしない）
     const anonId = localStorage.getItem('anonId') || `anon_${Date.now()}`;

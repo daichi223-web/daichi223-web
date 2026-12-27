@@ -26,6 +26,7 @@ export const STORAGE_KEYS = {
   rankingShukke: 'kobun.ranking.shukke',        // ランキング: 出家中なら '1'（ホームと学習履歴の位階を修行の段に替える。RankingPage が板を読んだとき・出家／還俗のときに書く。lib/shugyo.ts）
   rankingBoardCache: 'kobun.ranking.boardCache', // ランキング: 最後に読んだ板（開いた直後にすぐ出し、裏で読み直す。7日まで。lib/ranking.ts）
   rankingHomeSummary: 'kobun.ranking.homeSummary', // みんなの頑張り: ホームの京都の1行の控え（{at, summary}。今週の分だけ使う。2分は読み直さない。lib/ranking.ts）
+  nobleWeekBonus: 'kobun.noble.weekBonus',      // 位階: 週のボーナス得点（{from, closed, week}。lib/weekBonus.ts）
   rankingHomeCohort: 'kobun.ranking.homeCohort', // みんなの頑張り: 先生がホームで選んだ代（入学年度。lib/ranking.ts の pickHomeCohort）
   kyotoSeen: 'kobun.kyoto.seen',                // みんなの都（/kyoto）: 代（入学年度）ごとに、完成の知らせを見終えた段階の数（{"2026": 7}。lib/ranking.ts）
   kyotoHome: 'kobun.kyoto.home',                // みんなの都: 自分の家を建てた所（{"平城京":{x,y}}。1町の北西の角。lib/miyako/ie.ts）
