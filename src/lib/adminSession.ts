@@ -8,6 +8,7 @@
  * HttpOnly cookie は JS から読めないので、ペアの `admin_csrf` cookie の
  * 有無で生存判定の代替をしている。
  */
+import { STORAGE_KEYS } from './storageKeys';
 
 /** 教員セッションが生きているかの簡易判定 */
 export function hasAdminSession(): boolean {
@@ -37,6 +38,7 @@ export async function logoutAdmin(): Promise<void> {
   }
   try {
     localStorage.removeItem('ADMIN_VIEW_TOKEN');
+    localStorage.removeItem(STORAGE_KEYS.rankingBoardCache); // 組・番号の入った板を、次に使う人に残さない
   } catch {
     // ignore
   }

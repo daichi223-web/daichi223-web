@@ -69,6 +69,7 @@ vi.mock('../../api/_pii.js', () => ({ getEncryptionKey: async () => ({}), decryp
 vi.stubEnv('ADMIN_VIEW_TOKEN', 'owner-token');
 
 import handler from '../../api/ranking';
+import { logoutAdmin } from '@/lib/adminSession';
 import { readBoardCache } from '@/lib/ranking';
 import { STORAGE_KEYS } from '@/lib/storageKeys';
 
@@ -129,5 +130,12 @@ describe('先生の画面の組・番号', () => {
     expect(readBoardCache()?.status).toBe('viewer');
     put({ board: { status: 'joined', people: [] } });
     expect(readBoardCache()?.status).toBe('joined');
+  });
+  it('教員画面からログアウトすると、組・番号の入った控えも端末から消える', async () => {
+    const store = new Map<string, string>([['ADMIN_VIEW_TOKEN', 'x'], [STORAGE_KEYS.rankingBoardCache, '{}']]);
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, removeItem: (k: string) => store.delete(k) });
+    vi.stubGlobal('fetch', async () => ({ ok: true }));
+    await logoutAdmin();
+    expect([...store.keys()]).toEqual([]);
   });
 });

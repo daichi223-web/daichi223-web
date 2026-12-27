@@ -379,7 +379,13 @@ function Viewer({ board, tab, setTab, onGrade, sample, setSample }: {
             </button>
           ))}
         </div>
-        <p className="mt-1.5 text-[10.5px] text-rw-ink-soft">名前の横の組・番号は、先生の画面だけに出ています（生徒の画面には出ません）。</p>
+        {people.length > 0 && (
+          <p className="mt-1.5 text-[10.5px] text-rw-ink-soft">
+            {people.some((p) => classNumberLabel(p))
+              ? '名前の横の組・番号は、先生の画面だけに出ています（生徒の画面には出ません）。'
+              : '組・番号は、教員管理画面にログインすると30日間出ます。消えたら、教員管理画面でログアウトしてから、もう一度ログインしてください。'}
+          </p>
+        )}
       </div>
 
       <Tabs tab={tab} setTab={setTab} />
