@@ -1,6 +1,7 @@
 import React from 'react';
 import type { Word } from '../types';
-import { MarkedSentence } from './quiz/MarkedSentence';
+import type { ExampleContext } from '../lib/exampleContext';
+import { ContextNote, SentenceInContext } from './quiz/SentenceInContext';
 import type { Span } from '../lib/targetMark';
 import { maskTranslation } from './quiz/writingVerdict';
 
@@ -16,6 +17,7 @@ interface ExampleDisplayProps {
   className?: string;
   target?: Word; // 渡すと、古文の中の問われている語に印を付ける
   targetSpans?: readonly Span[]; // exampleKobun に付いてきた位置（実戦例文の mark）。あれば最優先
+  context?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（target と一緒に渡す）
 }
 
 // 訳の文字色。rw-ink-soft だけだと地の色（rw-bg・primary-soft）の上で比 4.5 を切るので、ink を半分混ぜる
@@ -32,7 +34,8 @@ const ExampleDisplay: React.FC<ExampleDisplayProps> = ({
   card = false,
   className = '',
   target,
-  targetSpans
+  targetSpans,
+  context
 }) => {
   // forceShowModern=true なら常に表示、そうでなければ phase === 'answer' の時のみ表示
   const shouldShowModern = showModern && exampleModern && (forceShowModern || phase === 'answer');
@@ -56,8 +59,9 @@ const ExampleDisplay: React.FC<ExampleDisplayProps> = ({
       {kobunVisible && (
         <div className={modernVisible ? (card ? 'mb-3' : 'mb-1') : ''}>
           <div className={kobunClass}>
-            {target ? <MarkedSentence text={exampleKobun} word={target} spans={targetSpans} /> : exampleKobun}
+            {target ? <SentenceInContext text={exampleKobun} word={target} spans={targetSpans} context={context} /> : exampleKobun}
           </div>
+          <ContextNote context={context} />
         </div>
       )}
 

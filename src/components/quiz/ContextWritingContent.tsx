@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { MultiMeaningWord } from '../../types';
-import { dataParser } from '../../utils/dataParser';
 import type { WritingJudgeResult } from '../../lib/writingJudge';
-import { judgeWritingAnswer, prepareWritingJudge, toAutoFields } from '../../lib/writingJudgeRuntime';
+import { prepareWritingJudge, toAutoFields } from '../../lib/writingJudgeRuntime';
+import type { ExampleContextMap } from '../../lib/exampleContext';
+import { judgeShownExample, shownExampleOf } from '../../lib/quiz/contextWriting';
+import { loadExampleContext } from '../../lib/quiz/wordQuizData';
+import { overlapsInWriting } from '../../lib/senseOverlap';
 import { coachWriting, isCoachOptedIn } from '../../lib/nanoCoach';
-import { MarkedSentence } from './MarkedSentence';
+import { ContextNote, SentenceInContext } from './SentenceInContext';
 import { PolysemyInsight } from './WordInsightPanel';
 import { SenseAnswerGuide } from './SenseAnswerGuide';
 import {
@@ -45,13 +48,16 @@ export function ContextWritingContent({
   const submittedRef = useRef<boolean>(false);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const firstCardRef = useRef<HTMLDivElement | null>(null);
+  const [exampleContexts, setExampleContexts] = useState<ExampleContextMap>({});
 
   // 画面に出して採点する意味（例文のあるもの）。例文の無い意味はカードを出さず、採点・記録もしない
   const meanings = useMemo(() => quizMeanings(word), [word]);
 
   // 記述は読み（かな）と教員の判断でも照合する。答える前に裏で用意しておく
+  // 例文ごとの手当て（前後の本文・場面の補足・不正解に決めない意味）も読んでおく（読めないときは、例文だけを出し、意味が重なる組だけで判定する）
   useEffect(() => {
     prepareWritingJudge();
+    void loadExampleContext().then(setExampleContexts);
   }, []);
 
   // Reset answers when word changes
@@ -78,7 +84,7 @@ export function ContextWritingContent({
     const next: {[key: string]: WritingJudgeResult} = {};
     meanings.forEach(meaning => {
       const userAnswer = (answers[meaning.qid] || '').trim();
-      next[meaning.qid] = judgeWritingAnswer(userAnswer, meaning, word.meanings);
+      next[meaning.qid] = judgeShownExample(userAnswer, meaning, word, exampleContexts);
     });
 
     setResults(next);
@@ -186,8 +192,7 @@ export function ContextWritingContent({
       if (results[meaning.qid]?.verdict !== 'pending') return;
       const userAnswer = (answers[meaning.qid] || '').trim();
       if (!userAnswer) return;
-      const examples = dataParser.getExamplesForSense(meaning, meaning.qid, word);
-      const exampleKobun = examples.kobun[0] || meaning.examples?.[0]?.jp || '';
+      const { kobun: exampleKobun } = shownExampleOf(meaning, word, exampleContexts);
 
       setCoachLoading((prev) => ({ ...prev, [meaning.qid]: true }));
       const comment = await coachWriting({
@@ -205,7 +210,7 @@ export function ContextWritingContent({
         setCoachComments((prev) => ({ ...prev, [meaning.qid]: comment }));
       }
     });
-  }, [checked, word, meanings, results, answers]);
+  }, [checked, word, meanings, results, answers, exampleContexts]);
 
   const allCorrect = checked && meanings.length > 0 && meanings.every(m => results[m.qid]?.verdict === 'correct');
   const blankCount = meanings.filter(m => !(answers[m.qid] || '').trim()).length;
@@ -237,10 +242,7 @@ export function ContextWritingContent({
             ? word.meanings.find(m => m.qid === result.matchedQid)
             : undefined;
 
-          // Get sense-priority examples for this meaning
-          const examples = dataParser.getExamplesForSense(meaning, meaning.qid, word);
-          const exampleKobun = examples.kobun[0] || meaning.examples?.[0]?.jp || '';
-          const exampleModern = examples.modern[0] || meaning.examples?.[0]?.translation || '';
+          const { kobun: exampleKobun, modern: exampleModern, context } = shownExampleOf(meaning, word, exampleContexts);
           const prompt = writingPrompt(word.lemma, !!exampleKobun);
 
           let containerClass = 'p-5 rounded-2xl border-2 scroll-mt-16';
@@ -256,9 +258,13 @@ export function ContextWritingContent({
 
           return (
             <div key={meaning.qid} ref={index === 0 ? firstCardRef : undefined} className={containerClass}>
-              <p className="text-rw-ink font-serif text-base leading-relaxed mb-3">
-                <MarkedSentence text={exampleKobun} word={meaning} />
-              </p>
+              {/* 例文1文で意味が決まらないときは、前後の本文を薄く添え、場面の補足を下に出す（単語クイズの記述と同じ） */}
+              <div className="mb-3">
+                <p className="text-rw-ink font-serif text-base leading-relaxed">
+                  <SentenceInContext text={exampleKobun} word={meaning} context={context} />
+                </p>
+                <ContextNote context={context} />
+              </div>
 
               <div className="mb-3">
                 <label className="block text-xs font-black text-rw-ink-soft tracking-wider mb-1">{prompt.label}</label>
@@ -298,7 +304,7 @@ export function ContextWritingContent({
                     );
                   })()}
 
-                  {matched && (
+                  {matched && !pending && (
                     <p className="mb-3 text-sm text-rw-ink leading-relaxed font-semibold">
                       書いたのは「{senseLabel(matched)}」の意味。この文脈では「{senseLabel(meaning)}」。
                     </p>
@@ -334,7 +340,7 @@ export function ContextWritingContent({
                   {pending && userJudgment === undefined && (
                     <div className="mt-3 p-4 rounded-xl bg-rw-paper border-2 border-rw-rule">
                       <p className="text-sm font-black text-rw-ink mb-3 text-center">
-                        {selfJudgePrompt(meaning)}
+                        {selfJudgePrompt(meaning, matched && senseLabel(matched), !!matched && overlapsInWriting(meaning.qid, matched.qid))}
                       </p>
                       <div className="flex gap-2 justify-center flex-wrap">
                         <button

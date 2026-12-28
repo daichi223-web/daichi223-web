@@ -1131,7 +1131,9 @@ function App() {
     if (!target) return;
 
     const siblings = dataParser.getWordByLemma(target.lemma)?.meanings ?? [];
-    const result = judgeWritingAnswer(userAnswer, target, siblings);
+    const shown = currentQuizData[currentQuestionIndex] as QuizQuestion | undefined;
+    const alsoReads = shown?.correct?.qid === correctQid ? shown.alsoReads : undefined;
+    const result = judgeWritingAnswer(userAnswer, target, siblings, alsoReads);
     setWritingResult(result);
     setCurrentWritingQid(correctQid);
     writingAnswerTextRef.current = userAnswer;

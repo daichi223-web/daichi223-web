@@ -27,7 +27,7 @@ export type WritingVerdict =
 
 export interface WritingJudgeResult {
   verdict: WritingVerdict;
-  /** other_sense のとき、書いてしまった意味の qid */
+  /** 別義の言い方に当たったときの、その意味の qid（other_sense と、ambiguous の別義なので保留にしたとき） */
   matchedQid?: string;
   /** 正解の言い方の一部だけ合っている（保留のうち「惜しい」候補） */
   partial?: boolean;
@@ -40,6 +40,11 @@ export interface WritingJudgeInput {
   target: JudgeSense;
   /** 同じ見出し語の他の意味 */
   siblings?: JudgeSense[];
+  /**
+   * 不正解に決めない別義の qid（出した例文ではその意味とも読めるもの＝lib/exampleContext の avoid・also と、
+   * 正解と意味が重なるもの＝lib/senseOverlap）。この別義で書いた答えは、不正解に決めず保留にする
+   */
+  ambiguous?: string[];
   /** 教員が正解と認めた言い方（qid ごと） */
   accepted?: string[];
   /** 教員が不正解と決めた言い方（qid ごと）。書いたとおりの言い方だけに効く */
@@ -352,7 +357,7 @@ const splitListed = (answer: string): string[] =>
   answer.split(LIST_SEP).map(normalizeAnswer).filter(Boolean);
 
 export function judgeWriting(input: WritingJudgeInput): WritingJudgeResult {
-  const { target, siblings = [], accepted = [], rejected = [], toReading, toBase } = input;
+  const { target, siblings = [], ambiguous = [], accepted = [], rejected = [], toReading, toBase } = input;
   const norm = normalizeAnswer(input.answer);
   // 無回答（blank）にするのは次の3つだけ（2026-12-22 ユーザー決定）:
   //  1. 何も書いていない答え
@@ -394,6 +399,9 @@ export function judgeWriting(input: WritingJudgeInput): WritingJudgeResult {
     const anyRejected = keys.some((k) => rejectedNorm.some((v) => exactBy(k, v)));
     if (allOk && !anyRejected) return sibling ? { verdict: 'correct', overlap: true } : { verdict: 'correct' };
   }
+  // その別義とも読める文のときと、正解と意味が重なる別義のときは、保留にする。
+  // 書いた訳で文が通るのに、不正解と決めないため（2026-12-27）
+  if (sibling && ambiguous.includes(sibling.qid)) return { verdict: 'pending', matchedQid: sibling.qid };
   // 別義に当たり、正解の言い方とは一部だけ重なる回答（「いつもの」と「いつものように」、「少し」と「少しも」）は、
   // 正解にも別義にも決めず保留にする（2026-10-06 ユーザー決定。正しく書いた生徒を落とさず、誤りを正解にもしない）
   if (sibling) return partial ? { verdict: 'pending', partial: true } : { verdict: 'other_sense', matchedQid: sibling.qid };

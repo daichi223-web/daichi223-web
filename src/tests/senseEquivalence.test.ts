@@ -13,7 +13,7 @@ import {
   senseKeys,
   trapOverlapsSense,
 } from '../lib/senseEquivalence';
-import { isOverlapPair, SENSE_OVERLAP_PAIRS } from '../lib/senseOverlap';
+import { isOverlapPair, NOT_FOR_WRITING, SENSE_OVERLAP_PAIRS } from '../lib/senseOverlap';
 import type { Word } from '../types';
 import slimJson from '../data/kobunQ.v2.slim.json';
 
@@ -293,6 +293,11 @@ describe('意味が重なる組は選択肢に一方だけ（senseOverlap、2026
     for (const [a, b] of SENSE_OVERLAP_PAIRS) {
       expect(byQid(a).lemma).toBe(byQid(b).lemma);
     }
+  });
+
+  it('記述で「別の意味」のままにする向き（正解>書いた意味）は、どれも表の組で、重複が無い', () => {
+    expect(NOT_FOR_WRITING.filter((d) => !isOverlapPair(...(d.split('>') as [string, string])))).toEqual([]);
+    expect(new Set(NOT_FOR_WRITING).size).toBe(NOT_FOR_WRITING.length);
   });
 
   it('正解と表で組になる意味は誤答に使わない', () => {

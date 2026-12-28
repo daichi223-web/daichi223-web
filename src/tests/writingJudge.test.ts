@@ -101,6 +101,26 @@ describe('judgeWriting: 取り違え', () => {
     expect(r).toEqual({ verdict: 'pending', partial: true });
   });
 
+  it('出した例文ではその別義とも読めるとき（ambiguous）は、不正解に決めず保留にして、その qid を返す', () => {
+    const siblings = [odorokuKizuku, odorokuMezameru];
+    const judge = (answer: string, over = {}) =>
+      judgeWriting({ answer, target: odorokuKizuku, siblings, ambiguous: ['1-2'], ...over });
+    expect(judge('目を覚ます')).toEqual({ verdict: 'pending', matchedQid: '1-2' });
+    // 指定していない別義、正解、現代語、教員が不正解と決めた言い方は、今までどおり
+    expect(judge('目を覚ます', { ambiguous: ['1-9'] })).toEqual({ verdict: 'other_sense', matchedQid: '1-2' });
+    expect(judge('気づく').verdict).toBe('correct');
+    expect(judge('驚く').verdict).toBe('modern_trap');
+    expect(judge('目を覚ます', { rejected: ['目を覚ます'] }).verdict).toBe('wrong');
+  });
+
+  it('別義が2つ当たる答えは、先に当たった意味で決める（まかづ「退出する」と「退出して〜へ行く」）', () => {
+    const makadu = (slimJson as unknown as JudgeSense[]).filter((w) => w.qid.startsWith('172-'));
+    const target = makadu.find((w) => w.qid === '172-3')!;
+    const judge = (answer: string) => judgeWriting({ answer, target, siblings: makadu, ambiguous: ['172-2'] });
+    expect(judge('退出した')).toEqual({ verdict: 'other_sense', matchedQid: '172-1' });
+    expect(judge('退出して行く')).toEqual({ verdict: 'pending', matchedQid: '172-2' });
+  });
+
   it('疑問と反語は重なり扱いにしない', () => {
     const r = judgeWriting({ answer: 'どうしようもない', target: ikagaQ, siblings: [ikagaQ, ikagaH] });
     expect(r.verdict).toBe('other_sense');

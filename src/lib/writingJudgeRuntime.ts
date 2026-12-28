@@ -84,13 +84,17 @@ export function prepareWritingJudge(): void {
   void loadTeacherRules();
 }
 
-/** 記述1問を判定する。siblings は同じ見出し語の全意味（target を含んでよい） */
-export function judgeWritingAnswer(answer: string, target: Word, siblings: Word[]): WritingJudgeResult {
+/**
+ * 記述1問を判定する。siblings は同じ見出し語の全意味（target を含んでよい）。
+ * ambiguous は、書いても不正解に決めない別義の qid（QuizQuestion.alsoReads）
+ */
+export function judgeWritingAnswer(answer: string, target: Word, siblings: Word[], ambiguous?: string[]): WritingJudgeResult {
   const rules = teacherRules[target.qid];
   return judgeWriting({
     answer,
     target,
     siblings,
+    ambiguous,
     accepted: rules?.ok,
     rejected: rules?.ng,
     toReading: readingFn ?? undefined,

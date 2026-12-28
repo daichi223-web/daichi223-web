@@ -20,6 +20,7 @@ import {
   repairDistractors,
 } from '../senseEquivalence';
 import { lookupExampleContext, type ExampleContext, type ExampleContextMap } from '../exampleContext';
+import { overlapsInWriting } from '../senseOverlap';
 import { dictionaryLabels, exampleFittedLabels } from './optionForms';
 import { buildChoices, type QRow } from './choices';
 import { blankSurface, kogoBlankPlan } from './kogoForms';
@@ -42,7 +43,8 @@ export interface QuizQuestion {
   resolvedType?: ResolvedWordQuizType; // おまかせ時: この問題の実出題形式
   jpBlank?: string; // blank-fill: 〔　　　〕入りの例文 (Excel原本の手作業空欄)
   exampleMark?: [number, number][]; // 実戦例文に付いてきた対象語の位置（exampleKobun に対する）
-  exampleContext?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（sentence-meaning で表示）
+  exampleContext?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（sentence-meaning と meaning-writing で表示）
+  alsoReads?: string[]; // 記述: 書いても不正解に決めず自己判定に回す、同じ語の別の意味の qid。この例文ではその意味とも読めるもの（lib/exampleContext の avoid・also）と、正解と意味が重なるもの（lib/senseOverlap）
   optionLabels?: Record<string, string>; // 選択肢の文字（qid → 文字）。例文から意味＝訳の活用に合わせた形（lib/quiz/optionForms）、語の意味＝後ろの注記を外した辞書の形（同）、空欄＝空欄に入る古語の活用した形（lib/quiz/kogoForms）
   retry?: boolean; // セッションの最後の「もう一度」（lib/quiz/retryRound。SRS・正答数は進めない）
   exampleRef?: string; // 出した例文の控え（記録用。出題・判定には使わない）。s<番号>＝単語帳の基本例文、c<番号>＝教材の実戦例文、b<番号>＝空欄の例文（番号はその意味の例文の並びで0から）
@@ -106,6 +108,16 @@ type Prep = {
   exampleMark?: [number, number][];
   exampleRef?: string;
 };
+
+/**
+ * 記述で書いても不正解に決めない、同じ語の別の意味。ctx＝出す例文の手当て（avoid と also が、その意味とも読めるもの）。無ければ undefined
+ * 単語クイズの記述と、多義語モードの記述（lib/quiz/contextWriting）の両方で使う
+ */
+export function alsoReadsOf(target: Word, sameLemma: readonly Word[] = [], ctx?: ExampleContext): string[] | undefined {
+  const overlap = sameLemma.map((w) => w.qid).filter((q) => overlapsInWriting(target.qid, q));
+  const all = [...new Set([...(ctx?.avoid ?? []), ...(ctx?.also ?? []), ...overlap])];
+  return all.length ? all : undefined;
+}
 
 export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
   const { allWords, quizType, blanks, records, corpus, exampleContexts } = input;
@@ -342,7 +354,9 @@ export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
       resolvedType: qType,
       jpBlank: prep.jpBlank,
       exampleMark: prep.exampleMark,
-      exampleContext: qType === 'sentence-meaning' && ctx && (ctx.before || ctx.after || ctx.note) ? ctx : undefined,
+      exampleContext:
+        (qType === 'sentence-meaning' || qType === 'meaning-writing') && ctx && (ctx.before || ctx.after || ctx.note) ? ctx : undefined,
+      alsoReads: qType === 'meaning-writing' ? alsoReadsOf(prep.correctWord, byLemma.get(prep.correctWord.lemma), ctx) : undefined,
       // 例文から意味を選ぶ: 選択肢は訳なので例文の訳の活用に合わせる（正解＝訳の穴の言葉、誤答＝同じ活用形。助動詞の訳は足さない）
       optionLabels:
         qType === 'sentence-meaning'

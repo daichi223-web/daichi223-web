@@ -1,5 +1,6 @@
 import type { Word } from '../../types';
 import type { WritingJudgeResult } from '../writingJudge';
+import { overlapsInWriting } from '../senseOverlap';
 import { listSense, trapWord } from '../senseText';
 import { selfJudgePrompt, senseLabel, stripSenseBrackets } from '../../components/quiz/writingVerdict';
 import { fillTemplate, pickVariant, type TeacherId, type TeacherLines, type TeacherVars } from '../teachers';
@@ -73,7 +74,7 @@ export type ThreadInput = {
   userAnswer?: string;
   writingResult?: WritingJudgeResult | null;
   writingUserJudgment?: boolean;
-  /** other_sense のとき、書いてしまった意味の表示名（senseLabel(matched)） */
+  /** 別義で書いたとき（other_sense と、不正解に決めない別義の保留）の、その意味の表示名（senseLabel(matched)） */
   matchedSense?: string;
   /** 同じ見出し語の意味の一覧（現在の意味に current）。単義語は []。qid・決め手があれば見分け方も出す */
   siblings?: SiblingSense[];
@@ -225,7 +226,11 @@ export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdv
 
   // 4. 自己判定（記述の保留で、まだ決めていないとき）
   const needsSelfJudge = isWriting && outcome.verdict === 'pending' && input.writingUserJudgment === undefined;
-  if (needsSelfJudge) bubbles.push({ side: 'teacher', kind: 'selfJudge', text: selfJudgePrompt(word) });
+  if (needsSelfJudge) {
+    const matchedQid = input.writingResult?.matchedQid;
+    const text = selfJudgePrompt(word, input.matchedSense, !!matchedQid && overlapsInWriting(word.qid, matchedQid));
+    bubbles.push({ side: 'teacher', kind: 'selfJudge', text });
+  }
 
   // 正解以外（保留も含む）は解説を厚くする。保留は自己判定の前後で吹き出しが減らないように、判定後も同じ扱い
   const miss = outcome.verdict !== 'ok';

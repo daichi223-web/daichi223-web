@@ -18,8 +18,15 @@ export function writingPrompt(lemma: string, hasExample: boolean): { label: stri
   };
 }
 
-// 自己判定の文言。正解の言い方が複数あるときは「どれか1つ」でよいと伝える
-export function selfJudgePrompt(w: Word): string {
+// 自己判定の文言。正解の言い方が複数あるときは「どれか1つ」でよいと伝える。
+// alsoReads は、不正解に決めない別の意味（QuizQuestion.alsoReads）を書いたときの、その意味の表示名。
+// overlap は、その意味が正解と重なる組か（lib/senseOverlap の overlapsInWriting。そうでなければ、出した例文でその意味とも読める）
+export function selfJudgePrompt(w: Word, alsoReads?: string, overlap = false): string {
+  if (alsoReads) {
+    return overlap
+      ? `「${alsoReads}」は、正解と意味が重なります。文の意味が合っていれば ○`
+      : `この文は「${alsoReads}」とも読めます。文の意味が合っていれば ○`;
+  }
   return describeNorm(w.senseNorm).options.length > 1
     ? '正解のどれか1つと同じ意味なら ○。活用のちがいは気にしない'
     : '正解と同じ意味なら ○。活用のちがいは気にしない';

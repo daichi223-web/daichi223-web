@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Word } from '../../types';
 import ExampleDisplay from '../ExampleDisplay';
-import { MarkedSentence } from './MarkedSentence';
+import { ContextNote, SentenceInContext } from './SentenceInContext';
 import { ChatFeedback } from './ChatFeedback';
 import { dataParser } from '../../utils/dataParser';
 import type { WritingJudgeResult } from '../../lib/writingJudge';
@@ -228,6 +228,7 @@ export function WordQuizContent({
           className="mb-4"
           target={question.correct}
           targetSpans={question.exampleMark}
+          context={question.exampleContext}
         />
 
         <div className="bg-rw-paper p-4 rounded-2xl border-2 border-rw-ink mb-2">
@@ -274,7 +275,7 @@ export function WordQuizContent({
         {/* 答え合わせ（LINE 風）。右＝書いた意味、左＝先生の判定・正解・核イメージ・罠・意味マップ。
             保留のときは先生の吹き出しの中の ○× で自己判定し、判定後も自動では進まない（タップか「つぎへ」） */}
         {showWritingResult && (() => {
-          // 別義（other_sense）で書いてしまった意味の表示名
+          // 別義で書いた意味の表示名（other_sense と、不正解に決めない別義なので保留にしたとき）
           const matched = writingResult.matchedQid
             ? dataParser.getWordByLemma(question.correct.lemma)?.meanings.find((m) => m.qid === writingResult.matchedQid)
             : undefined;
@@ -417,29 +418,14 @@ export function WordQuizContent({
           // 例文1文で意味が決まらないときは、前後の本文を薄く添え、補足を下に出す（例文そのものは変えない。2026-11-05）
           <div className="bg-rw-paper border-2 border-rw-ink rounded-2xl p-5">
             <div className="font-serif text-lg text-rw-ink leading-loose font-medium">
-              {question.exampleContext?.before && (
-                <span className="text-rw-ink-soft font-normal">…{question.exampleContext.before}</span>
-              )}
-              {(() => {
-                // 後ろの本文は末尾の（出典）の前に入れる。印の位置は文頭からの文字数なので、末尾を切っても変わらない
-                const full = question.exampleKobun || question.correct.examples?.[0]?.jp || 'データなし';
-                const after = question.exampleContext?.after;
-                const m = after ? full.match(/^([\s\S]*?)\s*([（(][^（）()]*[）)])$/) : null;
-                const body = m ? m[1] : full;
-                return (
-                  <>
-                    <MarkedSentence text={body} word={question.correct} spans={question.exampleMark} />
-                    {after && <span className="text-rw-ink-soft font-normal">{after}…</span>}
-                    {m && <span>{m[2]}</span>}
-                  </>
-                );
-              })()}
+              <SentenceInContext
+                text={question.exampleKobun || question.correct.examples?.[0]?.jp || 'データなし'}
+                word={question.correct}
+                spans={question.exampleMark}
+                context={question.exampleContext}
+              />
             </div>
-            {question.exampleContext?.note && (
-              <p className="mt-2 pt-2 border-t border-dashed border-rw-rule text-[12px] font-bold text-rw-ink-soft">
-                場面：{question.exampleContext.note}
-              </p>
-            )}
+            <ContextNote context={question.exampleContext} />
           </div>
         )}
       </div>

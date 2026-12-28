@@ -338,6 +338,37 @@ describe('buildThread 記述（meaning-writing）', () => {
     expect(find(bubbles, 'selfJudge')!.text).toBe(selfJudgePrompt(HAZUKASHI));
   });
 
+  it('pending で、この文では別の意味とも読めるとき：自己判定の文に、書いた意味を出す', () => {
+    const { bubbles, canAdvance } = buildThread(writing('pending', { matchedSense: senseLabel(HAZUKASHI_2) }));
+    expect(canAdvance).toBe(false);
+    expect(kinds(bubbles)).toEqual(['answer', 'verdict', 'answerGuide', 'selfJudge', 'core', 'trap', 'senses']);
+    expect(find(bubbles, 'selfJudge')!.text).toBe('この文は「気がひける」とも読めます。文の意味が合っていれば ○');
+  });
+
+  it('pending で、正解と意味が重なる別の意味を書いたとき：重なることを伝える', () => {
+    const { bubbles } = buildThread(
+      writing('pending', {
+        word: byQid('56-2'),
+        userAnswer: '慣れる',
+        writingResult: { verdict: 'pending', matchedQid: '56-1' },
+        matchedSense: senseLabel(byQid('56-1')),
+      }),
+    );
+    expect(find(bubbles, 'selfJudge')!.text).toBe('「慣れる」は、正解と意味が重なります。文の意味が合っていれば ○');
+  });
+
+  it('pending で、重なる組でもふつうは別の意味とする向き（いづ「出る」に「出発する」）のとき：この文で通ることだけを伝える', () => {
+    const { bubbles } = buildThread(
+      writing('pending', {
+        word: byQid('354-1'),
+        userAnswer: '出発する',
+        writingResult: { verdict: 'pending', matchedQid: '354-3' },
+        matchedSense: senseLabel(byQid('354-3')),
+      }),
+    );
+    expect(find(bubbles, 'selfJudge')!.text).toBe('この文は「出発する」とも読めます。文の意味が合っていれば ○');
+  });
+
   it('pending → ○：pending の後ろに selfRight、自己判定は消え、進める。解説の吹き出しは減らない', () => {
     const before = buildThread(writing('pending')).bubbles;
     const { bubbles, canAdvance } = buildThread(writing('pending', { writingUserJudgment: true }));

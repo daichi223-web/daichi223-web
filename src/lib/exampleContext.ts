@@ -4,6 +4,7 @@
  * 正本 = data/enrich/example-context.jsonl（qid と例文の本文をキーに、1例文1行）
  * 生成 = scripts/build-example-context.mjs → public/example-context.json（手で編集しない）
  *   avoid  … この例文では誤答に出さない意味（同じ語の紛れる意味。例: をかし 15-2 の例文に 15-1「趣がある」）
+ *   also   … 4択では誤答に出すが、記述で書いたら不正解に決めない意味（見分ける手がかりは文にあり、その意味で訳しても文が通る。2026-12-27）
  *   before / after … 例文の前後の本文。vault の教材本文か public/texts-v3 にあるものだけ（生成時に一字一句照合）
  *   note   … 場面の補足（答えの語・訳は書かない）
  *
@@ -12,6 +13,7 @@
 
 export type ExampleContext = {
   avoid?: string[];
+  also?: string[];
   before?: string;
   after?: string;
   note?: string;

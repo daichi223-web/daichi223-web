@@ -7,13 +7,15 @@ vi.mock('../../api/_supabaseAdmin.js', () => ({ supabaseAdmin: {} }));
 
 import { buildChoices as apiBuildChoices } from '../../api/getChoices';
 import { buildChoices, type QRow } from '../lib/quiz/choices';
-import { buildWordQuiz, exampleHash, quizLogCtx, type CorpusExample, type WordQuizInput } from '../lib/quiz/wordQuiz';
+import { alsoReadsOf, buildWordQuiz, exampleHash, quizLogCtx, type CorpusExample, type WordQuizInput } from '../lib/quiz/wordQuiz';
+import { judgeShownExample, shownExampleOf } from '../lib/quiz/contextWriting';
 import { trapsOf } from '../lib/quiz/modernTraps';
 import { dataParser } from '../utils/dataParser';
 import slimJson from '../data/kobunQ.v2.slim.json';
 import type { Word } from '../types';
 import type { BlankEntry } from '../lib/blanksLoader';
-import { exampleContextKey, type ExampleContextMap } from '../lib/exampleContext';
+import { exampleContextKey, lookupExampleContext, type ExampleContextMap } from '../lib/exampleContext';
+import { overlapsInWriting, NOT_FOR_WRITING, SENSE_OVERLAP_PAIRS } from '../lib/senseOverlap';
 
 const root = path.resolve(__dirname, '../..');
 const readJson = <T,>(rel: string) => JSON.parse(fs.readFileSync(path.join(root, rel), 'utf8')) as T;
@@ -270,6 +272,121 @@ describe('buildWordQuiz（単語クイズの出題の組み立て）', () => {
       checked++;
     }
     expect(checked).toBeGreaterThan(10);
+  });
+
+  it('例文ごとの手当て：記述だけの手当て（also）は、選択肢を変えない', () => {
+    const w = allWords.find((x) => x.qid === '120-2')!;
+    const jp = '都へたよりもとめて文やる。';
+    const options = (ctx: ExampleContextMap[string] | undefined, seed: number) =>
+      questionsOf({
+        targetWords: [w],
+        numQuestions: 1,
+        quizType: 'sentence-meaning',
+        rng: seeded(seed),
+        exampleContexts: ctx ? { [exampleContextKey(w.qid, jp)]: ctx } : {},
+        examplesOf: () => ({ kobun: [jp], modern: [''] }),
+      }).questions[0].options.map((o) => o.qid);
+    for (let seed = 0; seed < 10; seed++) {
+      expect(options({ also: ['120-1', '120-3', '120-4'] }, seed)).toEqual(options(undefined, seed));
+      for (const q of ['120-1', '120-3', '120-4']) expect(options({ avoid: ['120-1', '120-3', '120-4'] }, seed)).not.toContain(q);
+    }
+  });
+
+  it('記述の問題には、書いても不正解に決めない意味を付ける（例文ごとの手当ての avoid と also）', () => {
+    let checked = 0;
+    for (const [key, ctx] of Object.entries(exampleContexts)) {
+      const want = [...(ctx.avoid ?? []), ...(ctx.also ?? [])];
+      if (!want.length) continue;
+      const qid = key.split('|')[0];
+      const w = allWords.find((x) => x.qid === qid);
+      if (!w) continue;
+      const of = (quizType: 'meaning-writing' | 'word-meaning') =>
+        questionsOf({
+          targetWords: [w],
+          numQuestions: 1,
+          quizType,
+          examplesOf: () => ({ kobun: [key.slice(qid.length + 1)], modern: [''] }),
+        }).questions[0];
+      const got = of('meaning-writing').alsoReads ?? [];
+      expect(got.slice(0, want.length), key).toEqual(want);
+      expect(got.slice(want.length).every((q) => overlapsInWriting(qid, q)), key).toBe(true);
+      if (checked === 0) expect(of('word-meaning').alsoReads).toBeUndefined();
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(200);
+  });
+
+  it('前後の本文・補足は、文を読んで答える2つの形式（例文から意味・記述）に付ける', () => {
+    const [key, ctx] = Object.entries(exampleContexts).find(([, c]) => c.before && c.after)!;
+    const qid = key.split('|')[0];
+    const w = allWords.find((x) => x.qid === qid)!;
+    const of = (quizType: 'sentence-meaning' | 'meaning-writing' | 'word-meaning') =>
+      questionsOf({ targetWords: [w], numQuestions: 1, quizType, examplesOf: () => ({ kobun: [key.slice(qid.length + 1)], modern: [''] }) })
+        .questions[0].exampleContext;
+    expect(of('sentence-meaning')).toEqual(ctx);
+    expect(of('meaning-writing')).toEqual(ctx);
+    expect(of('word-meaning')).toBeUndefined();
+  });
+
+  it('記述の問題には、正解と意味が重なる別の意味（senseOverlap の組）も付ける。どちらも無ければ付けない', () => {
+    const alsoReads = (qid: string) => {
+      const w = allWords.find((x) => x.qid === qid)!;
+      return questionsOf({
+        targetWords: [w], numQuestions: 1, quizType: 'meaning-writing', examplesOf: () => ({ kobun: ['（手当ての無い文）'], modern: [''] }),
+      }).questions[0].alsoReads;
+    };
+    expect(alsoReads('56-2')).toEqual(['56-1']); // ならふ「なじみ親しむ」と「慣れる」
+    expect(alsoReads('94-3')!.sort()).toEqual(['94-1', '94-2']); // いふかひなし
+    expect(alsoReads('1-1')).toBeUndefined(); // おどろく「気づく」と「目を覚ます」は、読み分ける組
+    // 重なる組でも、書いた意味を正解の文に当てはめると通らない向きは、「別の意味」のまま
+    expect(alsoReads('53-1')).toBeUndefined(); // いぬ「行ってしまう」の文に「過ぎ去る」
+    expect(alsoReads('53-2')).toEqual(['53-1']); // 「過ぎ去る」の文（秋もいぬめり）に「行ってしまう」
+    for (const [a, b] of SENSE_OVERLAP_PAIRS) {
+      for (const [target, written] of [[a, b], [b, a]]) {
+        const apart = NOT_FOR_WRITING.includes(`${target}>${written}`);
+        expect((alsoReads(target) ?? []).includes(written), `${target}>${written}`).toBe(!apart);
+      }
+    }
+  });
+
+  it('多義語モードの記述も、出す文（基本例文の先頭）の手当てと、意味が重なる組から、不正解に決めない意味を集める', () => {
+    // 同じ文に同じ答えを書いたら、単語クイズの記述と同じ扱いになる
+    let withContext = 0;
+    for (const w of allWords) {
+      const word = dataParser.getWordByLemma(w.lemma);
+      if (!word) continue;
+      const { kobun: jp, context: ctx } = shownExampleOf(w, word, exampleContexts);
+      if (!jp) continue;
+      const got = alsoReadsOf(w, word.meanings, ctx);
+      const quiz = questionsOf({ targetWords: [w], numQuestions: 1, quizType: 'meaning-writing', examplesOf: () => ({ kobun: [jp], modern: [''] }) });
+      expect(got, w.qid).toEqual(quiz.questions[0].alsoReads);
+      if (ctx?.avoid || ctx?.also) withContext++;
+    }
+    expect(withContext).toBeGreaterThan(100);
+  });
+
+  it('多義語モードの記述: 画面に出す例文の手当てを使って判定し、前後の本文と場面の補足も添える', () => {
+    const wordOf = (qid: string) => {
+      const w = allWords.find((x) => x.qid === qid)!;
+      return { w, word: dataParser.getWordByLemma(w.lemma)! };
+    };
+    const judge = (qid: string, answer: string, contexts: ExampleContextMap = exampleContexts) => {
+      const { w, word } = wordOf(qid);
+      return judgeShownExample(answer, w, word, contexts);
+    };
+    expect(judge('56-2', '慣れる')).toMatchObject({ verdict: 'pending', matchedQid: '56-1' }); // 意味が重なる組
+    expect(judge('84-1', 'ばかばかしい')).toMatchObject({ verdict: 'pending', matchedQid: '84-4' }); // 例文の手当てだけで決まる
+    expect(judge('84-1', 'ばかばかしい', {})).toMatchObject({ verdict: 'other_sense', matchedQid: '84-4' }); // 手当てが読めないとき
+    expect(judge('173-2', 'おやりになる')).toMatchObject({ verdict: 'other_sense', matchedQid: '173-1' }); // 読み違い
+    expect(judge('84-1', '見苦しい').verdict).toBe('correct');
+    const shown = (qid: string) => {
+      const { w, word } = wordOf(qid);
+      return shownExampleOf(w, word, exampleContexts);
+    };
+    expect(shown('232-1').kobun).toContain('ふるさとにいとはしたなくてありければ');
+    expect(shown('232-1').context?.note).toBe('春日の里で、優美な姉妹をのぞき見た場面');
+    expect(shown('171-1').context?.before).toBe('山上憶良臣、宴をまかる歌一首');
+    expect(shown('171-1').context?.after).toBe('それその母も我をまつらむそ');
   });
 
   it('全範囲・50問でも速い（1回 500ms 未満）', () => {
