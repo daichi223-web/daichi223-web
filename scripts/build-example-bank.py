@@ -188,6 +188,15 @@ def main():
         before = len(bylemma[lemma])
         bylemma[lemma] = [e for e in bylemma[lemma] if (lemma, norm_text(e.get("sentence"))) not in deny]
         stats["dict-denied"] += before - len(bylemma[lemma])
+    # どの意味に置くかを人が決めた用例（正本 data/enrich/corpus-sense-overrides.jsonl。書式は build-corpus-examples.py）
+    decided = {}
+    over_path = os.path.join(ROOT, "data", "enrich", "corpus-sense-overrides.jsonl")
+    if os.path.exists(over_path):
+        with open(over_path, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    r = json.loads(line)
+                    decided[(r["lemma"], norm_text(r["sentence"]))] = r["qid"]
     for lemma, exs in bylemma.items():
         if lemma not in senses_by_lemma:
             stats["dict-unknown-lemma"] += 1
@@ -196,12 +205,13 @@ def main():
             jp = e.get("sentence")
             if not jp:
                 continue
+            key = (lemma, norm_text(jp))
             add(lemma, {
                 "jp": jp,
                 "translation": e.get("context") or None,
                 "source": e.get("source_work") or None,
                 "origin": "dict",
-                "senseId": bind_sense(e.get("meaning"), senses_by_lemma[lemma]),
+                "senseId": decided[key] if key in decided else bind_sense(e.get("meaning"), senses_by_lemma[lemma]),
                 "senseLabel": e.get("meaning") or None,
             })
 

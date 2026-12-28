@@ -42,15 +42,42 @@ describe('誤答に出さない意味の入れ替え', () => {
 describe('public/example-context.json（生成物）', () => {
   const p = path.resolve(__dirname, '../../public/example-context.json');
   const exists = fs.existsSync(p);
-  it.runIf(exists)('すべてのキーが単語データの qid と例文に当たる', () => {
-    const map = JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, { avoid?: string[] }>;
+  const corpus = JSON.parse(
+    fs.readFileSync(path.resolve(__dirname, '../../public/corpus-examples.json'), 'utf8')
+  ) as Record<string, { jp: string }[]>;
+  it.runIf(exists)('すべてのキーが単語データの qid と、基本例文か実戦例文に当たる', () => {
+    const map = JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, { avoid?: string[]; also?: string[] }>;
     const byQid = new Map((slim as Array<{ qid: string; examples?: { jp: string }[] }>).map((w) => [String(w.qid), w]));
     for (const key of Object.keys(map)) {
       const [qid, jp] = key.split('|');
       const w = byQid.get(qid);
       expect(w, key).toBeTruthy();
-      expect((w!.examples ?? []).some((e) => normExampleText(e.jp) === jp), key).toBe(true);
-      for (const q of map[key].avoid ?? []) expect(byQid.has(q), `${key} avoid ${q}`).toBe(true);
+      const examples = [...(w!.examples ?? []), ...(corpus[qid] ?? [])];
+      expect(examples.some((e) => normExampleText(e.jp) === jp), key).toBe(true);
+      const { avoid = [], also = [] } = map[key];
+      for (const q of [...avoid, ...also]) expect(byQid.has(q), `${key} ${q}`).toBe(true);
+      expect(also.filter((q) => avoid.includes(q)), key).toEqual([]);
     }
+  });
+
+  it.runIf(exists)('基本例文と実戦例文に同じ文（句読点・かぎの違いだけ）があれば、設定も同じ', () => {
+    const map = JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, unknown>;
+    const sentenceOnly = (jp: string) => normExampleText(jp).replace(/[\p{P}\p{S}\s]/gu, '');
+    const bad: string[] = [];
+    let same = 0;
+    for (const w of slim as Array<{ qid: string; examples?: { jp: string }[] }>) {
+      const seen = new Map<string, unknown>();
+      for (const { jp } of [...(w.examples ?? []), ...(corpus[String(w.qid)] ?? [])]) {
+        const key = sentenceOnly(jp);
+        const ctx = lookupExampleContext(map as Parameters<typeof lookupExampleContext>[0], String(w.qid), jp);
+        if (seen.has(key)) {
+          same++;
+          if (JSON.stringify(seen.get(key)) !== JSON.stringify(ctx)) bad.push(`${w.qid} ${jp}`);
+        }
+        seen.set(key, ctx);
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(same).toBeGreaterThan(100);
   });
 });

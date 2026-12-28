@@ -196,7 +196,7 @@ describe('実戦例文の mark: 全件', () => {
 
   it('mark はすべて例文の内側にあり、重ならず、そのまま印になる', () => {
     // 2026-10-06: 追加98件。2026-10-25: 教材由来の例文にも手の表と照合で位置を付けた（+667件）
-    expect(marked.length).toBe(760); // 2026-11-06: 355-2「なよ竹のかぐや姫といふ」を本文と合わない用例として外した（data/enrich/example-denylist.jsonl）。同日 347-1 の sense を〔 最後に 〕にして「つひに」の割り当てが −1＋2、増えた2文（出典を確かめられない）は除外表へ（−2）。346-1 の sense を〔 たった 〕にして〈ちょうど〉の2文が外れた（−2）。2026-12-27: 11-1〔 満足する 〕に付いていた打消の3文（あかなくに・飽かざりし・あかず）を外し、11-2 に2文を足した（−1）
+    expect(marked.length).toBe(663); // 2026-11-06: 355-2「なよ竹のかぐや姫といふ」を本文と合わない用例として外した（data/enrich/example-denylist.jsonl）。同日 347-1 の sense を〔 最後に 〕にして「つひに」の割り当てが −1＋2、増えた2文（出典を確かめられない）は除外表へ（−2）。346-1 の sense を〔 たった 〕にして〈ちょうど〉の2文が外れた（−2）。2026-12-27: 11-1〔 満足する 〕に付いていた打消の3文（あかなくに・飽かざりし・あかず）を外し、11-2 に2文を足した（−1）。同日、全件を確かめ、別の意味・別の語の文、本文に無い文、同じ文の重なりを外した（−97）
     for (const r of marked) {
       const w = byQid(r.qid);
       const res = resolveTargetSpans(r.jp, w, r.mark);
@@ -221,10 +221,10 @@ describe('実戦例文の mark: 全件', () => {
     expect(cut(a.jp, resolveTargetSpans(a.jp, byQid('7-1'), a.mark).spans)).toEqual(['見ゆ']);
     const b = find('34-1', 'つひに本意のごとく');
     expect(cut(b.jp, resolveTargetSpans(b.jp, byQid('34-1'), b.mark).spans)).toEqual(['本意']);
-    // 「いと」＋「もの悲し」。照合だけだと「いとも」に付いていた
-    const c = find('338-1', 'つれづれといともの悲しくて');
-    expect(c.mark).toEqual([]);
-    expect(resolveTargetSpans(c.jp, byQid('338-1'), c.mark)).toEqual({ spans: [], source: 'none' });
+    // 「いと」＋「もの悲し」で、「いとも」の例文ではないので出題しない。印なしの指定なら、照合もしない
+    const c = 'つれづれといともの悲しくておはしましければ（伊勢物語）';
+    expect(corpus['338-1'].map((x) => x.jp)).not.toContain(c);
+    expect(resolveTargetSpans(c, byQid('338-1'), [])).toEqual({ spans: [], source: 'none' });
   });
 });
 

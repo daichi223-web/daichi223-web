@@ -4,7 +4,8 @@
 
 examples-by-lemma.json（教材由来の実例文）を kobun_q の各 qid（lemma×sense）に
 **意味テキストの照合**で割り当てる。番号(meaning_idx/sub)は語によって意味の
-並び順が food い違うため使わない（「おどろく」で実際に逆転を確認済み）。
+並び順が食い違うため使わない（「おどろく」で実際に逆転を確認済み）。
+見出しの照合では正しく決まらない用例は、data/enrich/corpus-sense-overrides.jsonl で qid か「出題しない」を決める。
 さらに data/enrich/corpus-additions.jsonl の人が選んだ例文（qid 明示）を足す（4回目）。
 
 出力: public/corpus-examples.json  { qid: [{jp, translation, mark?}] }
@@ -36,6 +37,24 @@ if os.path.exists("data/enrich/example-denylist.jsonl"):
             _r = json.loads(_l)
             _DENY.add((_r["lemma"], _deny_key(_r["sentence"])))
 ebl = {lm: [e for e in exs if (lm, _deny_key(e.get("sentence"))) not in _DENY] for lm, exs in ebl.items()}
+# どの意味の例文にするかを、本文を読んで人が決めた用例（2026-12-27〜）。見出しの照合より先に見る。
+# 1行 = {lemma, sentence, quiz, qid, reason}
+#   quiz: true  … qid の例文として出題する
+#   quiz: false … 出題しない（qid は単語カードで置く意味。null は、どの意味にも置かない）。
+#                 文だけでは意味が決まらない、当てはまる意味が単語帳に無い、など
+# 単語カード用の build-example-bank.py も同じ表を読む。正本 data/enrich/corpus-sense-overrides.jsonl
+OVERRIDES_FILE = "data/enrich/corpus-sense-overrides.jsonl"
+OVERRIDES = {}
+if os.path.exists(OVERRIDES_FILE):
+    for _l in open(OVERRIDES_FILE, encoding="utf-8"):
+        if _l.strip():
+            _r = json.loads(_l)
+            _k = (_r["lemma"], _deny_key(_r["sentence"]))
+            if _k in OVERRIDES or _k in _DENY:
+                raise SystemExit(f"{OVERRIDES_FILE}: 同じ文が2行あるか、使わない用例の表にもある {_k}")
+            if _r["quiz"] and not _r["qid"]:
+                raise SystemExit(f"{OVERRIDES_FILE}: 出題する行に qid が無い {_k}")
+            OVERRIDES[_k] = _r
 qs = [json.loads(l) for l in open("public/kobun_q.jsonl.txt", encoding="utf-8") if l.strip()]
 
 def core(s):
@@ -69,11 +88,26 @@ def match(sense, meaning):
     cands = [c] + ([c[:-1]] if len(c) >= 3 else [])  # 活用語尾のゆれ（気づい/気づく）を吸収
     return any(x and x in meaning for x in cands)
 
-# 1回目: 意味テキストの照合で各 qid に割り当てる
+def belongs(q, e):
+    """用例 e を qid の例文にするか。人が決めた表にあればそれに従い、無ければ見出しと意味の照合で決める。"""
+    o = OVERRIDES.get((q["lemma"], _deny_key(e.get("sentence"))))
+    if o is not None:
+        return bool(o["quiz"]) and o["qid"] == q["qid"]
+    return match(q["sense"], e.get("meaning", ""))
+
+# 表の行が、どれも実際の用例に当たること（使われない行を残さない）と、qid が同じ語のものであることを確かめる
+_seen = {(lm, _deny_key(e.get("sentence"))) for lm, exs in ebl.items() for e in exs}
+for _k, _o in OVERRIDES.items():
+    if _k not in _seen:
+        raise SystemExit(f"{OVERRIDES_FILE}: 用例の一覧に無い文 {_k}")
+    if _o["qid"] and not any(q["qid"] == _o["qid"] and q["lemma"] == _o["lemma"] for q in qs):
+        raise SystemExit(f"{OVERRIDES_FILE}: qid {_o['qid']} が {_o['lemma']} の意味でない")
+
+# 1回目: 意味テキストの照合で各 qid に割り当てる（人が決めた表が先）
 assigned = {}   # qid -> rows
 owners = {}     # (lemma, jp) -> その文が当てはまった qid の集合
 for q in qs:
-    ents = [e for e in ebl.get(q["lemma"], []) if match(q["sense"], e.get("meaning", ""))]
+    ents = [e for e in ebl.get(q["lemma"], []) if belongs(q, e)]
     rows = []
     for e in ents:
         sent = (e.get("sentence") or "").strip()
