@@ -1,8 +1,8 @@
 # 清涼殿・東三条殿を歩く（先生だけ。2026-12-30）
 
-ユーザー指示「直接リンクは張らないで、教員だけが見られるところに内裏、東三条院を歩くをプッシュして」。
+ユーザー指示「直接リンクは張らないで、教員だけが見られるところに内裏、東三条院を歩くをプッシュして」。同じ日に「管理画面にリンクを入れたい」。
 
-- 画面：`/teacher/aruku`（一覧）・`/teacher/aruku/seiryoden`・`/teacher/aruku/higashisanjo`。**どの画面からもリンクしない**（`src/tests/aruku.test.ts` が見張る）。教員ログインが無ければログインの欄を出す
+- 画面：`/teacher/aruku`（一覧）・`/teacher/aruku/seiryoden`・`/teacher/aruku/higashisanjo`。**リンクは管理画面（`/teacher`）の上の段にだけ置く。生徒の画面には置かない**（`src/tests/aruku.test.ts` が見張る）。教員ログインが無ければログインの欄を出す
 - 中身：1つの HTML を、API（`/api/teacher?action=aruku`）が先生のログインを確かめてから 3MB ずつ返し、画面が iframe に入れる。全校の人と、招待された学校の先生の両方が見られる
 - **このリポジトリは公開なので、HTML そのものはコミットしない**。`aruku/*.bin`（暗号化したもの）だけを置く。包むのは公開鍵 `aruku/public-key.txt` だけでできる。ひらく鍵は Vercel の環境変数 `ARUKU_KEY` にだけある（控えは無い。なくしたら作り直して、2つとも入れ直す）
 - もとのプログラムと、組み立て方は、非公開のリポジトリ `daichi223-web/heian-aruku`

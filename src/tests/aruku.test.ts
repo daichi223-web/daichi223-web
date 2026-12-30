@@ -1,4 +1,4 @@
-// 「清涼殿・東三条殿を歩く」（docs/aruku.md）。先生だけに返すこと・暗号化して置くこと・どこからもリンクしないこと。
+// 「清涼殿・東三条殿を歩く」（docs/aruku.md）。先生だけに返すこと・暗号化して置くこと・管理画面のほかからリンクしないこと。
 import { generateKeyPairSync } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -117,7 +117,7 @@ describe('暗号化して置く', () => {
     expect(readFileSync(path.join(root, 'aruku/public-key.txt'), 'utf8')).toMatch(/^-----BEGIN PUBLIC KEY-----/);
   });
 
-  it('どの画面からもリンクしない（経路と、その画面の中だけ）', () => {
+  it('リンクは管理画面にだけ置く（ほかは、経路と、その画面の中だけ）', () => {
     const hit: string[] = [];
     const miru = (d: string) => {
       for (const n of readdirSync(d)) {
@@ -127,6 +127,6 @@ describe('暗号化して置く', () => {
       }
     };
     miru(path.join(root, 'src'));
-    expect(hit.sort()).toEqual(['src/lib/aruku.ts', 'src/main.tsx', 'src/pages/ArukuPage.tsx', 'src/tests/aruku.test.ts']);
+    expect(hit.sort()).toEqual(['src/lib/aruku.ts', 'src/main.tsx', 'src/pages/ArukuPage.tsx', 'src/pages/Teacher.tsx', 'src/tests/aruku.test.ts']);
   });
 });

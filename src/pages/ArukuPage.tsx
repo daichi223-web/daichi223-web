@@ -5,7 +5,7 @@ import { ArukuDenied, arukuIchiran, arukuYomu, type ArukuItem, type SenseiHeader
 import { fetchStaffStatus, staffHeaders, teacherEntryOf } from '@/lib/staffAccess';
 
 // 先生だけが見られる「清涼殿・東三条殿を歩く」（/teacher/aruku）。設計 = docs/aruku.md
-// どの画面からもリンクしない（2026-12-30 ユーザー指示「直接リンクは張らないで、教員だけが見られるところに」）。
+// リンクは管理画面（/teacher）にだけ置く（2026-12-30 ユーザー指示「管理画面にリンクを入れたい」）。生徒の画面には置かない。
 // 中身は、API が先生のログインを確かめてから返す。ログインが無ければ、教員ログインの欄を出す。
 
 const LoginForm = lazy(() => import('./Teacher').then((m) => ({ default: m.LoginForm })));

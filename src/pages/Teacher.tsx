@@ -181,6 +181,18 @@ const SCHOOL_TABS = [
   ["noble", "段位プレビュー"],
 ] as const;
 
+/** 清涼殿・東三条殿を歩く（docs/aruku.md）への入口。生徒の画面には置かない */
+function ArukuLink() {
+  return (
+    <Link
+      to="/teacher/aruku"
+      className="inline-flex items-center min-h-[44px] px-3 sm:px-4 text-sm sm:text-base font-medium rounded-lg border border-rw-rule bg-rw-paper text-rw-ink hover:border-rw-ink-soft transition no-underline"
+    >
+      清涼殿・東三条殿を歩く
+    </Link>
+  );
+}
+
 /** ほかの学校の先生の管理画面。サーバーも、その学校の分しか返さない・受け付けない（api/_staffAccess.ts） */
 function SchoolTeacher({ cohort }: { cohort: string }) {
   const [tab, setTab] = useState<(typeof SCHOOL_TABS)[number][0]>("usage");
@@ -199,13 +211,14 @@ function SchoolTeacher({ cohort }: { cohort: string }) {
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto">
       <div className="static sm:sticky sm:top-0 bg-white z-10 pb-4">
-        <div className="mb-2">
+        <div className="mb-2 flex flex-wrap gap-2">
           <Link
             to="/"
             className="inline-flex items-center min-h-[44px] px-3 sm:px-4 text-sm sm:text-base font-medium rounded-lg border border-rw-rule bg-rw-paper text-rw-ink hover:border-rw-ink-soft transition no-underline"
           >
             ← 生徒画面へ
           </Link>
+          <ArukuLink />
         </div>
         <h2 className="text-base sm:text-2xl font-bold text-slate-800 mb-3 sm:mb-6">{schoolLabel(cohort)}の管理画面</h2>
         <div className="flex border-b border-slate-200 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
@@ -447,7 +460,7 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
       <div className="static sm:sticky sm:top-0 bg-white z-10 pb-4">
         {/* 生徒画面（学習のホーム）へ戻る道。生徒ホームの「教員管理画面」入口の逆向き。
             教員セッション（cookie / localStorage）は消さないので、戻ってきても再ログイン不要 */}
-        <div className="mb-2">
+        <div className="mb-2 flex flex-wrap gap-2">
           <Link
             to="/"
             className="inline-flex items-center min-h-[44px] px-3 sm:px-4 text-sm sm:text-base font-medium rounded-lg border border-rw-rule bg-rw-paper text-rw-ink hover:border-rw-ink-soft transition no-underline"
@@ -456,6 +469,7 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
           >
             ← 生徒画面へ
           </Link>
+          <ArukuLink />
         </div>
         <div className="flex items-center justify-between gap-2 mb-3 sm:mb-6">
           <h2 className="text-base sm:text-2xl font-bold text-slate-800 shrink-0">教員管理画面</h2>
