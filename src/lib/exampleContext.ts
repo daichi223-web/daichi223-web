@@ -37,6 +37,12 @@ export function exampleContextKey(qid: string, jp: string | undefined): string {
   return `${qid}|${normExampleText(jp)}`;
 }
 
+/** 例文の長さの段。長い文はスマホの幅でだけ字を下げる（大きさは index.css の .quiz-reibun）。添えた前後の本文も数える */
+export function reibunLengthClass(text: string | undefined, context?: Pick<ExampleContext, 'before' | 'after'>): string {
+  const n = [text, context?.before, context?.after].join('').length;
+  return n >= 75 ? 'is-xlong' : n >= 60 ? 'is-long' : '';
+}
+
 export function lookupExampleContext(
   map: ExampleContextMap | null | undefined,
   qid: string,

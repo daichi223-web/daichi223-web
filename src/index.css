@@ -233,6 +233,14 @@ body {
 .quiz-big .quiz-reibun { font-size: 23px; }
 .quiz-reibun-chat { font-size: 1.0625rem; line-height: 1.75; font-weight: 500; }
 .quiz-big .quiz-reibun-chat { font-size: 20px; }
+/* 長い例文（60字以上・75字以上。lib/exampleContext の reibunLengthClass）は、スマホの幅でだけ字を下げ、選択肢が下へ押し出されないようにする
+   （2026-12-30 ユーザー指摘「例文が長すぎて表示が崩れる」）。広い画面は行数が増えないのでそのまま */
+@media (max-width: 639px) {
+  .quiz-big .quiz-reibun.is-long { font-size: 20px; line-height: 1.65; }
+  .quiz-big .quiz-reibun.is-xlong { font-size: 18px; line-height: 1.6; }
+  .quiz-big .quiz-reibun-chat.is-long { font-size: 18px; line-height: 1.65; }
+  .quiz-big .quiz-reibun-chat.is-xlong { font-size: 17px; line-height: 1.6; }
+}
 /* 意味を決める手がかり（答えたあとだけ付く） */
 .quiz-cue {
   color: var(--rw-cue);

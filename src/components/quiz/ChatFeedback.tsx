@@ -4,7 +4,7 @@ import type { ChatBubble, ChatVerdict, SenseMapItem } from '../../lib/quiz/chatT
 import { expressionForVerdict, type TeacherExpression, type TeacherMeta } from '../../lib/teachers';
 import type { PortraitTone } from '../../lib/portraitTone';
 import { FaceAvatar } from '../noble/FaceAvatar';
-import type { ExampleContext } from '../../lib/exampleContext';
+import { reibunLengthClass, type ExampleContext } from '../../lib/exampleContext';
 import { CueLegend } from './MarkedSentence';
 import { SentenceInContext } from './SentenceInContext';
 import { SenseAnswerGuide } from './SenseAnswerGuide';
@@ -166,7 +166,7 @@ function BubbleBody({
         <div>
           <p>{bubble.lead}</p>
           {bubble.kobun && (
-            <p className="mt-0.5 font-serif quiz-reibun-chat">
+            <p className={`mt-0.5 font-serif quiz-reibun-chat ${reibunLengthClass(bubble.kobun, exampleContext)}`}>
               <SentenceInContext text={bubble.kobun} word={word} spans={exampleMark} context={exampleContext} cues={exampleCue} />
               {!!exampleCue?.length && <CueLegend />}
             </p>

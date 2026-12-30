@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback, useMemo } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { returnLabels, safeReturnPath } from '@/lib/returnTo';
 import { dataParser } from './utils/dataParser';
@@ -528,6 +528,14 @@ function App() {
   useEffect(() => {
     markQuestionShown();
   }, [currentQuestionIndex, currentQuizData, polysemyState.currentWordIndex, polysemyState.currentExampleIndex]);
+
+  // 次の問題へ進んだら、問題のカードの上端を右上の固定ボタンの下（scroll-mt-16）にそろえる。
+  // 答え合わせが消えてページが短くなると画面が下端に寄り、見出し語と例文の1行目がボタンに隠れていた（2026-12-30 ユーザー指摘）。
+  // 描く前にそろえて、ずれた画面を見せない。始めたばかりの1問目では動かさない
+  useLayoutEffect(() => {
+    if (currentQuestionIndex + polysemyState.currentWordIndex + polysemyState.currentExampleIndex === 0) return;
+    quizCardRef.current?.scrollIntoView({ block: 'start' });
+  }, [currentQuestionIndex, polysemyState.currentWordIndex, polysemyState.currentExampleIndex]);
 
 
   useEffect(() => {
@@ -1950,7 +1958,7 @@ function App() {
             </div>
 
             {/* 前の問題の解説に戻る（2026-12-08 生徒の要望。解説を読み終わる前に進んでしまったとき用）。
-                進んだ直後はカードの上端が画面の外にあるので、上ではなく選択肢の下（進み具合のすぐ上）に置く */}
+                問いの邪魔にならないよう、選択肢の下（進み具合のすぐ上）に置く */}
             {currentMode === 'word' && !reviewPanel && reviewLog.length > 0 && (
               <div className="mt-3">
                 <button

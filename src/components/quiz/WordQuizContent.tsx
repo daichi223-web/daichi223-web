@@ -19,7 +19,7 @@ import {
   stripSenseBrackets, writingPrompt,
 } from './writingVerdict';
 import { resolveTargetSpans, type Span } from '../../lib/targetMark';
-import type { ExampleContext } from '../../lib/exampleContext';
+import { reibunLengthClass, type ExampleContext } from '../../lib/exampleContext';
 import { noteAnswer } from '../../lib/answerStreak';
 import { noteWordAnswerForTamawari } from '../../lib/tamawari';
 import { TamawariGift } from '../tamawari/TamawariGift';
@@ -397,7 +397,7 @@ export function WordQuizContent({
           // 空欄補充 (学校テスト形式): Excel 原本の手作業空欄 + 訳がヒント
           <div>
             <div className="bg-rw-paper border-2 border-rw-ink rounded-2xl p-5 mb-3">
-              <div className="font-serif text-rw-ink quiz-reibun">
+              <div className={`font-serif text-rw-ink quiz-reibun ${reibunLengthClass(question.jpBlank)}`}>
                 {renderBlankSentence(question.jpBlank || '')}
               </div>
             </div>
@@ -412,9 +412,9 @@ export function WordQuizContent({
           // sentence-meaning: 古文を paper card で表示して、問われている語に印を付ける
           // 例文1文で意味が決まらないときは、前後の本文を薄く添え、補足を下に出す（例文そのものは変えない。2026-11-05）
           <div className="bg-rw-paper border-2 border-rw-ink rounded-2xl p-5">
-            <div className="font-serif text-rw-ink quiz-reibun">
+            <div className={`font-serif text-rw-ink quiz-reibun ${reibunLengthClass(sentenceText, question.exampleContext)}`}>
               <SentenceInContext
-                text={question.exampleKobun || question.correct.examples?.[0]?.jp || 'データなし'}
+                text={sentenceText || 'データなし'}
                 word={question.correct}
                 spans={question.exampleMark}
                 context={question.exampleContext}

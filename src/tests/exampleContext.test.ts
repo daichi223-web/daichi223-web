@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { exampleContextKey, lookupExampleContext, normExampleText } from '../lib/exampleContext';
+import { exampleContextKey, lookupExampleContext, normExampleText, reibunLengthClass } from '../lib/exampleContext';
 import { cueSpansOf, resolveTargetSpans } from '../lib/targetMark';
 import type { Word } from '../types';
 import { repairDistractors } from '../lib/senseEquivalence';
@@ -95,5 +95,16 @@ describe('public/example-context.json（生成物）', () => {
     }
     expect(bad).toEqual([]);
     expect(same).toBeGreaterThan(100);
+  });
+});
+
+describe('長い例文の字の大きさの段', () => {
+  it('60字・75字を境に段を下げ、添えた前後の本文も数える', () => {
+    expect(reibunLengthClass(undefined)).toBe('');
+    expect(reibunLengthClass('あ'.repeat(59))).toBe('');
+    expect(reibunLengthClass('あ'.repeat(74))).toBe('is-long');
+    expect(reibunLengthClass('あ'.repeat(60))).toBe('is-long');
+    expect(reibunLengthClass('あ'.repeat(75))).toBe('is-xlong');
+    expect(reibunLengthClass('あ'.repeat(30), { before: 'い'.repeat(30) })).toBe('is-long');
   });
 });

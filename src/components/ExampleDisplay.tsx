@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Word } from '../types';
-import type { ExampleContext } from '../lib/exampleContext';
+import { reibunLengthClass, type ExampleContext } from '../lib/exampleContext';
 import { ContextNote, SentenceInContext } from './quiz/SentenceInContext';
 import { CueLegend } from './quiz/MarkedSentence';
 import type { Span } from '../lib/targetMark';
@@ -52,7 +52,7 @@ const ExampleDisplay: React.FC<ExampleDisplayProps> = ({
   }
 
   const frameClass = card ? 'bg-rw-paper border-2 border-rw-ink rounded-2xl p-5' : 'border-t p-2';
-  const kobunClass = 'font-serif text-rw-ink quiz-reibun';
+  const kobunClass = `font-serif text-rw-ink quiz-reibun ${reibunLengthClass(exampleKobun, target && context)}`;
   const shownCues = phase === 'answer' ? cues : undefined;
 
   return (
