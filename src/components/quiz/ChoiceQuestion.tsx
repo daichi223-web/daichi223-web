@@ -1,5 +1,5 @@
 /**
- * 問いと4択を、単語クイズ（WordQuizContent の「この語の意味を選ぼう」）と同じ見せ方で描く部品
+ * 問いと4択を、単語クイズ（WordQuizContent の「単語の意味を選ぶ」）と同じ見せ方で描く部品
  * （2026-12-16 ユーザー指示「問題の出し方を単語に合わせて」「まだ表示の仕方が違う。単語に合わせて」）。
  * 並び：指示文 → 大きな見出し → 線 → 例文（枠なし・問われている語に印） → A〜D の札つきの選択肢 → 進み具合の棒。
  * 使う所 = 文法道場のドリル（DrillSession）・助動詞の意味のカード（AuxCardSession）・表現のクイズ（DrillSession）。
@@ -8,11 +8,10 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Word } from '@/types';
 import type { DrillFace } from '@/lib/quiz/drillFace';
-import { MarkedSentence } from './MarkedSentence';
+import { CueLegend, MarkedSentence } from './MarkedSentence';
 import { answerTone } from './writingVerdict';
 
 const LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
-const CUE = 'font-bold text-rw-accent underline decoration-2 underline-offset-4';
 
 /** 見出しの大きさ（単語の見出し語と同じ 3xl。長いものは1〜2行に収まるように下げる） */
 function headSize(heads: readonly string[]): string {
@@ -56,7 +55,7 @@ export function QuestionHead({ face, children }: { face: DrillFace; children?: R
 export function ExampleBlock({ children }: { children: ReactNode }) {
   return (
     <div className="border-t p-2">
-      <div className="font-serif text-base text-rw-ink leading-relaxed">{children}</div>
+      <div className="font-serif text-rw-ink quiz-reibun">{children}</div>
     </div>
   );
 }
@@ -68,12 +67,10 @@ export function DrillContext({ text, word, answered }: { text: string; word: Wor
       {text.split(/(【[^】]*】|《[^》]*》)/).map((part, i) => {
         const inner = part.slice(1, -1);
         if (part.startsWith('【')) return <MarkedSentence key={i} text={inner} word={word} spans={[[0, inner.length]]} />;
-        if (part.startsWith('《')) return <span key={i} className={answered ? CUE : undefined}>{inner}</span>;
+        if (part.startsWith('《')) return <span key={i} className={answered ? 'quiz-cue' : undefined}>{inner}</span>;
         return <span key={i}>{part}</span>;
       })}
-      {answered && text.includes('《') && (
-        <span className="block mt-1 font-sans text-[11px] text-rw-ink-soft"><span className={CUE}>下線</span>＝意味を決める手がかり</span>
-      )}
+      {answered && text.includes('《') && <CueLegend />}
     </>
   );
 }

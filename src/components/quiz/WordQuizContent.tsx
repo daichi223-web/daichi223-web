@@ -52,6 +52,7 @@ interface QuizQuestion {
   jpBlank?: string; // blank-fill: 〔　　　〕入りの例文
   exampleMark?: Span[]; // exampleKobun に付いてきた対象語の位置（実戦例文の mark）
   exampleContext?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（lib/exampleContext）
+  exampleCue?: string[]; // 例文の中の、意味を決める手がかりの語句（答えたあとだけ色を付ける）
   optionLabels?: Record<string, string>; // 例文の訳の活用に合わせた選択肢の文字（qid → 文字）
   retry?: boolean; // セッションの最後の「もう一度」（間違えた語の再出題。記録は進めない）
 }
@@ -229,6 +230,7 @@ export function WordQuizContent({
           target={question.correct}
           targetSpans={question.exampleMark}
           context={question.exampleContext}
+          cues={question.exampleCue}
         />
 
         <div className="bg-rw-paper p-4 rounded-2xl border-2 border-rw-ink mb-2">
@@ -351,19 +353,12 @@ export function WordQuizContent({
     );
   };
 
-  // 形式ごとの問いの1行（おまかせで問題ごとに形式が変わっても、何を答えるかが分かるように）
+  // 問いの1行。見出し語・印・空欄と選択肢を見れば何を答えるか分かるので、ふだんは出さない（2026-12-30 ユーザー指示）。
+  // 例文に印を付けられないときだけ、どの語を問うているかを書く
   const sentenceText = question.exampleKobun || question.correct.examples?.[0]?.jp || '';
   const isMarked = !!sentenceText && resolveTargetSpans(sentenceText, question.correct, question.exampleMark).spans.length > 0;
   const instruction =
-    quizType === 'word-meaning'
-      ? 'この語の意味を選ぼう'
-      : quizType === 'word-reverse'
-      ? 'この意味の語を選ぼう'
-      : quizType === 'blank-fill'
-      ? '空欄に入る語を選ぼう'
-      : isMarked
-      ? '印のついた語の、この文での意味を選ぼう'
-      : `「${question.correct.lemma}」の、この文での意味を選ぼう`;
+    quizType === 'sentence-meaning' && !isMarked ? `「${question.correct.lemma}」の、この文での意味を選ぼう` : null;
   // 回答前の訳は 〔 〕 の中身を伏せて出す。〔 〕 の無い訳は答えの語が見えるので、回答前は出さない
   const canHintModern = hasAnswerBlank(question.exampleModern);
 
@@ -379,7 +374,7 @@ export function WordQuizContent({
       )}
       {/* 「📕 教材の実戦例文 — 単語Lv3」の札は出さない（2026-11-16 ユーザー指示「ここは要らない」）。例文の差し替えそのものは今までどおり */}
       {headwordNo(!answersLemma || answeredCorrectly !== null)}
-      <p className="text-xs font-black text-rw-ink tracking-wider mb-2 text-center">{instruction}</p>
+      {instruction && <p className="text-xs font-black text-rw-ink tracking-wider mb-2 text-center">{instruction}</p>}
       <div className="mb-3">
         {quizType === 'word-meaning' ? (
           <div className="text-center">
@@ -402,7 +397,7 @@ export function WordQuizContent({
           // 空欄補充 (学校テスト形式): Excel 原本の手作業空欄 + 訳がヒント
           <div>
             <div className="bg-rw-paper border-2 border-rw-ink rounded-2xl p-5 mb-3">
-              <div className="font-serif text-lg text-rw-ink leading-loose font-medium">
+              <div className="font-serif text-rw-ink quiz-reibun">
                 {renderBlankSentence(question.jpBlank || '')}
               </div>
             </div>
@@ -417,7 +412,7 @@ export function WordQuizContent({
           // sentence-meaning: 古文を paper card で表示して、問われている語に印を付ける
           // 例文1文で意味が決まらないときは、前後の本文を薄く添え、補足を下に出す（例文そのものは変えない。2026-11-05）
           <div className="bg-rw-paper border-2 border-rw-ink rounded-2xl p-5">
-            <div className="font-serif text-lg text-rw-ink leading-loose font-medium">
+            <div className="font-serif text-rw-ink quiz-reibun">
               <SentenceInContext
                 text={question.exampleKobun || question.correct.examples?.[0]?.jp || 'データなし'}
                 word={question.correct}
@@ -452,6 +447,7 @@ export function WordQuizContent({
                 phase={answeredCorrectly !== null ? 'answer' : 'question'}
                 target={question.correct}
                 targetSpans={question.exampleMark}
+                cues={question.exampleCue}
               />
               {canHintModern && !showModernTranslation && answeredCorrectly === null && (
                 <button
@@ -584,6 +580,7 @@ export function WordQuizContent({
               me={chatMe}
               word={question.correct}
               exampleMark={question.exampleMark}
+              exampleCue={question.exampleCue}
             />
             <TamawariGift ids={review ? [] : gifts} />
             <div className="mt-8 text-center">

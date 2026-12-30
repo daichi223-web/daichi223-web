@@ -4,7 +4,7 @@ import type { ChatBubble, ChatVerdict, SenseMapItem } from '../../lib/quiz/chatT
 import { expressionForVerdict, type TeacherExpression, type TeacherMeta } from '../../lib/teachers';
 import type { PortraitTone } from '../../lib/portraitTone';
 import { FaceAvatar } from '../noble/FaceAvatar';
-import { MarkedSentence } from './MarkedSentence';
+import { CueLegend, MarkedSentence } from './MarkedSentence';
 import { SenseAnswerGuide } from './SenseAnswerGuide';
 import { softTone } from './writingVerdict';
 import { DeciderTypeTag } from '../kobun/DeciderTypeTag';
@@ -30,6 +30,8 @@ export interface ChatFeedbackProps {
   word: Word;
   /** MarkedSentence 用（question.exampleMark） */
   exampleMark?: [number, number][];
+  /** 例文の中の、意味を決める手がかりの語句（question.exampleCue） */
+  exampleCue?: readonly string[];
   /** selfJudge の ○× */
   onSelfJudge?: (ok: boolean) => void;
 }
@@ -101,11 +103,13 @@ function BubbleBody({
   bubble,
   word,
   exampleMark,
+  exampleCue,
   onSelfJudge,
 }: {
   bubble: ChatBubble;
   word: Word;
   exampleMark?: [number, number][];
+  exampleCue?: readonly string[];
   onSelfJudge?: (ok: boolean) => void;
 }): JSX.Element | null {
   switch (bubble.kind) {
@@ -155,8 +159,9 @@ function BubbleBody({
         <div>
           <p>{bubble.lead}</p>
           {bubble.kobun && (
-            <p className="mt-0.5 font-serif text-[14px] leading-loose">
-              <MarkedSentence text={bubble.kobun} word={word} spans={exampleMark} />
+            <p className="mt-0.5 font-serif quiz-reibun-chat">
+              <MarkedSentence text={bubble.kobun} word={word} spans={exampleMark} cues={exampleCue} />
+              {!!exampleCue?.length && <CueLegend />}
             </p>
           )}
           {bubble.modern && (
@@ -261,6 +266,7 @@ export function ChatFeedback({
   me,
   word,
   exampleMark,
+  exampleCue,
   onSelfJudge,
 }: ChatFeedbackProps) {
   // 先生の顔：判定の吹き出しだけ、その判定の表情（正解＝うれしい・不正解＝はげまし）。
@@ -316,7 +322,7 @@ export function ChatFeedback({
                     {isMe ? `${me.rankLabel} ・ あなた` : teacher.name}
                   </p>
                   <div className={isMe ? ME_BUBBLE : teacherBubbleClass(bubble.kind)}>
-                    <BubbleBody bubble={bubble} word={word} exampleMark={exampleMark} onSelfJudge={onSelfJudge} />
+                    <BubbleBody bubble={bubble} word={word} exampleMark={exampleMark} exampleCue={exampleCue} onSelfJudge={onSelfJudge} />
                   </div>
                 </div>
                 {isMe && (

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { findInflectedSpan, resolveTargetSpans, splitBySpans, NO_MATCH_QIDS, type Span } from '../lib/targetMark';
+import { cueSpansOf, findInflectedSpan, resolveTargetSpans, splitBySpans, NO_MATCH_QIDS, type Span } from '../lib/targetMark';
 import type { Word } from '../types';
 import slimJson from '../data/kobunQ.v2.slim.json';
 import corpusJson from '../../public/corpus-examples.json';
@@ -286,5 +286,17 @@ describe('findInflectedSpan: 全件の回帰検査', () => {
         expect(parts.map((p) => p.text).join('')).toBe(e.jp);
       }
     }
+  });
+});
+
+describe('cueSpansOf（意味を決める手がかり）', () => {
+  const jp = '風の音にぞおどろかれぬる';
+  it('例文のとおりの語句の位置を、前から順に返す', () => {
+    expect(cueSpansOf(jp, ['ぬる', '風の音に'], [[5, 4]])).toEqual([[0, 4], [10, 2]]);
+  });
+  it('文に無いもの・問われている語に重なるもの・手がかり同士で重なるものは付けない', () => {
+    expect(cueSpansOf(jp, ['夢', 'ぞおど', ''], [[5, 4]])).toEqual([]);
+    expect(cueSpansOf(jp, ['風の音', '音に'], [])).toEqual([[0, 3]]);
+    expect(cueSpansOf(jp, undefined, [])).toEqual([]);
   });
 });

@@ -3,6 +3,8 @@
  * 例文ごとの手当て（誤答に出さない意味・前後の本文・補足）を検査して public/example-context.json を作る。
  *   入力: data/enrich/example-context.jsonl（1例文1行。正本。基本例文と、実戦例文 public/corpus-examples.json の文に付けられる）
  *     {"qid","jp","avoid":[qid],"also":[qid],"before","after","contextSource","note","noteBasis","reason"}
+ *         data/enrich/example-cues.jsonl（1例文1行。正本。答え合わせで色を付ける、意味を決める手がかりの語句）
+ *     {"qid","jp","cue":[例文のとおりの文字],"reason"}　手がかりが文に無い例文は cue を [] にして reason に理由を書く
  *   出力: public/example-context.json（キー = qid|例文の照合キー。手で編集しない）
  *
  * 検査（1つでも NG なら書き出さずに終了コード1）
@@ -12,6 +14,7 @@
  *   - before / after は contextSource（vault（00-inbox・90_作業中を除く）か public/texts-v3 のファイル）に一字一句ある
  *     （ユーザー方針 2026-11-05: 前後の本文は vault と教材本文からだけ取る）
  *   - note は40字以内で、正解の選択肢の言葉を含まない
+ *   - cue は例文に一字一句あり、1か所だけに当たり、問われている語（mark）とも、ほかの cue とも重ならない
  * 照合キーの作り方は src/lib/exampleContext.ts の normExampleText と同じ（src/tests/exampleContext.test.ts で突き合わせ）。
  *
  * 使い方: node scripts/build-example-context.mjs [--check]   （--check は書き出さずに検査だけ）
@@ -23,6 +26,7 @@ import path from 'node:path';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const SRC = path.join(ROOT, 'data', 'enrich', 'example-context.jsonl');
+const CUES = path.join(ROOT, 'data', 'enrich', 'example-cues.jsonl');
 const OUT = path.join(ROOT, 'public', 'example-context.json');
 const SLIM = path.join(ROOT, 'src', 'data', 'kobunQ.v2.slim.json');
 const CORPUS = path.join(ROOT, 'public', 'corpus-examples.json');
@@ -123,6 +127,45 @@ lines.forEach((line, i) => {
   }
 });
 
+// 意味を決める手がかり（cue）。手当てのある例文には足し、無い例文には cue だけの設定を作る
+let cueNone = 0;
+const cueSeen = new Set();
+(fs.existsSync(CUES) ? fs.readFileSync(CUES, 'utf8').split(/\r?\n/) : []).forEach((line, i) => {
+  if (!line.trim()) return;
+  const at = `cues L${i + 1}`;
+  let r;
+  try {
+    r = JSON.parse(line);
+  } catch {
+    errors.push(`${at}: JSON が読めない`);
+    return;
+  }
+  const w = byQid.get(String(r.qid));
+  if (!w) return errors.push(`${at}: qid ${r.qid} が単語データに無い`);
+  const same = examplesOf(w).filter((e) => sentenceOnly(e.jp) === sentenceOnly(r.jp));
+  if (!same.length) return errors.push(`${at}: ${r.qid} の例文に「${r.jp}」が無い`);
+  if (!Array.isArray(r.cue)) return errors.push(`${at}: cue が配列でない`);
+  const seenKey = `${r.qid}|${sentenceOnly(r.jp)}`;
+  if (cueSeen.has(seenKey)) errors.push(`${at}: 同じ例文の行が2つある`);
+  cueSeen.add(seenKey);
+  if (!r.cue.length) {
+    if (!r.reason) errors.push(`${at}: cue が空なのに reason が無い`);
+    cueNone++;
+    return;
+  }
+  for (const e of same) {
+    const taken = (e.mark ?? []).map(([s, l]) => [s, s + l]);
+    for (const c of r.cue) {
+      const s = c ? e.jp.indexOf(c) : -1;
+      if (s < 0) errors.push(`${at}: 「${c}」が例文「${e.jp}」に無い`);
+      else if (e.jp.indexOf(c, s + 1) >= 0) errors.push(`${at}: 「${c}」が例文「${e.jp}」に2か所ある（長くして1か所に決める）`);
+      else if (taken.some(([a, b]) => s < b && a < s + c.length)) errors.push(`${at}: 「${c}」が問われている語か、ほかの cue に重なる（${e.jp}）`);
+      else taken.push([s, s + c.length]);
+    }
+  }
+  for (const k of new Set(same.map((e) => `${r.qid}|${normExampleText(e.jp)}`))) out[k] = { ...out[k], cue: r.cue };
+});
+
 for (const m of warns) console.warn('警告', m);
 if (errors.length) {
   for (const m of errors) console.error('NG', m);
@@ -135,10 +178,11 @@ const counts = Object.values(out).reduce(
     also: c.also + (e.also ? 1 : 0),
     context: c.context + (e.before || e.after ? 1 : 0),
     note: c.note + (e.note ? 1 : 0),
+    cue: c.cue + (e.cue ? 1 : 0),
   }),
-  { avoid: 0, also: 0, context: 0, note: 0 }
+  { avoid: 0, also: 0, context: 0, note: 0, cue: 0 }
 );
-console.log(`OK ${Object.keys(out).length} 例文（誤答に出さない ${counts.avoid}・記述で不正解に決めない ${counts.also}・前後の本文 ${counts.context}・補足 ${counts.note}）`);
+console.log(`OK ${Object.keys(out).length} 例文（誤答に出さない ${counts.avoid}・記述で不正解に決めない ${counts.also}・前後の本文 ${counts.context}・補足 ${counts.note}・手がかり ${counts.cue}／手がかりなし ${cueNone}）`);
 if (!checkOnly) {
   fs.writeFileSync(OUT, JSON.stringify(out, null, 0) + '\n', 'utf8');
   console.log(`書き出し: ${path.relative(ROOT, OUT)}`);

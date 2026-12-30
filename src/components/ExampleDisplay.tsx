@@ -2,6 +2,7 @@ import React from 'react';
 import type { Word } from '../types';
 import type { ExampleContext } from '../lib/exampleContext';
 import { ContextNote, SentenceInContext } from './quiz/SentenceInContext';
+import { CueLegend } from './quiz/MarkedSentence';
 import type { Span } from '../lib/targetMark';
 import { maskTranslation } from './quiz/writingVerdict';
 
@@ -18,6 +19,7 @@ interface ExampleDisplayProps {
   target?: Word; // 渡すと、古文の中の問われている語に印を付ける
   targetSpans?: readonly Span[]; // exampleKobun に付いてきた位置（実戦例文の mark）。あれば最優先
   context?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（target と一緒に渡す）
+  cues?: readonly string[]; // 意味を決める手がかりの語句。回答後（phase=answer）だけ色を付ける
 }
 
 // 訳の文字色。rw-ink-soft だけだと地の色（rw-bg・primary-soft）の上で比 4.5 を切るので、ink を半分混ぜる
@@ -35,7 +37,8 @@ const ExampleDisplay: React.FC<ExampleDisplayProps> = ({
   className = '',
   target,
   targetSpans,
-  context
+  context,
+  cues
 }) => {
   // forceShowModern=true なら常に表示、そうでなければ phase === 'answer' の時のみ表示
   const shouldShowModern = showModern && exampleModern && (forceShowModern || phase === 'answer');
@@ -49,9 +52,8 @@ const ExampleDisplay: React.FC<ExampleDisplayProps> = ({
   }
 
   const frameClass = card ? 'bg-rw-paper border-2 border-rw-ink rounded-2xl p-5' : 'border-t p-2';
-  const kobunClass = card
-    ? 'font-serif text-lg text-rw-ink leading-loose font-medium'
-    : 'font-serif text-base text-rw-ink leading-relaxed';
+  const kobunClass = 'font-serif text-rw-ink quiz-reibun';
+  const shownCues = phase === 'answer' ? cues : undefined;
 
   return (
     <div className={`${frameClass} ${className}`}>
@@ -59,7 +61,8 @@ const ExampleDisplay: React.FC<ExampleDisplayProps> = ({
       {kobunVisible && (
         <div className={modernVisible ? (card ? 'mb-3' : 'mb-1') : ''}>
           <div className={kobunClass}>
-            {target ? <SentenceInContext text={exampleKobun} word={target} spans={targetSpans} context={context} /> : exampleKobun}
+            {target ? <SentenceInContext text={exampleKobun} word={target} spans={targetSpans} context={context} cues={shownCues} /> : exampleKobun}
+            {!!target && !!shownCues?.length && <CueLegend />}
           </div>
           <ContextNote context={context} />
         </div>

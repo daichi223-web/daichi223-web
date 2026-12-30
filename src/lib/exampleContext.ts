@@ -7,6 +7,8 @@
  *   also   … 4択では誤答に出すが、記述で書いたら不正解に決めない意味（見分ける手がかりは文にあり、その意味で訳しても文が通る。2026-12-27）
  *   before / after … 例文の前後の本文。vault の教材本文か public/texts-v3 にあるものだけ（生成時に一字一句照合）
  *   note   … 場面の補足（答えの語・訳は書かない）
+ *   cue    … 例文の中で、その意味に決まる手がかりになる語句（例文のとおりの文字。答えたあとだけ色を付ける。2026-12-30）。
+ *            正本は別のファイル = data/enrich/example-cues.jsonl
  *
  * 純粋関数。DOM・fetch に触れない。
  */
@@ -17,6 +19,7 @@ export type ExampleContext = {
   before?: string;
   after?: string;
   note?: string;
+  cue?: string[];
 };
 
 export type ExampleContextMap = Record<string, ExampleContext>;

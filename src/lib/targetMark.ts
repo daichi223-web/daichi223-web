@@ -195,6 +195,22 @@ export function resolveTargetSpans(
   return { spans: [], source: 'none' };
 }
 
+/**
+ * 意味を決める手がかり（lib/exampleContext の cue。例文のとおりの文字）の範囲。
+ * 文に無いもの、問われている語（target）や前の手がかりに重なるものは付けない。
+ */
+export function cueSpansOf(text: string, cues: readonly string[] | undefined, target: readonly Span[]): Span[] {
+  const taken: Span[] = [...target];
+  const out: Span[] = [];
+  for (const cue of cues ?? []) {
+    const at = cue ? text.indexOf(cue) : -1;
+    if (at < 0 || taken.some(([s, l]) => at < s + l && s < at + cue.length)) continue;
+    taken.push([at, cue.length]);
+    out.push([at, cue.length]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+
 /** 範囲で文を切り分ける。範囲外・重なりは捨てる */
 export function splitBySpans(text: string, spans: Span[]): { text: string; marked: boolean }[] {
   const out: { text: string; marked: boolean }[] = [];

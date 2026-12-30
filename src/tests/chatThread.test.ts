@@ -151,16 +151,13 @@ describe('buildThread 4択系（word-meaning / word-reverse / sentence-meaning /
     expect(find(bubbles, 'senses')!.items).toEqual(SIBLINGS);
   });
 
-  it('不正解の例文：word-meaning / word-reverse / blank-fill は古文＋訳、sentence-meaning は訳だけ', () => {
-    for (const quizType of ['word-meaning', 'word-reverse', 'blank-fill'] as WordQuizKind[]) {
+  it('不正解の例文：4択のどの形式も、古文＋訳を出す（手がかりの色を見せるため。2026-12-30）', () => {
+    for (const quizType of CHOICE_TYPES) {
       const ex = find(buildThread(choice({ quizType, isCorrect: false })).bubbles, 'example')!;
       expect(ex.kobun).toBe('いとはづかしき人なり。');
       expect(ex.modern).toBe('たいへん立派な人である。');
       expect(LINES.sei.exampleLead).toContain(ex.lead);
     }
-    const sm = find(buildThread(choice({ quizType: 'sentence-meaning', isCorrect: false })).bubbles, 'example')!;
-    expect(sm.kobun).toBeUndefined();
-    expect(sm.modern).toBe('たいへん立派な人である。');
   });
 
   it('正解でも、不正解と同じ例文と訳を出す', () => {
@@ -180,7 +177,7 @@ describe('buildThread 4択系（word-meaning / word-reverse / sentence-meaning /
     expect(fromWord.kobun).toBe(HAZUKASHI.examples[0].jp);
     expect(fromWord.modern).toBe('たいへん〔 立派だ 〕人である。');
     const none = buildThread(
-      choice({ quizType: 'sentence-meaning', isCorrect: false, exampleKobun: 'いとはづかしき人なり。', exampleModern: undefined })
+      choice({ quizType: 'sentence-meaning', word: { ...HAZUKASHI, examples: [] }, isCorrect: false, exampleKobun: undefined, exampleModern: undefined })
     ).bubbles;
     expect(find(none, 'example')).toBeUndefined();
   });

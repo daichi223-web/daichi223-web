@@ -265,7 +265,8 @@ export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdv
   }
 
   // 7. 例文と訳（4択系。正解でも出す＝2026-12-20 ユーザー要望「正解を出す時に文の訳を」。
-  //    sentence-meaning は本文が上のカードに出ているので訳だけ。記述は上の例文カードが訳を出す）
+  //    例文から意味（sentence-meaning）も古文を出す＝答えると上のカードは画面の外へ送られ、手がかりの色が見えないため（2026-12-30）。
+  //    記述は上の例文カードが訳を出す）
   if (!isWriting) {
     const lead = say('exampleLead', outcome.vars);
     const fallback = word.examples?.[0];
@@ -273,9 +274,7 @@ export function buildThread(input: ThreadInput): { bubbles: ChatBubble[]; canAdv
     // 単語データの訳は先頭に「（訳）」が付いている。吹き出しは「訳：」「→」を自分で付けるので外す（2026-11-04）
     const rawModern = input.exampleModern ?? (input.exampleKobun ? undefined : fallback?.translation);
     const modern = rawModern?.replace(/^\s*[（(]訳[）)]\s*/, '') || undefined;
-    if (quizType === 'sentence-meaning') {
-      if (modern) bubbles.push({ side: 'teacher', kind: 'example', lead, modern });
-    } else if (kobun || modern) {
+    if (kobun || modern) {
       bubbles.push({
         side: 'teacher',
         kind: 'example',

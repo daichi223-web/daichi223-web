@@ -40,6 +40,8 @@
      primary/accent に任せると「若葉」などで ×＝緑・○＝オレンジに入れ替わる（2026-11-04 ユーザー指摘） */
   --rw-ok: #4a9a62;
   --rw-ng: #d0584a;
+  /* 例文の中の、意味を決める手がかりの色。問われている語の印（黄）・正誤（緑・赤）と紛れない青。テーマでは上書きしない */
+  --rw-cue: #2b62a8;
 
   /* 五十音の段の色（src/lib/kobun/dan.ts）。活用表の語尾・「ア段」などの語・段の図で使う。テーマでは上書きしない */
   --dan-a: #c0392b; --dan-a-soft: #fbe3df;
@@ -225,6 +227,23 @@ body {
 .quiz-big .text-3xl { font-size: 35px; }
 /* 行の高さを指定していない文字は、大きくした分だけ行も広げる（折り返したときに詰まらないように） */
 .quiz-big :is(.text-xs, .text-sm, .text-base, .text-lg):not([class*="leading-"]) { line-height: 1.45; }
+/* 問題の例文。例文を読んで答えるので、選択肢より大きく、少し太くする（2026-12-30 ユーザー指示）。
+   例文の大きさは、ここだけで決める。答え合わせの吹き出しの中は幅が狭いので一段下げる */
+.quiz-reibun { font-size: 1.25rem; line-height: 1.75; font-weight: 500; }
+.quiz-big .quiz-reibun { font-size: 23px; }
+.quiz-reibun-chat { font-size: 1.0625rem; line-height: 1.75; font-weight: 500; }
+.quiz-big .quiz-reibun-chat { font-size: 20px; }
+/* 意味を決める手がかり（答えたあとだけ付く） */
+.quiz-cue {
+  color: var(--rw-cue);
+  font-weight: 700;
+  background: color-mix(in srgb, var(--rw-cue) 10%, transparent);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
 /* 選択肢の A〜D の丸札 */
 .quiz-big .w-7.h-7 { width: 2rem; height: 2rem; }
 

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { exampleContextKey, lookupExampleContext, normExampleText } from '../lib/exampleContext';
+import { cueSpansOf, resolveTargetSpans } from '../lib/targetMark';
+import type { Word } from '../types';
 import { repairDistractors } from '../lib/senseEquivalence';
 import slim from '../data/kobunQ.v2.slim.json';
 
@@ -58,6 +60,20 @@ describe('public/example-context.json（生成物）', () => {
       for (const q of [...avoid, ...also]) expect(byQid.has(q), `${key} ${q}`).toBe(true);
       expect(also.filter((q) => avoid.includes(q)), key).toEqual([]);
     }
+  });
+
+  it.runIf(exists)('意味を決める手がかり（cue）は、例文に一字一句あり、問われている語に重ならない', () => {
+    const map = JSON.parse(fs.readFileSync(p, 'utf8')) as Record<string, { cue?: string[] }>;
+    let checked = 0;
+    for (const w of slim as unknown as Word[]) {
+      for (const { jp, mark } of [...w.examples, ...((corpus[w.qid] ?? []) as Word['examples'])]) {
+        const cue = lookupExampleContext(map, w.qid, jp)?.cue;
+        if (!cue) continue;
+        checked++;
+        expect(cueSpansOf(jp, cue, resolveTargetSpans(jp, w, mark).spans), `${w.qid} ${jp}`).toHaveLength(cue.length);
+      }
+    }
+    expect(checked).toBeGreaterThan(50);
   });
 
   it.runIf(exists)('基本例文と実戦例文に同じ文（句読点・かぎの違いだけ）があれば、設定も同じ', () => {
