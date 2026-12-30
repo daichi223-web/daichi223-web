@@ -43,7 +43,7 @@ export interface QuizQuestion {
   resolvedType?: ResolvedWordQuizType; // おまかせ時: この問題の実出題形式
   jpBlank?: string; // blank-fill: 〔　　　〕入りの例文 (Excel原本の手作業空欄)
   exampleMark?: [number, number][]; // 実戦例文に付いてきた対象語の位置（exampleKobun に対する）
-  exampleContext?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（sentence-meaning と meaning-writing で表示）
+  exampleContext?: ExampleContext; // 例文1文で意味が決まらないときの前後の本文・補足（shownContext）
   exampleCue?: string[]; // 例文の中の、意味を決める手がかりの語句（答え合わせで色を付ける。どの形式にも付ける）
   alsoReads?: string[]; // 記述: 書いても不正解に決めず自己判定に回す、同じ語の別の意味の qid。この例文ではその意味とも読めるもの（lib/exampleContext の avoid・also）と、正解と意味が重なるもの（lib/senseOverlap）
   optionLabels?: Record<string, string>; // 選択肢の文字（qid → 文字）。例文から意味＝訳の活用に合わせた形（lib/quiz/optionForms）、語の意味＝後ろの注記を外した辞書の形（同）、空欄＝空欄に入る古語の活用した形（lib/quiz/kogoForms）
@@ -118,6 +118,14 @@ export function alsoReadsOf(target: Word, sameLemma: readonly Word[] = [], ctx?:
   const overlap = sameLemma.map((w) => w.qid).filter((q) => overlapsInWriting(target.qid, q));
   const all = [...new Set([...(ctx?.avoid ?? []), ...(ctx?.also ?? []), ...overlap])];
   return all.length ? all : undefined;
+}
+
+/** 問題に添える前後の本文・補足。語の意味を選ぶ形式も例文を見て答えるので、前後の本文は添える（補足の文は出さない） */
+function shownContext(qType: ResolvedWordQuizType, ctx: ExampleContext | undefined): ExampleContext | undefined {
+  if (!ctx) return undefined;
+  if (qType === 'sentence-meaning' || qType === 'meaning-writing') return ctx.before || ctx.after || ctx.note ? ctx : undefined;
+  if (qType === 'word-meaning') return ctx.before || ctx.after ? { ...ctx, note: undefined } : undefined;
+  return undefined;
 }
 
 export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
@@ -355,8 +363,7 @@ export function buildWordQuiz(input: WordQuizInput): WordQuizResult {
       resolvedType: qType,
       jpBlank: prep.jpBlank,
       exampleMark: prep.exampleMark,
-      exampleContext:
-        (qType === 'sentence-meaning' || qType === 'meaning-writing') && ctx && (ctx.before || ctx.after || ctx.note) ? ctx : undefined,
+      exampleContext: shownContext(qType, ctx),
       exampleCue: ctx?.cue,
       alsoReads: qType === 'meaning-writing' ? alsoReadsOf(prep.correctWord, byLemma.get(prep.correctWord.lemma), ctx) : undefined,
       // 例文から意味を選ぶ: 選択肢は訳なので例文の訳の活用に合わせる（正解＝訳の穴の言葉、誤答＝同じ活用形。助動詞の訳は足さない）

@@ -447,6 +447,7 @@ export function WordQuizContent({
                 phase={answeredCorrectly !== null ? 'answer' : 'question'}
                 target={question.correct}
                 targetSpans={question.exampleMark}
+                context={question.exampleContext}
                 cues={question.exampleCue}
               />
               {canHintModern && !showModernTranslation && answeredCorrectly === null && (
@@ -581,6 +582,7 @@ export function WordQuizContent({
               word={question.correct}
               exampleMark={question.exampleMark}
               exampleCue={question.exampleCue}
+              exampleContext={question.exampleContext}
             />
             <TamawariGift ids={review ? [] : gifts} />
             <div className="mt-8 text-center">

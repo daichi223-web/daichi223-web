@@ -236,13 +236,9 @@ body {
 /* 意味を決める手がかり（答えたあとだけ付く） */
 .quiz-cue {
   color: var(--rw-cue);
-  font-weight: 700;
-  background: color-mix(in srgb, var(--rw-cue) 10%, transparent);
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
-  -webkit-box-decoration-break: clone;
-  box-decoration-break: clone;
 }
 /* 選択肢の A〜D の丸札 */
 .quiz-big .w-7.h-7 { width: 2rem; height: 2rem; }

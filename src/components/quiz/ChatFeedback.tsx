@@ -4,7 +4,9 @@ import type { ChatBubble, ChatVerdict, SenseMapItem } from '../../lib/quiz/chatT
 import { expressionForVerdict, type TeacherExpression, type TeacherMeta } from '../../lib/teachers';
 import type { PortraitTone } from '../../lib/portraitTone';
 import { FaceAvatar } from '../noble/FaceAvatar';
-import { CueLegend, MarkedSentence } from './MarkedSentence';
+import type { ExampleContext } from '../../lib/exampleContext';
+import { CueLegend } from './MarkedSentence';
+import { SentenceInContext } from './SentenceInContext';
 import { SenseAnswerGuide } from './SenseAnswerGuide';
 import { softTone } from './writingVerdict';
 import { DeciderTypeTag } from '../kobun/DeciderTypeTag';
@@ -32,6 +34,8 @@ export interface ChatFeedbackProps {
   exampleMark?: [number, number][];
   /** 例文の中の、意味を決める手がかりの語句（question.exampleCue） */
   exampleCue?: readonly string[];
+  /** 例文に添える前後の本文（question.exampleContext） */
+  exampleContext?: ExampleContext;
   /** selfJudge の ○× */
   onSelfJudge?: (ok: boolean) => void;
 }
@@ -104,12 +108,15 @@ function BubbleBody({
   word,
   exampleMark,
   exampleCue,
+  exampleContext,
   onSelfJudge,
 }: {
   bubble: ChatBubble;
   word: Word;
   exampleMark?: [number, number][];
   exampleCue?: readonly string[];
+  /** 例文に添える前後の本文（question.exampleContext） */
+  exampleContext?: ExampleContext;
   onSelfJudge?: (ok: boolean) => void;
 }): JSX.Element | null {
   switch (bubble.kind) {
@@ -160,7 +167,7 @@ function BubbleBody({
           <p>{bubble.lead}</p>
           {bubble.kobun && (
             <p className="mt-0.5 font-serif quiz-reibun-chat">
-              <MarkedSentence text={bubble.kobun} word={word} spans={exampleMark} cues={exampleCue} />
+              <SentenceInContext text={bubble.kobun} word={word} spans={exampleMark} context={exampleContext} cues={exampleCue} />
               {!!exampleCue?.length && <CueLegend />}
             </p>
           )}
@@ -267,6 +274,7 @@ export function ChatFeedback({
   word,
   exampleMark,
   exampleCue,
+  exampleContext,
   onSelfJudge,
 }: ChatFeedbackProps) {
   // 先生の顔：判定の吹き出しだけ、その判定の表情（正解＝うれしい・不正解＝はげまし）。
@@ -322,7 +330,7 @@ export function ChatFeedback({
                     {isMe ? `${me.rankLabel} ・ あなた` : teacher.name}
                   </p>
                   <div className={isMe ? ME_BUBBLE : teacherBubbleClass(bubble.kind)}>
-                    <BubbleBody bubble={bubble} word={word} exampleMark={exampleMark} exampleCue={exampleCue} onSelfJudge={onSelfJudge} />
+                    <BubbleBody bubble={bubble} word={word} exampleMark={exampleMark} exampleCue={exampleCue} exampleContext={exampleContext} onSelfJudge={onSelfJudge} />
                   </div>
                 </div>
                 {isMe && (

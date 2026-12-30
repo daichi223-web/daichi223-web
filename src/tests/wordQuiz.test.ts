@@ -316,7 +316,7 @@ describe('buildWordQuiz（単語クイズの出題の組み立て）', () => {
     expect(checked).toBeGreaterThan(200);
   });
 
-  it('前後の本文・補足は、文を読んで答える2つの形式（例文から意味・記述）に付ける', () => {
+  it('前後の本文は、例文を見て答える3つの形式に付ける。補足は、文を読んで答える2つの形式（例文から意味・記述）だけ', () => {
     const [key, ctx] = Object.entries(exampleContexts).find(([, c]) => c.before && c.after)!;
     const qid = key.split('|')[0];
     const w = allWords.find((x) => x.qid === qid)!;
@@ -325,7 +325,14 @@ describe('buildWordQuiz（単語クイズの出題の組み立て）', () => {
         .questions[0].exampleContext;
     expect(of('sentence-meaning')).toEqual(ctx);
     expect(of('meaning-writing')).toEqual(ctx);
-    expect(of('word-meaning')).toBeUndefined();
+    expect(of('word-meaning')).toMatchObject({ before: ctx.before, after: ctx.after });
+    const [noteKey] = Object.entries(exampleContexts).find(([, c]) => c.note && !c.before && !c.after)!;
+    const noteQid = noteKey.split('|')[0];
+    const noted = questionsOf({
+      targetWords: [allWords.find((x) => x.qid === noteQid)!], numQuestions: 1, quizType: 'word-meaning',
+      examplesOf: () => ({ kobun: [noteKey.slice(noteQid.length + 1)], modern: [''] }),
+    }).questions[0];
+    expect(noted.exampleContext).toBeUndefined();
   });
 
   it('記述の問題には、正解と意味が重なる別の意味（senseOverlap の組）も付ける。どちらも無ければ付けない', () => {
