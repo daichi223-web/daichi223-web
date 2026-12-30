@@ -60,7 +60,7 @@ function calls(): string[] {
               .sort()
               .join(' '),
           );
-        } else rows.push(`式：${a?.getText().split('\n')[0].slice(0, 60) ?? '無し'}`);
+        } else rows.push(`式：${a?.getText().split(/\r?\n/)[0].slice(0, 60) ?? '無し'}`);
       }
       ts.forEachChild(n, visit);
     };
