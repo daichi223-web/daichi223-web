@@ -137,7 +137,7 @@
 
 - 材料は上位10人の記録（`ranking_records`）だけ。その学校の記録を全部読み、学年が上がる前の分も数える（`api/ranking.ts` の `schoolRecords`。5分覚える）。回数は減らない。
 - 位の色（縹・緋・黒）は使わない（出世争いの図の位と取り違えるため）。「前の週より伸びた」は作らない（わざと休むと取れるため）。
-- 名前の横に出すのは1つ。おまかせ（色のいちばん上）・自分で選ぶ・付けない。選んだものは `ranking_members.badge`（`supabase/migrations/035_ranking_badge.sql`）。**035 を流すまでは全員おまかせで出て、選び直しだけが 503 になる。**
+- 名前の横に出すのは1つ。おまかせ（色のいちばん上）・自分で選ぶ・付けない。選んだものは `ranking_members.badge`（`supabase/migrations/035_ranking_badge.sql`）。2026-12-30 本番適用済み。
 - 板の返事：`people[].badge`、`me.badges`・`me.badgeChoice`、`best`（この学年の人の1週間の最高）、`records.week[].close`（名勝負の週。`tie`＝1位が同数＝歌合の「持」）。
 - 画面：名前の横の札 `src/components/ranking/BadgeChip.tsx`、設定の「称号」（選び直し・次の色まで・もらい方）、記録の「名勝負」の印と「1週間の最高記録」、週が明けて最初に開いたときの「先週の結果」（閉じた週は端末の `kobun.ranking.resultSeen`）。
 - 数字（1500問・3%・色の回数）は `rankingBadges.ts` の定数。変えたら `src/tests/rankingBadges.test.ts` も直す。
@@ -149,7 +149,7 @@
 
 - 前の言葉（19）＝称号でもらう（その称号の、その色以上）。はじめの3つ（をかしき・ゆかしき・つれづれなる）は全員。単語帳にある語から選んだ（「光る」だけ外）。
 - 後ろの言葉（12）＝位でもらう（その段以上）。はじめの3つ（人・若人・旅人）は全員。官職の名（博士・文章生など）は入れない。
-- 選んだ組み合わせは `ranking_members.futatsuna`（`"前の id|後ろの id"`。`supabase/migrations/036_ranking_futatsuna.sql`）。**036 を流すまでは、だれにも二つ名は出ず、選ぶと 503。** 選ぶまでは何も出ない。
+- 選んだ組み合わせは `ranking_members.futatsuna`（`"前の id|後ろの id"`。`supabase/migrations/036_ranking_futatsuna.sql`）。2026-12-30 本番適用済み。選ぶまでは何も出ない。
 - 持っていない言葉は、選ぶとき（update）と出すとき（board）の両方で外す。板の返事：`people[].futatsuna`（文字）、`me.futatsunaChoice`。
 - 画面：設定の「二つ名」（前・後ろを選ぶ・言葉の意味・まだ持っていない言葉ともらい方）。出世争いのタブの名簿には出さない（位・官職の行があるため）。
 - 言葉を足すときは一覧に足すだけ。id は控えの鍵なので変えない。テスト `src/tests/rankingFutatsuna.test.ts`。
