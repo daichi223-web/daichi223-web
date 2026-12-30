@@ -11,6 +11,7 @@
 //          week＝自分の今週の正解数。kyoto＝同じ学校・同じ入学年度の代（出家・先生が隠した人も含む）の登録者数・累計の正解数の
 //          合計・「累計 k 問以上の人数」（京都の段階＝src/lib/kyoto.ts）。順位・ほかの人の数・名前は返さない
 //   POST /api/ranking { action: "update", nickname?（null か空で匿名に戻す）, visible?, badge?（名前の横に出す称号。null＝おまかせ・"none"＝付けない） }
+//   update の futatsuna?＝二つ名（{ mae, ato }。null で外す。言葉 = src/lib/rankingFutatsuna.ts）。board の people[].futatsuna・me.futatsunaChoice
 //   board の people[].badge＝名前の横に出す称号、me.badges＝持っている称号、best＝この学年の人の1週間の最高、
 //   records.week[].close＝名勝負の週（2026-12-30 生徒の要望・ユーザー決定。決まり = src/lib/rankingBadges.ts）
 //        先生が外した名前（034 の nickname_reset_keys）と同じ名前は 409。board の me.nicknameReset＝先生が外し、まだ入れ直していない
@@ -51,6 +52,7 @@ import {
   defaultPostOf,
 } from "./_rankingInput.js";
 import { badgesByUser, bestWeek, meishobuWeeks, shownBadge, type Badge, type RecordIn } from "../src/lib/rankingBadges.js";
+import { ATO_WORDS, MAE_WORDS, futatsunaText, ownsAto, ownsMae, parseFutatsuna, saveFutatsuna, type FutatsunaChoice } from "../src/lib/rankingFutatsuna.js";
 import { effectiveStage, shugyoStageN } from "../src/lib/nobleData.js";
 import { sunrises } from "../src/lib/jikoku.js";
 import { KYOTO_EACH_THRESHOLDS, entryYearOf, gradeOfEntryYear, type KyotoTally } from "../src/lib/kyoto.js";
@@ -434,21 +436,27 @@ async function schoolRecords(school: string): Promise<RecordIn[]> {
   }
 }
 
-/** 本人が選んだ称号（035 の列）。列がまだ無い（42703）・読めないときは、全員おまかせ */
-async function badgeChoices(school: string, grade: number): Promise<Map<string, string>> {
+/**
+ * 本人が選んだ称号（035 の列 badge）・二つ名（036 の列 futatsuna）。列がまだ無い（42703）・読めないときは、だれも選んでいないのと同じ
+ * （称号は全員おまかせ、二つ名は出ない）。列ごとに別々に読む（片方の列だけ無いときに、もう片方まで読めなくならないように）
+ */
+async function memberChoices(school: string, grade: number, col: "badge" | "futatsuna"): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   const { data, error } = await supabaseAdmin
     .from("ranking_members")
-    .select("user_id, badge")
+    .select(`user_id, ${col}`)
     .eq("school", school)
     .eq("grade", grade)
-    .not("badge", "is", null)
+    .not(col, "is", null)
     .limit(5000);
   if (error) {
-    if (error.code !== "42703") console.error("[ranking] badge choice", error.message);
+    if (error.code !== "42703") console.error(`[ranking] ${col} choice`, error.message);
     return out;
   }
-  for (const r of (data ?? []) as { user_id: string; badge: string | null }[]) if (r.badge) out.set(r.user_id, r.badge);
+  for (const r of (data ?? []) as unknown as Record<string, string | null>[]) {
+    const v = r[col];
+    if (v) out.set(r.user_id as string, v);
+  }
   return out;
 }
 
@@ -615,11 +623,12 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
     const [records, all] = await Promise.all([readRecords(school, grade, selfId, anonNo), schoolRecords(school)]);
     return { records, all };
   };
-  const [counts, { records, all }, promos, choices] = await Promise.all([
+  const [counts, { records, all }, promos, choices, names] = await Promise.all([
     correctCounts(`${school}|${grade}|${weekStart}|${monthStart}`, ids, weekStart, monthStart),
     loadRecords(),
     loadPromos(),
-    badgeChoices(school, grade),
+    memberChoices(school, grade, "badge"),
+    memberChoices(school, grade, "futatsuna"),
   ]);
 
   // 称号（持っているもの・名前の横に出す1つ）と、名勝負の週の印、この学年の人の1週間の最高
@@ -647,9 +656,10 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
                   : displayName(topOf.nickname, anonNo.get(topOf.pid)),
         }
       : null;
-  const myBadges = (userId: string): { badges: Badge[]; badgeChoice: string | null } => ({
+  const myBadges = (userId: string): { badges: Badge[]; badgeChoice: string | null; futatsunaChoice: FutatsunaChoice | null } => ({
     badges: badges.get(userId) ?? [],
     badgeChoice: choices.get(userId) ?? null,
+    futatsunaChoice: parseFutatsuna(names.get(userId)),
   });
 
   const view = (m: MemberRow) => ({
@@ -666,6 +676,8 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
     unsynced: m.progress_at === null,
     /** 名前の横に出す称号（無ければ null） */
     badge: shownBadge(badges.get(m.user_id), choices.get(m.user_id)),
+    /** 名前の下に出す二つ名（選んでいない・言葉を持っていないときは null。src/lib/rankingFutatsuna.ts） */
+    futatsuna: futatsunaText(parseFutatsuna(names.get(m.user_id)), badges.get(m.user_id), m.stage_n),
   });
 
   return { weekStart, monthStart, records, best, shown, view, myBadges };
@@ -985,18 +997,28 @@ async function update(user: User, body: unknown, res: VercelResponse) {
     return res.status(409).json({ error: "そのニックネームはもう使われています" });
   }
   // 新しく出家する人の修行は1段目から（先に控えを作り、控えの無い「前からの人」と見分ける）
-  if (v.value.badge !== undefined) {
-    // 持っていない称号は選べない（おまかせ・付けないは、いつでも選べる）
-    const b = v.value.badge;
-    if (b !== null && b !== "none" && !(badgesByUser(await schoolRecords(sg.school)).get(user.id) ?? []).some((x) => x.kind === b)) {
-      return res.status(400).json({ error: "その称号は、まだ持っていません" });
+  if (v.value.badge !== undefined || v.value.futatsuna) {
+    const mine = badgesByUser(await schoolRecords(sg.school)).get(user.id) ?? [];
+    if (v.value.badge !== undefined) {
+      // 持っていない称号は選べない（おまかせ・付けないは、いつでも選べる）
+      const b = v.value.badge;
+      if (b !== null && b !== "none" && !mine.some((x) => x.kind === b)) return res.status(400).json({ error: "その称号は、まだ持っていません" });
+      patch.badge = b;
     }
-    patch.badge = b;
+    if (v.value.futatsuna) {
+      // 持っていない言葉は選べない（前の言葉＝称号、後ろの言葉＝位）
+      const c = v.value.futatsuna;
+      const mae = MAE_WORDS.find((w) => w.id === c.mae);
+      const ato = ATO_WORDS.find((w) => w.id === c.ato);
+      if (!mae || !ato || !ownsMae(mae, mine) || !ownsAto(ato, me.stage_n)) return res.status(400).json({ error: "その言葉は、まだ持っていません" });
+      patch.futatsuna = saveFutatsuna(c);
+    }
   }
+  if (v.value.futatsuna === null) patch.futatsuna = null;
   if (v.value.visible === false && me.visible) await beginShugyo(user.id, 0);
   const { error } = await supabaseAdmin.from("ranking_members").update(patch).eq("user_id", user.id);
-  // 称号を選ぶ列（035）がまだ無い
-  if (error?.code === "42703" || error?.code === "PGRST204") return res.status(503).json({ error: "称号の選び直しは、まだ使えません" });
+  // 称号・二つ名を選ぶ列（035・036）がまだ無い
+  if (error?.code === "42703" || error?.code === "PGRST204") return res.status(503).json({ error: "称号・二つ名の選び直しは、まだ使えません" });
   if (isUniqueViolation(error)) return res.status(409).json({ error: "そのニックネームはもう使われています" });
   if (error) throw new Error(`ranking_members: ${error.message}`);
   return res.status(200).json({ ok: true });

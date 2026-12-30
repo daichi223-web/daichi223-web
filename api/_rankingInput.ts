@@ -7,6 +7,7 @@
 //   端末が姿を選んでいなければ（sugata が無い・古い画面）、控えの官職の名から姿を読み取って保つ
 
 import { isBadgeChoice, type BadgeKind } from "../src/lib/rankingBadges.js";
+import { checkFutatsuna, type FutatsunaChoice } from "../src/lib/rankingFutatsuna.js";
 import { STAGES, effectiveStage } from "../src/lib/nobleData.js";
 import { KANSHOKU_STAGE_POSTS, ZURYO_POSTS } from "../src/lib/kanshokuData.js";
 import { checkNickname, HISTORY_FROM_MS, ngFoldKey, RANK_SCORE_MAX } from "../src/lib/rankingRules.js";
@@ -21,7 +22,7 @@ const obj = (raw: unknown) => (raw && typeof raw === "object" && !Array.isArray(
 // ---- update ------------------------------------------------------------------------
 // 参加は自動（ランキングを開いた・進みを送ったとき）なので join は無い。ニックネームは null か空で消す（匿名に戻る）
 
-export type UpdateInput = { nickname?: string | null; key?: string | null; visible?: boolean; badge?: BadgeKind | "none" | null };
+export type UpdateInput = { nickname?: string | null; key?: string | null; visible?: boolean; badge?: BadgeKind | "none" | null; futatsuna?: FutatsunaChoice | null };
 
 export function validateUpdate(raw: unknown): Result<UpdateInput> {
   const b = obj(raw);
@@ -43,7 +44,12 @@ export function validateUpdate(raw: unknown): Result<UpdateInput> {
     if (!isBadgeChoice(b.badge)) return { ok: false, error: "badge が正しくありません" };
     out.badge = b.badge;
   }
-  if (out.nickname === undefined && out.visible === undefined && out.badge === undefined) return { ok: false, error: "変えるものがありません" };
+  if (b.futatsuna !== undefined) {
+    const c = checkFutatsuna(b.futatsuna);
+    if (!c.ok) return { ok: false, error: "futatsuna が正しくありません" };
+    out.futatsuna = c.value;
+  }
+  if (out.nickname === undefined && out.visible === undefined && out.badge === undefined && out.futatsuna === undefined) return { ok: false, error: "変えるものがありません" };
   return { ok: true, value: out };
 }
 

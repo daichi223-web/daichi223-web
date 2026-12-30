@@ -21,6 +21,7 @@ import type { PastBond } from './teacherBondDays';
 import { adoptSaved, readGyo, reportOf, savedKey, type GyoSaved } from './gyo';
 
 import type { Badge, BadgeChip, BadgeKind } from './rankingBadges';
+import type { FutatsunaChoice } from './rankingFutatsuna';
 export { checkNickname, weekStartJst, NICKNAME_MAX } from './rankingRules';
 
 /** 「今週」「累計」の一覧に出す上位の人数（2026-12-09 ユーザー指示「トップ50でいいかな」） */
@@ -59,6 +60,8 @@ export type RankPerson = {
   num?: number | null;
   /** 名前の横に出す称号（lib/rankingBadges.ts。古い API の返事・持っていない人には無い） */
   badge?: BadgeChip | null;
+  /** 名前の下に出す二つ名（lib/rankingFutatsuna.ts。選んでいない人には無い） */
+  futatsuna?: string | null;
 };
 
 /** 先生の画面に出す「1組12番」（組・番号が無ければ空） */
@@ -79,6 +82,8 @@ export type RankMe = RankPerson & {
   /** 持っている称号と、選んだもの（null＝おまかせ、'none'＝付けない） */
   badges?: Badge[];
   badgeChoice?: string | null;
+  /** 選んだ二つ名（前の言葉・後ろの言葉の id。選んでいなければ null） */
+  futatsunaChoice?: FutatsunaChoice | null;
 };
 
 /** 週間・月間の上位10人の記録（start＝期間の始まりの JST の日付 "YYYY-MM-DD"。新しい順） */
@@ -308,7 +313,7 @@ export function writeKyotoSeen(entryYear: number, built: number): void {
 }
 
 /** 設定の変更。nickname を null か空にすると匿名に戻る */
-export async function updateRanking(patch: { nickname?: string | null; visible?: boolean; badge?: BadgeKind | 'none' | null }): Promise<void> {
+export async function updateRanking(patch: { nickname?: string | null; visible?: boolean; badge?: BadgeKind | 'none' | null; futatsuna?: FutatsunaChoice | null }): Promise<void> {
   const resp = await call('POST', { action: 'update', ...patch });
   if (!resp.ok) throw await errorOf(resp);
 }
