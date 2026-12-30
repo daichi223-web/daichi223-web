@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { badgesByUser, meishobuWeeks, shownBadge, badgeText, nextText, bestWeek, isBadgeChoice, tsukiName, type RecordIn } from '../lib/rankingBadges';
+import { senName, badgesByUser, meishobuWeeks, shownBadge, badgeText, nextText, bestWeek, isBadgeChoice, tsukiName, type RecordIn } from '../lib/rankingBadges';
 
 const week = (start: string, userId: string, place: number, correct: number, grade = 1): RecordIn => ({ school: 'KU', grade, period: 'week', start, userId, place, correct });
 const month = (start: string, userId: string, place: number, correct: number): RecordIn => ({ school: 'KU', grade: 1, period: 'month', start, userId, place, correct });
@@ -29,13 +29,14 @@ describe('称号', () => {
     expect(meishobuWeeks([week('w1', 'a', 1, 2000, 1), week('w1', 'b', 1, 1990, 2)]).size).toBe(0);
   });
 
-  it('千度：1週間の自己最高（100で百度、1000から千度 ×千の位）', () => {
+  it('千度：1週間の自己最高（100で百度、1000から千度・二千度…）', () => {
     expect(kinds([week('w1', 'a', 5, 99)], 'a')).toEqual(['tokimeku:0:1']);
     expect(kinds([week('w1', 'a', 5, 150)], 'a')[0]).toBe('chitabi:0:1');
     expect(kinds([week('w1', 'a', 5, 1200), week('w2', 'a', 5, 300)], 'a')[0]).toBe('chitabi:1:1');
     expect(kinds([week('w1', 'a', 5, 3999)], 'a')[0]).toBe('chitabi:2:3');
     const b = badgesByUser([week('w1', 'a', 5, 4120)]).get('a')![0];
-    expect([b.label, b.tier, badgeText(b), b.next]).toEqual(['千度', 3, '千度 ×4', null]);
+    expect([b.label, b.tier, badgeText(b), b.next]).toEqual(['四千度', 3, '四千度', null]);
+    expect([1, 2, 9, 10, 12].map(senName)).toEqual(['千', '二千', '九千', '万', '万']);
     expect(nextText(badgesByUser([week('w1', 'a', 5, 1200)]).get('a')![0])).toBe('1週間であと800問で銀');
   });
 

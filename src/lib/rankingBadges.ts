@@ -5,7 +5,7 @@
 //   一の人   … 週間1位の回数
 //   時めく人 … 週間の上位10人に入った回数
 //   名勝負   … 1位が MEISHOBU_MIN 問以上の週に、1位との差が MEISHOBU_GAP 以内だった回数（1位も含む。該当が1人だけの週は数えない）
-//   千度     … 1週間の正解数の自己最高（100問で「百度」、1000問から「千度 ×千の位」）
+//   千度     … 1週間の正解数の自己最高（100問で「百度」、1000問から「千度」「二千度」…「四千度」）
 //   月の一の人 … 月間1位（「十二月の一の人」。色は上げず、記念として残す）
 // 色は 白→銅→銀→金（tier 0〜3）。月の一の人だけ記念の色（tier 4）。
 
@@ -65,6 +65,12 @@ function stepped(kind: 'ichi' | 'tokimeku' | 'meishobu', label: string, n: numbe
 }
 
 const KANSUJI = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+/** 1週間の正解数の千の位 → 1「千」、4「四千」。1万問からは「万」（万度＝よろづたび） */
+export function senName(k: number): string {
+  if (k >= 10) return '万';
+  return `${k > 1 ? KANSUJI[k] : ''}千`;
+}
+
 /** "2026-12-01" → 「十二月」 */
 export function tsukiName(start: string): string {
   return `${KANSUJI[Number(start.split('-')[1])] ?? ''}月`;
@@ -109,7 +115,7 @@ export function badgesByUser(rows: readonly RecordIn[]): Map<string, Badge[]> {
         kind: 'chitabi',
         tier,
         n: tier === 0 ? 1 : Math.floor(t.best / 1000),
-        label: tier === 0 ? '百度' : '千度',
+        label: tier === 0 ? '百度' : `${senName(Math.floor(t.best / 1000))}度`,
         next: tier < 3 ? CHITABI_STEPS[tier + 1] - t.best : null,
       });
     }
@@ -132,9 +138,9 @@ export function shownBadge(badges: readonly Badge[] | undefined, choice: string 
   return { kind: picked.kind, tier: picked.tier, n: picked.n, label: picked.label };
 }
 
-/** 「一の人 ×5」（1回のとき・百度は数を添えない） */
+/** 「一の人 ×5」（1回のときは数を添えない。百度・千度は名前に数が入っているので添えない） */
 export function badgeText(b: BadgeChip): string {
-  return b.n >= 2 ? `${b.label} ×${b.n}` : b.label;
+  return b.n >= 2 && b.kind !== 'chitabi' ? `${b.label} ×${b.n}` : b.label;
 }
 
 /** 次の色までの一言（いちばん上・記念は空） */
