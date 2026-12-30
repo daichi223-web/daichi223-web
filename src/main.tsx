@@ -76,6 +76,7 @@ const AccountPage = lazy(() => import('./pages/AccountPage.tsx'))
 const GuestLogin = lazy(() => import('./pages/GuestLogin.tsx'))
 const AuthCallback = lazy(() => import('./pages/AuthCallback.tsx'))
 const Teacher = lazy(() => import('./pages/Teacher.tsx'))
+const ArukuPage = lazy(() => import('./pages/ArukuPage.tsx')) // 清涼殿・東三条殿を歩く（先生だけ。どこからもリンクしない。2026-12-30）
 // 全ページ最下部の「まちがい・要望を送る」。本体には入れず、自前の Suspense で遅れて出す（出るまで画面を止めない）
 const FeedbackLink = lazy(() => import('./components/FeedbackLink.tsx'))
 const TextDetail = lazy(() => import('./pages/TextDetail.tsx'))
@@ -116,6 +117,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/" element={<App />} />
           <Route path="/test-grading" element={<TestGrading />} />
           <Route path="/teacher" element={<Teacher />} />
+          <Route path="/teacher/aruku/:id?" element={<ArukuPage />} />
           <Route path="/texts" element={<TextsIndex />} />
           <Route path="/texts/:id" element={<TextDetail />} />
           <Route path="/search" element={<SearchPage />} />

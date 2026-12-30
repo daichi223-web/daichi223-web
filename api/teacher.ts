@@ -26,6 +26,7 @@ import { listRankingMembers, setRankingHidden, resetRankingNickname } from "./_t
 import { listStaff, createStaffInvite, revokeStaffInvite, setStaffActive, staffMe, acceptStaffInvite } from "./_teacher_staff.js";
 import { isSchoolCall } from "./_staffAccess.js";
 import { guestLogin, guestCheck, getGuestAccess, setGuestAccess } from "./_guest.js";
+import aruku from "./_teacher_aruku.js";
 
 type Handler = (req: VercelRequest, res: VercelResponse) => Promise<unknown> | unknown;
 
@@ -65,6 +66,8 @@ const ROUTES: Record<string, Handler> = {
   setStaffActive,
   staffMe,
   acceptStaffInvite,
+  // 先生だけが見られる「清涼殿・東三条殿を歩く」（api/_teacher_aruku.ts）
+  aruku,
 };
 
 /**
@@ -85,6 +88,7 @@ export const SCHOOL_ACTIONS: ReadonlySet<string> = new Set([
   "homeworkProgress",
   "staffMe",
   "acceptStaffInvite",
+  "aruku",
 ]);
 export const ACTIONS = Object.keys(ROUTES);
 

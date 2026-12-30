@@ -915,7 +915,7 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
   );
 }
 
-function LoginForm({ onLogin }: { onLogin: (tok: string) => void }) {
+export function LoginForm({ onLogin }: { onLogin: (tok: string) => void }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [checking, setChecking] = useState(false);

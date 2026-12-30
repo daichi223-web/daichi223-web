@@ -156,8 +156,8 @@ describe('権限の無い人', () => {
 });
 
 describe('浦和西の先生', () => {
-  it('開いている操作は、決めた13だけ', () => {
-    expect([...SCHOOL_ACTIONS].sort()).toEqual(['acceptStaffInvite', 'getQuizRange', 'homeworkProgress', 'listHomeworks', 'listRankingMembers', 'resetRankingNickname', 'setHomework', 'setQuizRange', 'setRankingHidden', 'staffMe', 'usageAreas', 'usageStumbles', 'usageWritingAnswers']);
+  it('開いている操作は、決めた14だけ', () => {
+    expect([...SCHOOL_ACTIONS].sort()).toEqual(['acceptStaffInvite', 'aruku', 'getQuizRange', 'homeworkProgress', 'listHomeworks', 'listRankingMembers', 'resetRankingNickname', 'setHomework', 'setQuizRange', 'setRankingHidden', 'staffMe', 'usageAreas', 'usageStumbles', 'usageWritingAnswers']);
   });
 
   it('ほかの操作は、同じ端末に共通のログインが残っていても全部断られる', async () => {

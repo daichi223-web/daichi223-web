@@ -4,6 +4,10 @@
   "installCommand": "npm install",
   "regions": ["sin1"],
   "functions": {
+    "api/teacher.ts": {
+      "includeFiles": "{data,aruku}/**",
+      "maxDuration": 30
+    },
     "api/**/*.ts": {
       "includeFiles": "data/**",
       "maxDuration": 30
