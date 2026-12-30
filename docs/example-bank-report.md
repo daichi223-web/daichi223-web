@@ -2,9 +2,9 @@
 
 - 生成: scripts/build-example-bank.py → public/example-bank/
 - 対象 lemma: 365 / 用例総数: **6161**
-- 供給源別: kobunq=1396 corpus=362 dict=477 text=4449
-- 重複除去: dup-corpus=301, dup-dict=639, dup-text=238
-- sense 未紐付け（Phase B で AI 判定→検品）: **2033**
+- 供給源別: kobunq=1396 corpus=361 dict=478 text=4449
+- 重複除去: dup-corpus=301, dup-dict=638, dup-text=238
+- sense 未紐付け（Phase B で AI 判定→検品）: **2034**
 
 ## 用例数 上位20語
 
