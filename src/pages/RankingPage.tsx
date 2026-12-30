@@ -9,6 +9,7 @@ import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
 import { ShukkeButton } from '@/components/ranking/ShukkeButtons';
 import BadgeChip from '@/components/ranking/BadgeChip';
 import { MEISHOBU_MIN, TIER_NAMES, nextText, type Badge, type BadgeKind } from '@/lib/rankingBadges';
+import { ATO_WORDS, MAE_WORDS, maeHow, ownsAto, ownsMae } from '@/lib/rankingFutatsuna';
 import { STORAGE_KEYS } from '@/lib/storageKeys';
 import {
   BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
@@ -540,6 +541,7 @@ function MyRank({ row, kind, count }: { row: RankedRow; kind: BoardKind; count: 
         <p className="truncate text-[11px] text-rw-ink-soft">
           {p.nickname}
           {p.badge && <BadgeChip badge={p.badge} className="ml-1.5" />}
+          {p.futatsuna && <span className="ml-1.5" style={SERIF}>{p.futatsuna}</span>}
         </p>
       </div>
     </div>
@@ -587,6 +589,7 @@ function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind;
           {classNumberLabel(p) && <span className="ml-1.5 text-[11px] font-bold text-rw-ink-soft tabular-nums">{classNumberLabel(p)}</span>}
           {mine && <span className="ml-1.5 text-[9.5px] font-black px-1.5 py-px rounded-full align-middle" style={{ background: 'var(--rw-primary)', color: '#fff' }}>自分</span>}
         </span>
+        {kind !== 'stage' && p.futatsuna && <span className="block truncate text-[10.5px] text-rw-ink-soft" style={SERIF}>{p.futatsuna}</span>}
         {kind === 'stage' && (
           <span className="block truncate text-[11px] text-rw-ink-soft">
             <span className="font-bold text-rw-ink" style={SERIF}>{rankName(p.stageN)}</span>
@@ -882,7 +885,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
   return (
     <section ref={sectionRef} className="mt-6 rounded-2xl border border-rw-rule bg-rw-paper scroll-mt-4">
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between px-4 py-2.5 text-[12px] font-bold text-rw-ink-soft">
-        <span>ニックネーム・称号の設定</span>
+        <span>ニックネーム・称号・二つ名の設定</span>
         <span>{open ? '▴' : '▾'}</span>
       </button>
       {open && (
@@ -920,6 +923,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
           </div>
           {msg && <p className="text-[12px] font-bold" style={{ color: msg.ok ? 'var(--rw-ok)' : 'var(--rw-ng)' }}>{msg.text}</p>}
           <BadgeSettings me={me} reload={reload} />
+          <FutatsunaSettings key={`${me.futatsunaChoice?.mae}|${me.futatsunaChoice?.ato}`} me={me} reload={reload} />
         </div>
       )}
       {pending !== null && (
@@ -942,7 +946,7 @@ const BADGE_NOTE: [string, string][] = [
   ['一の人', '週間1位になった回数'],
   ['時めく人', '週間の上位10人に入った回数'],
   ['名勝負', `1位が${MEISHOBU_MIN}問以上の週に、1位との差が3%以内だった回数（1位の人も）`],
-  ['百度・千度', '1週間の正解数の自己最高（100問で百度、1000問から千度）'],
+  ['千度', '1週間に1000問以上正解した週の回数（まだ無い人は、100問以上の週で百度）'],
   ['月の一の人', '月間1位（記念として残ります）'],
 ];
 
@@ -1044,6 +1048,82 @@ function LastWeekResult({ board, openSettings }: { board: JoinedBoard; openSetti
           閉じる
         </button>
       </div>
+    </div>
+  );
+}
+
+/** 二つ名（2026-12-30 ユーザー指示「スプラトゥーンのように組み合わせられるといい」）。持っている言葉から前と後ろを選ぶ。言葉 = lib/rankingFutatsuna.ts */
+function FutatsunaSettings({ me, reload }: { me: RankMe; reload: () => Promise<void> }) {
+  const maeOwned = MAE_WORDS.filter((w) => ownsMae(w, me.badges));
+  const atoOwned = ATO_WORDS.filter((w) => ownsAto(w, me.stageN));
+  const saved = me.futatsunaChoice ?? null;
+  const [mae, setMae] = useState(saved?.mae ?? maeOwned[0].id);
+  const [ato, setAto] = useState(saved?.ato ?? atoOwned[0].id);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const maeWord = MAE_WORDS.find((w) => w.id === mae);
+  const atoWord = ATO_WORDS.find((w) => w.id === ato);
+  const send = async (futatsuna: { mae: string; ato: string } | null) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await updateRanking({ futatsuna });
+      setMsg({ ok: true, text: futatsuna ? '決めました' : '外しました' });
+      await reload();
+    } catch (e) {
+      setMsg({ ok: false, text: e instanceof RankingError ? e.message : '変えられませんでした' });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const select = 'min-w-0 flex-1 px-2 py-1.5 rounded-xl border-2 border-rw-rule bg-rw-bg text-[13px] text-rw-ink';
+  const maeLocked = MAE_WORDS.filter((w) => !maeOwned.includes(w));
+  const atoLocked = ATO_WORDS.filter((w) => !atoOwned.includes(w));
+  return (
+    <div>
+      <p className="text-[11px] font-bold text-rw-ink-soft">二つ名（言葉を2つ組み合わせて、名前の下に出せます）</p>
+      <div className="mt-1 flex gap-2">
+        <select aria-label="前の言葉" value={mae} onChange={(e) => setMae(e.target.value)} className={select}>
+          {maeOwned.map((w) => <option key={w.id} value={w.id}>{w.text}</option>)}
+        </select>
+        <select aria-label="後ろの言葉" value={ato} onChange={(e) => setAto(e.target.value)} className={select}>
+          {atoOwned.map((w) => <option key={w.id} value={w.id}>{w.text}</option>)}
+        </select>
+      </div>
+      <p className="mt-1.5 text-[15px] font-black text-rw-ink" style={SERIF}>{maeWord?.text}{atoWord?.text}</p>
+      <p className="text-[11px] leading-relaxed text-rw-ink-soft">
+        {maeWord?.text}＝{maeWord?.imi}<br />{atoWord?.text}＝{atoWord?.imi}
+      </p>
+      <div className="mt-1.5 flex gap-2">
+        <button
+          type="button"
+          disabled={busy || (saved?.mae === mae && saved?.ato === ato)}
+          onClick={() => void send({ mae, ato })}
+          className="px-3 py-1.5 rounded-xl border-2 text-[12px] font-bold disabled:opacity-50"
+          style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}
+        >
+          {saved ? '変える' : 'この二つ名にする'}
+        </button>
+        {saved && (
+          <button type="button" disabled={busy} onClick={() => void send(null)} className="text-[11px] font-bold text-rw-ink-soft underline disabled:opacity-50">
+            二つ名を外す
+          </button>
+        )}
+      </div>
+      {msg && <p className="mt-1 text-[12px] font-bold" style={{ color: msg.ok ? 'var(--rw-ok)' : 'var(--rw-ng)' }}>{msg.text}</p>}
+      {(maeLocked.length > 0 || atoLocked.length > 0) && (
+        <details className="mt-1.5 text-[11px] leading-relaxed text-rw-ink-soft">
+          <summary className="cursor-pointer font-bold">まだ持っていない言葉（{maeLocked.length + atoLocked.length}）</summary>
+          <ul className="mt-1 space-y-0.5">
+            {maeLocked.map((w) => (
+              <li key={w.id}><span className="font-bold text-rw-ink">{w.text}</span>（{w.imi}）… {maeHow(w)}でもらえる</li>
+            ))}
+            {atoLocked.map((w) => (
+              <li key={w.id}><span className="font-bold text-rw-ink">{w.text}</span>（{w.imi}）… {rankName(w.stageN)}になるともらえる</li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
 }

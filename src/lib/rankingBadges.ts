@@ -5,7 +5,7 @@
 //   一の人   … 週間1位の回数
 //   時めく人 … 週間の上位10人に入った回数
 //   名勝負   … 1位が MEISHOBU_MIN 問以上の週に、1位との差が MEISHOBU_GAP 以内だった回数（1位も含む。該当が1人だけの週は数えない）
-//   千度     … 1週間の正解数の自己最高（100問で「百度」、1000問から「千度 ×千の位」）
+//   千度     … 1週間に SENDO 問以上正解した週の回数。まだ無い人は「百度」（HYAKUDO 問以上の週の回数。色は白のまま）
 //   月の一の人 … 月間1位（「十二月の一の人」。色は上げず、記念として残す）
 // 色は 白→銅→銀→金（tier 0〜3）。月の一の人だけ記念の色（tier 4）。
 
@@ -18,13 +18,15 @@ export type BadgeChip = { kind: BadgeKind; tier: number; n: number; label: strin
 export type Badge = BadgeChip & { next: number | null };
 
 /** 色が上がる回数（白・銅・銀・金） */
-export const BADGE_STEPS: Record<'ichi' | 'tokimeku' | 'meishobu', readonly [number, number, number, number]> = {
+export const BADGE_STEPS: Record<'ichi' | 'tokimeku' | 'meishobu' | 'chitabi', readonly [number, number, number, number]> = {
   ichi: [1, 3, 5, 10],
   tokimeku: [1, 5, 10, 20],
   meishobu: [1, 3, 5, 10],
+  chitabi: [1, 3, 5, 10],
 };
-/** 1週間の正解数の大台（白＝百度、銅・銀・金＝千度） */
-export const CHITABI_STEPS: readonly [number, number, number, number] = [100, 1000, 2000, 4000];
+/** 千度・百度に数える、1週間の正解数 */
+export const SENDO = 1000;
+export const HYAKUDO = 100;
 /** 名勝負にする週：1位がこの数以上で、1位との差が1位の数のこの割合以内 */
 export const MEISHOBU_MIN = 1500;
 export const MEISHOBU_GAP = 0.03;
@@ -56,7 +58,7 @@ export function meishobuWeeks(rows: readonly RecordIn[]): Map<string, { kind: 'c
   return out;
 }
 
-function stepped(kind: 'ichi' | 'tokimeku' | 'meishobu', label: string, n: number): Badge | null {
+function stepped(kind: 'ichi' | 'tokimeku' | 'meishobu' | 'chitabi', label: string, n: number): Badge | null {
   const steps = BADGE_STEPS[kind];
   if (n < steps[0]) return null;
   let tier = 0;
@@ -72,11 +74,11 @@ export function tsukiName(start: string): string {
 
 /** 人ごとの、持っている称号（BADGE_KINDS の順） */
 export function badgesByUser(rows: readonly RecordIn[]): Map<string, Badge[]> {
-  type Tally = { ichi: number; top: number; close: number; best: number; months: string[] };
+  type Tally = { ichi: number; top: number; close: number; sen: number; hyaku: number; months: string[] };
   const tally = new Map<string, Tally>();
   const of = (id: string) => {
     let t = tally.get(id);
-    if (!t) tally.set(id, (t = { ichi: 0, top: 0, close: 0, best: 0, months: [] }));
+    if (!t) tally.set(id, (t = { ichi: 0, top: 0, close: 0, sen: 0, hyaku: 0, months: [] }));
     return t;
   };
   for (const r of rows) {
@@ -84,7 +86,8 @@ export function badgesByUser(rows: readonly RecordIn[]): Map<string, Badge[]> {
     if (r.period === 'week') {
       t.top++;
       if (r.place === 1) t.ichi++;
-      if (r.correct > t.best) t.best = r.correct;
+      if (r.correct >= SENDO) t.sen++;
+      if (r.correct >= HYAKUDO) t.hyaku++;
     } else if (r.period === 'month' && r.place === 1) {
       t.months.push(r.start);
     }
@@ -102,17 +105,9 @@ export function badgesByUser(rows: readonly RecordIn[]): Map<string, Badge[]> {
     if (ichi) list.push(ichi);
     const close = stepped('meishobu', '名勝負', t.close);
     if (close) list.push(close);
-    if (t.best >= CHITABI_STEPS[0]) {
-      let tier = 0;
-      while (tier < 3 && t.best >= CHITABI_STEPS[tier + 1]) tier++;
-      list.push({
-        kind: 'chitabi',
-        tier,
-        n: tier === 0 ? 1 : Math.floor(t.best / 1000),
-        label: tier === 0 ? '百度' : '千度',
-        next: tier < 3 ? CHITABI_STEPS[tier + 1] - t.best : null,
-      });
-    }
+    const sen = stepped('chitabi', '千度', t.sen);
+    if (sen) list.push(sen);
+    else if (t.hyaku > 0) list.push({ kind: 'chitabi', tier: 0, n: t.hyaku, label: '百度', next: null });
     const top = stepped('tokimeku', '時めく人', t.top);
     if (top) list.push(top);
     if (list.length > 0) out.set(id, list);
@@ -132,7 +127,7 @@ export function shownBadge(badges: readonly Badge[] | undefined, choice: string 
   return { kind: picked.kind, tier: picked.tier, n: picked.n, label: picked.label };
 }
 
-/** 「一の人 ×5」（1回のとき・百度は数を添えない） */
+/** 「一の人 ×5」（1回のときは数を添えない） */
 export function badgeText(b: BadgeChip): string {
   return b.n >= 2 ? `${b.label} ×${b.n}` : b.label;
 }
@@ -140,8 +135,7 @@ export function badgeText(b: BadgeChip): string {
 /** 次の色までの一言（いちばん上・記念は空） */
 export function nextText(b: Badge): string {
   if (b.next === null) return '';
-  const unit = b.kind === 'chitabi' ? `1週間であと${b.next}問` : `あと${b.next}回`;
-  return `${unit}で${TIER_NAMES[b.tier + 1]}`;
+  return `あと${b.next}回で${TIER_NAMES[b.tier + 1]}`;
 }
 
 /** 1週間の正解数の最高（同じ数なら先に出した人）。ids＝数える人 */
