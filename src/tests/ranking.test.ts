@@ -62,6 +62,9 @@ describe('ニックネームの検査', () => {
     expect(validateUpdate({ visible: false })).toEqual({ ok: true, value: { visible: false } });
     expect(validateUpdate({ visible: 'no' }).ok).toBe(false);
     expect(validateUpdate({}).ok).toBe(false);
+    expect(validateUpdate({ badge: 'ichi' })).toEqual({ ok: true, value: { badge: 'ichi' } });
+    expect(validateUpdate({ badge: null })).toEqual({ ok: true, value: { badge: null } });
+    expect(validateUpdate({ badge: 'kin' }).ok).toBe(false);
     expect(validateHidden({ pid: '0b6f6d1e-1111-4222-8333-444455556666', hidden: true }).ok).toBe(true);
     expect(validateHidden({ pid: 'x', hidden: true }).ok).toBe(false);
   });

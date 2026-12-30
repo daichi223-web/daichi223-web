@@ -7,9 +7,12 @@ import { STAGES, rankFullName } from '@/lib/nobleData';
 import { readMyScore } from '@/lib/myStage';
 import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
 import { ShukkeButton } from '@/components/ranking/ShukkeButtons';
+import BadgeChip from '@/components/ranking/BadgeChip';
+import { MEISHOBU_MIN, TIER_NAMES, nextText, type Badge, type BadgeKind } from '@/lib/rankingBadges';
+import { STORAGE_KEYS } from '@/lib/storageKeys';
 import {
   BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
-  countOf, findOvertakes, readBoardCache, jimokuText, jstMonthDay, type Records, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
+  countOf, findOvertakes, readBoardCache, jimokuText, jstMonthDay, type Records, type BestWeek, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
   visibleRows, weeklyJimoku, writeRivals, classNumberLabel,
   type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
 } from '@/lib/ranking';
@@ -208,6 +211,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
         </div>
       )}
 
+      <LastWeekResult board={board} openSettings={openSettings} />
       <ShukkeButton reload={reload} />
       <Tabs tab={tab} setTab={setTab} />
 
@@ -237,7 +241,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       )}
 
       {tab === 'stage' && <Jimoku people={winPeople} weekStart={board.weekStart} />}
-      {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} />}
+      {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} best={board.best} />}
 
       {/* 名前が外された・入れ直したときは入力欄を作り直す（前に読んだ板の名前が欄に残らないように） */}
       <Settings key={`${me.named}|${!!me.nicknameReset}`} me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
@@ -402,7 +406,7 @@ function Viewer({ board, tab, setTab, onGrade, sample, setSample }: {
       {tab === 'stage' && <h2 className="mt-5 mb-1.5 text-[14px] font-black text-rw-ink" style={SERIF}>任官の名簿</h2>}
       <BoardList rows={rows} kind={tab} mePid="" rivals={[]} top={tab === 'stage' ? STAGE_LIST_TOP : BOARD_TOP} />
       {tab === 'stage' && <Jimoku people={stagePeople} weekStart={board.weekStart} />}
-      {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} />}
+      {(tab === 'week' || tab === 'month') && <RecordsSection records={board.records} kind={tab} best={board.best} />}
     </>
   );
 }
@@ -431,7 +435,7 @@ function recordLabel(kind: 'week' | 'month', start: string): string {
 }
 
 /** 週間・月間の上位10人の記録（2026-12-09 ユーザー指示「週間、月間単語上位10名は記録として残しておく」） */
-function RecordsSection({ records, kind }: { records?: Records; kind: 'week' | 'month' }) {
+function RecordsSection({ records, kind, best }: { records?: Records; kind: 'week' | 'month'; best?: BestWeek | null }) {
   const list = records?.[kind] ?? [];
   const what = kind === 'week' ? '週' : '月';
   return (
@@ -439,13 +443,29 @@ function RecordsSection({ records, kind }: { records?: Records; kind: 'week' | '
       <h2 className="mb-1.5 text-[14px] font-black text-rw-ink" style={SERIF}>
         これまでの記録（{what}間の上位10人）
       </h2>
+      {kind === 'week' && best && (
+        <p className="mb-2 rounded-xl border border-rw-rule bg-rw-paper px-3 py-2 text-[12px] text-rw-ink" style={best.mine ? { background: 'var(--rw-primary-soft)' } : undefined}>
+          <span className="font-black" style={SERIF}>1週間の最高記録</span>
+          <span className="ml-2 font-black tabular-nums">{best.correct}</span>
+          <span className="text-[10px] ml-0.5 font-bold text-rw-ink-soft">問</span>
+          <span className="ml-2 font-bold">{best.name}</span>
+          <span className="ml-1.5 text-[11px] text-rw-ink-soft">{recordLabel('week', best.start)}</span>
+        </p>
+      )}
       {list.length === 0 ? (
         <p className="text-[11.5px] text-rw-ink-soft">{what}が終わると、その{what}の上位10人がここに記録として残ります。</p>
       ) : (
         <div className="space-y-2">
           {list.map((p, i) => (
             <details key={p.start} open={i === 0} className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
-              <summary className="px-3 py-2 text-[12.5px] font-bold text-rw-ink cursor-pointer">{recordLabel(kind, p.start)}</summary>
+              <summary className="px-3 py-2 text-[12.5px] font-bold text-rw-ink cursor-pointer">
+                {recordLabel(kind, p.start)}
+                {p.close && (
+                  <span className="ml-2 rounded-full border px-1.5 py-px text-[10px] font-black" style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)', ...SERIF }}>
+                    {p.close === 'tie' ? '名勝負（持）' : '名勝負'}
+                  </span>
+                )}
+              </summary>
               {p.rows.length === 0 ? (
                 <p className="px-3 pb-2 text-[11.5px] text-rw-ink-soft">この{what}は、正解した人がいませんでした。</p>
               ) : (
@@ -517,7 +537,10 @@ function MyRank({ row, kind, count }: { row: RankedRow; kind: BoardKind; count: 
       <div className="flex-1 min-w-0">
         <p className="text-[11px] text-rw-ink-soft">{count}人中</p>
         <p className="truncate text-[14px] font-black text-rw-ink" style={SERIF}>{value}</p>
-        <p className="truncate text-[11px] text-rw-ink-soft">{p.nickname}</p>
+        <p className="truncate text-[11px] text-rw-ink-soft">
+          {p.nickname}
+          {p.badge && <BadgeChip badge={p.badge} className="ml-1.5" />}
+        </p>
       </div>
     </div>
   );
@@ -560,6 +583,7 @@ function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind;
       <span className="flex-1 min-w-0">
         <span className="block truncate text-[13.5px] font-bold text-rw-ink">
           {p.nickname}
+          {p.badge && <BadgeChip badge={p.badge} className="ml-1.5" />}
           {classNumberLabel(p) && <span className="ml-1.5 text-[11px] font-bold text-rw-ink-soft tabular-nums">{classNumberLabel(p)}</span>}
           {mine && <span className="ml-1.5 text-[9.5px] font-black px-1.5 py-px rounded-full align-middle" style={{ background: 'var(--rw-primary)', color: '#fff' }}>自分</span>}
         </span>
@@ -858,7 +882,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
   return (
     <section ref={sectionRef} className="mt-6 rounded-2xl border border-rw-rule bg-rw-paper scroll-mt-4">
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between px-4 py-2.5 text-[12px] font-bold text-rw-ink-soft">
-        <span>ニックネームの設定</span>
+        <span>ニックネーム・称号の設定</span>
         <span>{open ? '▴' : '▾'}</span>
       </button>
       {open && (
@@ -895,6 +919,7 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
             )}
           </div>
           {msg && <p className="text-[12px] font-bold" style={{ color: msg.ok ? 'var(--rw-ok)' : 'var(--rw-ng)' }}>{msg.text}</p>}
+          <BadgeSettings me={me} reload={reload} />
         </div>
       )}
       {pending !== null && (
@@ -909,5 +934,116 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
         />
       )}
     </section>
+  );
+}
+
+/** 称号の説明（持っていない人にも、もらい方が分かるように） */
+const BADGE_NOTE: [string, string][] = [
+  ['一の人', '週間1位になった回数'],
+  ['時めく人', '週間の上位10人に入った回数'],
+  ['名勝負', `1位が${MEISHOBU_MIN}問以上の週に、1位との差が3%以内だった回数（1位の人も）`],
+  ['百度・千度', '1週間の正解数の自己最高（100問で百度、1000問から千度）'],
+  ['月の一の人', '月間1位（記念として残ります）'],
+];
+
+/** 称号の一覧と、名前の横に出す1つの選び直し（2026-12-30 ユーザー決定「自分で選び直せる」） */
+function BadgeSettings({ me, reload }: { me: RankMe; reload: () => Promise<void> }) {
+  const badges: Badge[] = me.badges ?? [];
+  const choice = me.badgeChoice ?? null;
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const pick = async (badge: BadgeKind | 'none' | null) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await updateRanking({ badge });
+      await reload();
+    } catch (e) {
+      setErr(e instanceof RankingError ? e.message : '変えられませんでした');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const option = (value: BadgeKind | 'none' | null, label: React.ReactNode, sub?: string) => (
+    <li key={value ?? 'auto'}>
+      <label className="flex items-center gap-2 py-1 text-[12.5px] text-rw-ink">
+        <input type="radio" name="rk-badge" checked={choice === value} disabled={busy} onChange={() => void pick(value)} />
+        <span className="font-bold">{label}</span>
+        {sub && <span className="text-[10.5px] text-rw-ink-soft">{sub}</span>}
+      </label>
+    </li>
+  );
+  return (
+    <div>
+      <p className="text-[11px] font-bold text-rw-ink-soft">称号（名前の横に1つ出ます）</p>
+      {badges.length === 0 ? (
+        <p className="mt-1 text-[12px] text-rw-ink">まだ称号はありません。週間の上位10人に入ると、もらえます。</p>
+      ) : (
+        <ul className="mt-1">
+          {option(null, 'おまかせ', '色のいちばん上のものを出す')}
+          {badges.map((b) => option(b.kind, <BadgeChip badge={b} />, [TIER_NAMES[b.tier], nextText(b)].filter(Boolean).join('・')))}
+          {option('none', '付けない')}
+        </ul>
+      )}
+      {err && <p className="text-[12px] font-bold" style={{ color: 'var(--rw-ng)' }}>{err}</p>}
+      <details className="mt-1.5 text-[11px] leading-relaxed text-rw-ink-soft">
+        <summary className="cursor-pointer font-bold">称号のもらい方</summary>
+        <ul className="mt-1 space-y-0.5">
+          {BADGE_NOTE.map(([k, t]) => (
+            <li key={k} className="flex gap-2"><span className="w-[66px] flex-shrink-0 font-bold text-rw-ink">{k}</span><span>{t}</span></li>
+          ))}
+        </ul>
+        <p className="mt-1">回数が増えると、色が 白→銅→銀→金 と上がります。一度上がった色は下がりません。週が終わると決まります。</p>
+      </details>
+    </div>
+  );
+}
+
+/** 先週の結果（2026-12-30 ユーザー決定）。週が明けて最初に開いたときに出し、閉じたらその週の分はもう出さない（端末に覚える） */
+function LastWeekResult({ board, openSettings }: { board: JoinedBoard; openSettings: () => void }) {
+  const last = board.records?.week[0];
+  const mine = last?.rows.find((r) => r.mine);
+  const [seen, setSeen] = useState(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.rankingResultSeen);
+    } catch {
+      return null;
+    }
+  });
+  // 先週（今の週の1つ前）の記録だけ。何週も前の記録は知らせない
+  const isLastWeek = !!last && Date.parse(board.weekStart) - Date.parse(`${last.start}T00:00:00+09:00`) === 7 * 864e5;
+  if (!last || !mine || !isLastWeek || seen === last.start) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.rankingResultSeen, last.start);
+    } catch {
+      /* 覚えられなくても閉じる */
+    }
+    setSeen(last.start);
+  };
+  const badges = board.me.badges ?? [];
+  return (
+    <div className="mb-3 rounded-2xl border-2 px-4 py-3 bg-rw-paper" style={{ borderColor: 'var(--rw-primary)' }} role="status">
+      <p className="text-[10px] font-black tracking-widest text-rw-ink-soft">先週の結果</p>
+      <p className="mt-0.5 text-[15px] font-black text-rw-ink" style={SERIF}>
+        {mine.place}位<span className="ml-2 tabular-nums">{mine.correct}</span>
+        <span className="text-[11px] ml-0.5 font-bold text-rw-ink-soft">問</span>
+        {last.close && <span className="ml-2 text-[12px]" style={{ color: 'var(--rw-primary)' }}>{last.close === 'tie' ? '名勝負（持）の週' : '名勝負の週'}</span>}
+      </p>
+      {badges.length > 0 && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-rw-ink-soft">
+          いまの称号
+          {badges.map((b) => <BadgeChip key={b.kind} badge={b} />)}
+        </p>
+      )}
+      <div className="mt-2 flex gap-2">
+        <button type="button" onClick={() => { close(); openSettings(); }} className="text-[12px] font-bold px-3 py-1 rounded-full border-2" style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)' }}>
+          称号を選ぶ
+        </button>
+        <button type="button" onClick={close} className="text-[12px] font-bold px-3 py-1 rounded-full border-2 border-rw-rule text-rw-ink-soft">
+          閉じる
+        </button>
+      </div>
+    </div>
   );
 }

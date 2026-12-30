@@ -20,6 +20,7 @@ import { applyPastBonds, applyPastBondsFromDevice, pastBondsPending } from './te
 import type { PastBond } from './teacherBondDays';
 import { adoptSaved, readGyo, reportOf, savedKey, type GyoSaved } from './gyo';
 
+import type { Badge, BadgeChip, BadgeKind } from './rankingBadges';
 export { checkNickname, weekStartJst, NICKNAME_MAX } from './rankingRules';
 
 /** 「今週」「累計」の一覧に出す上位の人数（2026-12-09 ユーザー指示「トップ50でいいかな」） */
@@ -56,6 +57,8 @@ export type RankPerson = {
   /** 組・番号。先生の画面（viewer）の返事にだけある（2026-12-11 ユーザー指示「教員は何組何番かわかるようにして」） */
   cls?: number | null;
   num?: number | null;
+  /** 名前の横に出す称号（lib/rankingBadges.ts。古い API の返事・持っていない人には無い） */
+  badge?: BadgeChip | null;
 };
 
 /** 先生の画面に出す「1組12番」（組・番号が無ければ空） */
@@ -73,14 +76,19 @@ export type RankMe = RankPerson & {
   nicknameReset?: boolean;
   /** 出家している人だけ：サーバーに控えてある修行の進み（lib/gyo.ts の mergeSaved） */
   shugyo?: GyoSaved | null;
+  /** 持っている称号と、選んだもの（null＝おまかせ、'none'＝付けない） */
+  badges?: Badge[];
+  badgeChoice?: string | null;
 };
 
 /** 週間・月間の上位10人の記録（start＝期間の始まりの JST の日付 "YYYY-MM-DD"。新しい順） */
 export type RecordRow = { place: number; name: string; correct: number; mine: boolean };
-export type RecordPeriod = { start: string; rows: RecordRow[] };
+export type RecordPeriod = { start: string; rows: RecordRow[]; close?: 'close' | 'tie' };
+/** この学年の人の、1週間の正解数の最高 */
+export type BestWeek = { start: string; correct: number; name: string; mine: boolean };
 export type Records = { week: RecordPeriod[]; month: RecordPeriod[] };
 
-type BoardCommon = { weekStart: string; monthStart?: string; records?: Records; people: RankPerson[] };
+type BoardCommon = { weekStart: string; monthStart?: string; records?: Records; best?: BestWeek | null; people: RankPerson[] };
 
 export type Board =
   | { status: 'ineligible' }
@@ -300,7 +308,7 @@ export function writeKyotoSeen(entryYear: number, built: number): void {
 }
 
 /** 設定の変更。nickname を null か空にすると匿名に戻る */
-export async function updateRanking(patch: { nickname?: string | null; visible?: boolean }): Promise<void> {
+export async function updateRanking(patch: { nickname?: string | null; visible?: boolean; badge?: BadgeKind | 'none' | null }): Promise<void> {
   const resp = await call('POST', { action: 'update', ...patch });
   if (!resp.ok) throw await errorOf(resp);
 }

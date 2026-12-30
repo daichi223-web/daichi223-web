@@ -10,7 +10,9 @@
 //          | { status: "viewer", weekStart, myGrade, cohorts: [{ entryYear, grade, kyoto }] }（先生。自分の学校の1〜3年の代。myGrade＝先生の登録の学年）
 //          week＝自分の今週の正解数。kyoto＝同じ学校・同じ入学年度の代（出家・先生が隠した人も含む）の登録者数・累計の正解数の
 //          合計・「累計 k 問以上の人数」（京都の段階＝src/lib/kyoto.ts）。順位・ほかの人の数・名前は返さない
-//   POST /api/ranking { action: "update", nickname?（null か空で匿名に戻す）, visible? }
+//   POST /api/ranking { action: "update", nickname?（null か空で匿名に戻す）, visible?, badge?（名前の横に出す称号。null＝おまかせ・"none"＝付けない） }
+//   board の people[].badge＝名前の横に出す称号、me.badges＝持っている称号、best＝この学年の人の1週間の最高、
+//   records.week[].close＝名勝負の週（2026-12-30 生徒の要望・ユーザー決定。決まり = src/lib/rankingBadges.ts）
 //        先生が外した名前（034 の nickname_reset_keys）と同じ名前は 409。board の me.nicknameReset＝先生が外し、まだ入れ直していない
 //
 // * 参加は自動（2026-12-09 ユーザー指示「基本全員参加。匿名で。ニックネームを入れたら名前が変わる」）：
@@ -48,6 +50,7 @@ import {
   tooSoon,
   defaultPostOf,
 } from "./_rankingInput.js";
+import { badgesByUser, bestWeek, meishobuWeeks, shownBadge, type Badge, type RecordIn } from "../src/lib/rankingBadges.js";
 import { effectiveStage, shugyoStageN } from "../src/lib/nobleData.js";
 import { sunrises } from "../src/lib/jikoku.js";
 import { KYOTO_EACH_THRESHOLDS, entryYearOf, gradeOfEntryYear, type KyotoTally } from "../src/lib/kyoto.js";
@@ -330,6 +333,8 @@ async function closeRecords(school: string, grade: number, userIds: string[], we
   const key = `${school}|${grade}`;
   const stamp = `${weekStartMs}|${monthStartMs}`;
   if (recordsCheckedAt.get(key) === stamp) return;
+  // 新しい期間を決めるかもしれないので、称号の材料の控えを捨てる
+  schoolRecordsCache.delete(school);
   try {
     // 決めるべき期間（終わったもの）
     const want: { period: Period; from: number; to: number }[] = [];
@@ -390,7 +395,62 @@ async function closeRecords(school: string, grade: number, userIds: string[], we
 }
 
 type RecordRow = { place: number; name: string; correct: number; mine: boolean };
-type RecordPeriod = { start: string; rows: RecordRow[] };
+/** close＝名勝負の週（'tie' は1位が同じ数で並んだ週）。src/lib/rankingBadges.ts の meishobuWeeks */
+type RecordPeriod = { start: string; rows: RecordRow[]; close?: "close" | "tie" };
+
+// ---- 称号（バッジ）（2026-12-30 生徒の要望・ユーザー決定。決まり = src/lib/rankingBadges.ts） ----
+// 材料は、その学校の上位10人の記録の全部（学年が上がる前の分も数えるので、学年では絞らない）。
+// 記録は週・月が終わったときにしか増えないので、学校ごとに5分このインスタンスのメモリに覚える。
+// 読めなかったら空（称号なしで板を出す）
+const SCHOOL_RECORDS_TTL_MS = 5 * 60e3;
+const schoolRecordsCache = new Map<string, { at: number; rows: RecordIn[] }>();
+
+async function schoolRecords(school: string): Promise<RecordIn[]> {
+  const hit = schoolRecordsCache.get(school);
+  if (hit && Date.now() - hit.at < SCHOOL_RECORDS_TTL_MS) return hit.rows;
+  try {
+    const rows: RecordIn[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabaseAdmin
+        .from("ranking_records")
+        .select("grade, period, period_start, user_id, place, correct")
+        .eq("school", school)
+        .order("period_start", { ascending: true })
+        .order("grade", { ascending: true })
+        .order("period", { ascending: true })
+        .order("user_id", { ascending: true })
+        .range(from, from + 999);
+      if (error) throw new Error(`ranking_records: ${error.message}`);
+      for (const r of (data ?? []) as { grade: number; period: string; period_start: string; user_id: string; place: number; correct: number }[]) {
+        rows.push({ school, grade: r.grade, period: r.period, start: r.period_start, userId: r.user_id, place: r.place, correct: r.correct });
+      }
+      if (!data || data.length < 1000) break;
+    }
+    schoolRecordsCache.set(school, { at: Date.now(), rows });
+    return rows;
+  } catch (e) {
+    console.error("[ranking] badges", e instanceof Error ? e.message : e);
+    return [];
+  }
+}
+
+/** 本人が選んだ称号（035 の列）。列がまだ無い（42703）・読めないときは、全員おまかせ */
+async function badgeChoices(school: string, grade: number): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const { data, error } = await supabaseAdmin
+    .from("ranking_members")
+    .select("user_id, badge")
+    .eq("school", school)
+    .eq("grade", grade)
+    .not("badge", "is", null)
+    .limit(5000);
+  if (error) {
+    if (error.code !== "42703") console.error("[ranking] badge choice", error.message);
+    return out;
+  }
+  for (const r of (data ?? []) as { user_id: string; badge: string | null }[]) if (r.badge) out.set(r.user_id, r.badge);
+  return out;
+}
 
 /** これまでの記録（新しい順）。名前は今のニックネーム、出家した人・先生が非表示にした人は伏せる */
 async function readRecords(
@@ -552,13 +612,45 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
   const loadRecords = async () => {
     // 終わった週・月の上位10人を決めて残し、これまでの記録を読む
     await closeRecords(school, grade, members.map((m) => m.user_id), weekStartMs, monthStartMs);
-    return await readRecords(school, grade, selfId, anonNo);
+    const [records, all] = await Promise.all([readRecords(school, grade, selfId, anonNo), schoolRecords(school)]);
+    return { records, all };
   };
-  const [counts, records, promos] = await Promise.all([
+  const [counts, { records, all }, promos, choices] = await Promise.all([
     correctCounts(`${school}|${grade}|${weekStart}|${monthStart}`, ids, weekStart, monthStart),
     loadRecords(),
     loadPromos(),
+    badgeChoices(school, grade),
   ]);
+
+  // 称号（持っているもの・名前の横に出す1つ）と、名勝負の週の印、この学年の人の1週間の最高
+  const badges = badgesByUser(all);
+  const closeWeeks = meishobuWeeks(all);
+  for (const p of records.week) {
+    const c = closeWeeks.get(`${school}|${grade}|${p.start}`);
+    if (c) p.close = c.kind;
+  }
+  const top = bestWeek(all, new Set(members.map((m) => m.user_id)));
+  const topOf = top ? members.find((m) => m.user_id === top.userId) : undefined;
+  const best =
+    top && topOf
+      ? {
+          start: top.start,
+          correct: top.correct,
+          mine: top.userId === selfId,
+          name:
+            top.userId === selfId
+              ? displayName(topOf.nickname, anonNo.get(topOf.pid))
+              : topOf.hidden_by_teacher
+                ? displayName(null, anonNo.get(topOf.pid))
+                : !topOf.visible
+                  ? "出家した人"
+                  : displayName(topOf.nickname, anonNo.get(topOf.pid)),
+        }
+      : null;
+  const myBadges = (userId: string): { badges: Badge[]; badgeChoice: string | null } => ({
+    badges: badges.get(userId) ?? [],
+    badgeChoice: choices.get(userId) ?? null,
+  });
 
   const view = (m: MemberRow) => ({
     pid: m.pid,
@@ -572,9 +664,11 @@ async function readBoard(school: string, grade: number, selfId: string | null) {
     promotions: promos.get(m.user_id) ?? [],
     /** 位階の点数がまだ一度も届いていない（アプリの新しい版をまだ開いていない）。位は学習の記録からの推定 */
     unsynced: m.progress_at === null,
+    /** 名前の横に出す称号（無ければ null） */
+    badge: shownBadge(badges.get(m.user_id), choices.get(m.user_id)),
   });
 
-  return { weekStart, monthStart, records, shown, view };
+  return { weekStart, monthStart, records, best, shown, view, myBadges };
 }
 
 /**
@@ -816,7 +910,7 @@ async function summary(user: User, req: VercelRequest, res: VercelResponse) {
 async function board(user: User, req: VercelRequest, res: VercelResponse) {
   const me = await ensureMember(user);
   if (me) {
-    const [{ weekStart, monthStart, records, shown, view }, saved, reset] = await Promise.all([
+    const [{ weekStart, monthStart, records, best, shown, view, myBadges }, saved, reset] = await Promise.all([
       readBoard(me.school, me.grade, me.user_id),
       me.visible ? null : shugyoOf(me),
       // ニックネームのある人は問い合わせない（外されていれば nickname は null）
@@ -827,8 +921,10 @@ async function board(user: User, req: VercelRequest, res: VercelResponse) {
       weekStart,
       monthStart,
       records,
+      best,
       me: {
         ...view(me),
+        ...myBadges(me.user_id),
         named: !!me.nickname,
         visible: me.visible,
         hiddenByTeacher: me.hidden_by_teacher,
@@ -850,7 +946,7 @@ async function board(user: User, req: VercelRequest, res: VercelResponse) {
   const q = Number(Array.isArray(req.query?.grade) ? req.query.grade[0] : req.query?.grade);
   const grade =
     Number.isInteger(q) && q >= 1 && q <= 6 ? q : v.grade !== null && grades.includes(v.grade) ? v.grade : grades[0] ?? v.grade ?? 1;
-  const { weekStart, monthStart, records, shown, view } = await readBoard(v.school, grade, null);
+  const { weekStart, monthStart, records, best, shown, view } = await readBoard(v.school, grade, null);
   // 権限のある先生には組・番号も出す（読めなくても板は返す）
   let cn = new Map<string, { cls: number | null; num: number | null }>();
   try {
@@ -859,7 +955,7 @@ async function board(user: User, req: VercelRequest, res: VercelResponse) {
     console.error("[ranking] class numbers", e instanceof Error ? e.message : e);
   }
   const people = shown.map((m) => ({ ...view(m), cls: cn.get(m.user_id)?.cls ?? null, num: cn.get(m.user_id)?.num ?? null }));
-  return res.status(200).json({ status: "viewer", school: v.school, grade, grades, weekStart, monthStart, records, people });
+  return res.status(200).json({ status: "viewer", school: v.school, grade, grades, weekStart, monthStart, records, best, people });
 }
 
 // ---- 書き込み ------------------------------------------------------------------------
@@ -889,8 +985,18 @@ async function update(user: User, body: unknown, res: VercelResponse) {
     return res.status(409).json({ error: "そのニックネームはもう使われています" });
   }
   // 新しく出家する人の修行は1段目から（先に控えを作り、控えの無い「前からの人」と見分ける）
+  if (v.value.badge !== undefined) {
+    // 持っていない称号は選べない（おまかせ・付けないは、いつでも選べる）
+    const b = v.value.badge;
+    if (b !== null && b !== "none" && !(badgesByUser(await schoolRecords(sg.school)).get(user.id) ?? []).some((x) => x.kind === b)) {
+      return res.status(400).json({ error: "その称号は、まだ持っていません" });
+    }
+    patch.badge = b;
+  }
   if (v.value.visible === false && me.visible) await beginShugyo(user.id, 0);
   const { error } = await supabaseAdmin.from("ranking_members").update(patch).eq("user_id", user.id);
+  // 称号を選ぶ列（035）がまだ無い
+  if (error?.code === "42703" || error?.code === "PGRST204") return res.status(503).json({ error: "称号の選び直しは、まだ使えません" });
   if (isUniqueViolation(error)) return res.status(409).json({ error: "そのニックネームはもう使われています" });
   if (error) throw new Error(`ranking_members: ${error.message}`);
   return res.status(200).json({ ok: true });
