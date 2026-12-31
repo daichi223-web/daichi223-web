@@ -93,6 +93,14 @@ export type RecordPeriod = { start: string; rows: RecordRow[]; close?: 'close' |
 export type BestWeek = { start: string; correct: number; name: string; mine: boolean };
 export type Records = { week: RecordPeriod[]; month: RecordPeriod[] };
 
+/** 記録の期間の見出し（週＝「12/1（月）〜12/7（日）」、月＝「2026年11月」） */
+export function recordLabel(kind: 'week' | 'month', start: string): string {
+  const [y, m, d] = start.split('-').map(Number);
+  if (kind === 'month') return `${y}年${m}月`;
+  const end = new Date(Date.UTC(y, m - 1, d + 6));
+  return `${m}/${d}（月）〜${end.getUTCMonth() + 1}/${end.getUTCDate()}（日）`;
+}
+
 type BoardCommon = { weekStart: string; monthStart?: string; records?: Records; best?: BestWeek | null; people: RankPerson[] };
 
 export type Board =

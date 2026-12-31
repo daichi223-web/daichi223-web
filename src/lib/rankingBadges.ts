@@ -138,6 +138,70 @@ export function nextText(b: Badge): string {
   return `あと${b.next}回で${TIER_NAMES[b.tier + 1]}`;
 }
 
+// ---- 札を押したときの説明（2026-12-31 ユーザー指示「バッジをタップすると、どうやってもらったバッジか分かるように」） ----
+
+const GAP_TEXT = `${Math.round(MEISHOBU_GAP * 100)}%`;
+/** もらい方。設定の「称号のもらい方」と、札の説明で同じ文を使う。数えるのは上位10人の記録だけなので、千度・百度にもその条件が付く */
+export const BADGE_HOW = {
+  ichi: '週間の正解数で1位になると、もらえます。',
+  tokimeku: '週間の正解数で上位10人に入ると、もらえます。',
+  meishobu: `1位が${MEISHOBU_MIN}問以上の週に、1位との差が${GAP_TEXT}以内なら、もらえます。差が${GAP_TEXT}以内の人がいれば、1位の人ももらえます。`,
+  sendo: `上位10人に入った週に、${SENDO}問以上正解していると、もらえます。`,
+  hyakudo: `上位10人に入った週に、${HYAKUDO}問以上正解していると、もらえます。${SENDO}問以上の週があると、「千度」に変わります。`,
+  tsuki: '月間の正解数で1位になると、もらえます。',
+} as const;
+
+/** 読み（確かめられた物だけ）と、古文での意味。一の人＝『大鏡』の教材の解説（public/reading/e1e23236de.json）、時めく＝rankingFutatsuna.ts、千度＝『竹取物語』の教材（cd8147e868） */
+const BADGE_WORD: Record<keyof typeof BADGE_HOW, { yomi: string; imi: string }> = {
+  ichi: { yomi: 'いちのひと', imi: '古文の「一の人」は、摂政・関白のことです。' },
+  tokimeku: { yomi: 'ときめくひと', imi: '古文の「時めく」は、時流に乗って栄える、寵愛を受ける、という意味です。' },
+  meishobu: { yomi: 'めいしょうぶ', imi: '' },
+  sendo: { yomi: '', imi: '「千度」は、千回のことです。' },
+  hyakudo: { yomi: '', imi: '「百度」は、百回のことです。' },
+  tsuki: { yomi: '', imi: '古文の「一の人」は、摂政・関白のことです。' },
+};
+
+const howKey = (b: BadgeChip): keyof typeof BADGE_HOW => (b.kind !== 'chitabi' ? b.kind : b.label === '百度' ? 'hyakudo' : 'sendo');
+
+/** steps＝色が上がる回数（白・銅・銀・金）。色が上がらない札（百度・月の一の人）は null */
+export type BadgeStory = { yomi: string; imi: string; how: string; count: string; steps: readonly number[] | null; next: string; unit: '週' | '月' };
+
+/** 札の説明。ほかの人の札でも、名前の横に出ている形（BadgeChip）だけで作れる */
+export function badgeStory(b: BadgeChip): BadgeStory {
+  const k = howKey(b);
+  const count = {
+    ichi: `1位になった週が${b.n}回`,
+    tokimeku: `上位10人に入った週が${b.n}回`,
+    meishobu: `名勝負になった週が${b.n}回`,
+    sendo: `${SENDO}問以上正解した週が${b.n}回`,
+    hyakudo: `${HYAKUDO}問以上正解した週が${b.n}回`,
+    tsuki: `月間1位になった月が${b.n}回`,
+  }[k];
+  const steps = k === 'tsuki' || k === 'hyakudo' ? null : BADGE_STEPS[b.kind as keyof typeof BADGE_STEPS];
+  const next = steps && b.tier < 3 ? `あと${steps[b.tier + 1] - b.n}回で${TIER_NAMES[b.tier + 1]}` : '';
+  return { ...BADGE_WORD[k], how: BADGE_HOW[k], count, steps, next, unit: k === 'tsuki' ? '月' : '週' };
+}
+
+type MinePeriod = { start: string; rows: readonly { place: number; correct: number; mine: boolean }[]; close?: 'close' | 'tie' };
+/** 自分の記録のうち、その札に数えた週（月の一の人は月）。新しい順。板の返事の記録は新しい方だけなので、札の回数より少ないことがある */
+export function badgePeriods(b: BadgeChip, records: { week: readonly MinePeriod[]; month: readonly MinePeriod[] }): { start: string; place: number; correct: number }[] {
+  const k = howKey(b);
+  return (k === 'tsuki' ? records.month : records.week).flatMap((p) => {
+    const me = p.rows.find((r) => r.mine);
+    if (!me) return [];
+    const top = Math.max(...p.rows.map((r) => r.correct));
+    const hit = {
+      ichi: me.place === 1,
+      tokimeku: true,
+      meishobu: !!p.close && top - me.correct <= top * MEISHOBU_GAP,
+      sendo: me.correct >= SENDO,
+      hyakudo: me.correct >= HYAKUDO,
+      tsuki: me.place === 1,
+    }[k];
+    return hit ? [{ start: p.start, place: me.place, correct: me.correct }] : [];
+  });
+}
+
 /** 1週間の正解数の最高（同じ数なら先に出した人）。ids＝数える人 */
 export function bestWeek(rows: readonly RecordIn[], ids: ReadonlySet<string>): RecordIn | null {
   let best: RecordIn | null = null;

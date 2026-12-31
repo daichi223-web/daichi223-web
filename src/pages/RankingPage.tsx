@@ -8,12 +8,13 @@ import { readMyScore } from '@/lib/myStage';
 import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
 import { ShukkeButton } from '@/components/ranking/ShukkeButtons';
 import BadgeChip from '@/components/ranking/BadgeChip';
-import { MEISHOBU_MIN, TIER_NAMES, nextText, type Badge, type BadgeKind } from '@/lib/rankingBadges';
+import BadgeButton, { CloseMark, MyRecords } from '@/components/ranking/BadgeButton';
+import { BADGE_HOW, TIER_NAMES, nextText, type Badge, type BadgeKind } from '@/lib/rankingBadges';
 import { ATO_WORDS, MAE_WORDS, maeHow, ownsAto, ownsMae } from '@/lib/rankingFutatsuna';
 import { STORAGE_KEYS } from '@/lib/storageKeys';
 import {
   BAND_COLOR, BOARD_TOP, CHART_NEAR_ABOVE, CHART_NEAR_BELOW, CHART_TOP, STAGE_ABOVE, STAGE_BELOW, stageWindow, MAX_RIVALS, NICKNAME_MAX, RankingError, STAGE_LIST_TOP, chartLayout, checkNickname, fetchBoard,
-  countOf, findOvertakes, readBoardCache, jimokuText, jstMonthDay, type Records, type BestWeek, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
+  countOf, findOvertakes, readBoardCache, jimokuText, jstMonthDay, recordLabel, type Records, type BestWeek, neighborsOf, rankBoard, readRivals, syncRankingProgress, toggleRival, updateRanking,
   visibleRows, weeklyJimoku, writeRivals, classNumberLabel,
   type Board, type BoardKind, type LineRole, type RankMe, type RankPerson, type RankedRow,
 } from '@/lib/ranking';
@@ -179,7 +180,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
     );
 
   return (
-    <>
+    <MyRecords.Provider value={board.records ?? null}>
       {!me.named && me.nicknameReset && (
         <div className="mb-3 rounded-xl border-2 px-3 py-2.5 bg-rw-paper" style={{ borderColor: 'var(--rw-ng)' }} role="status">
           <p className="text-[12.5px] leading-relaxed text-rw-ink">
@@ -224,6 +225,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
         {tab === 'total' && '始めてからの正解数。もう一度の練習は数えません。'}
         {tab === 'stage' && `位の高い順。同じ位は点数の順。あなたの上${STAGE_ABOVE}人と下${STAGE_BELOW}人を出します。${unsyncedNote(people)}`}
         <span className="ml-1">☆で好敵手を選べます（{MAX_RIVALS}人まで）。</span>
+        {people.some((p) => p.badge) && <span>称号の札を押すと、もらい方が出ます。</span>}
       </p>
       <TensuNote />
       {note && <p className="text-[11.5px] font-bold mb-2" style={{ color: 'var(--rw-ng)' }}>{note}</p>}
@@ -247,7 +249,7 @@ function Joined({ board, tab, setTab, rivals, onRival, note, reload }: {
       {/* 名前が外された・入れ直したときは入力欄を作り直す（前に読んだ板の名前が欄に残らないように） */}
       <Settings key={`${me.named}|${!!me.nicknameReset}`} me={me} reload={reload} open={settingsOpen} setOpen={setSettingsOpen} sectionRef={settingsRef} />
       <GradeUpNote />
-    </>
+    </MyRecords.Provider>
   );
 }
 
@@ -427,14 +429,6 @@ function monthLabel(monthStart: string | undefined): string {
   return `今月（${d.getUTCMonth() + 1}月1日から）`;
 }
 
-/** 記録の期間の見出し（週＝「12/1（月）〜12/7（日）」、月＝「2026年11月」） */
-function recordLabel(kind: 'week' | 'month', start: string): string {
-  const [y, m, d] = start.split('-').map(Number);
-  if (kind === 'month') return `${y}年${m}月`;
-  const end = new Date(Date.UTC(y, m - 1, d + 6));
-  return `${m}/${d}（月）〜${end.getUTCMonth() + 1}/${end.getUTCDate()}（日）`;
-}
-
 /** 週間・月間の上位10人の記録（2026-12-09 ユーザー指示「週間、月間単語上位10名は記録として残しておく」） */
 function RecordsSection({ records, kind, best }: { records?: Records; kind: 'week' | 'month'; best?: BestWeek | null }) {
   const list = records?.[kind] ?? [];
@@ -461,11 +455,7 @@ function RecordsSection({ records, kind, best }: { records?: Records; kind: 'wee
             <details key={p.start} open={i === 0} className="rounded-2xl border border-rw-rule bg-rw-paper overflow-hidden">
               <summary className="px-3 py-2 text-[12.5px] font-bold text-rw-ink cursor-pointer">
                 {recordLabel(kind, p.start)}
-                {p.close && (
-                  <span className="ml-2 rounded-full border px-1.5 py-px text-[10px] font-black" style={{ borderColor: 'var(--rw-primary)', color: 'var(--rw-primary)', ...SERIF }}>
-                    {p.close === 'tie' ? '名勝負（持）' : '名勝負'}
-                  </span>
-                )}
+                {p.close && <CloseMark close={p.close} />}
               </summary>
               {p.rows.length === 0 ? (
                 <p className="px-3 pb-2 text-[11.5px] text-rw-ink-soft">この{what}は、正解した人がいませんでした。</p>
@@ -538,11 +528,11 @@ function MyRank({ row, kind, count }: { row: RankedRow; kind: BoardKind; count: 
       <div className="flex-1 min-w-0">
         <p className="text-[11px] text-rw-ink-soft">{count}人中</p>
         <p className="truncate text-[14px] font-black text-rw-ink" style={SERIF}>{value}</p>
-        <p className="truncate text-[11px] text-rw-ink-soft">
-          {p.nickname}
-          {p.badge && <BadgeChip badge={p.badge} className="ml-1.5" />}
-          {p.futatsuna && <span className="ml-1.5" style={SERIF}>{p.futatsuna}</span>}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-1.5 text-[11px] text-rw-ink-soft">
+          <span className="min-w-0 truncate">{p.nickname}</span>
+          {p.badge && <BadgeButton badge={p.badge} name={p.nickname} mine />}
+          {p.futatsuna && <span style={SERIF}>{p.futatsuna}</span>}
+        </div>
       </div>
     </div>
   );
@@ -583,11 +573,11 @@ function Row({ r, kind, mine, rival, onRival }: { r: RankedRow; kind: BoardKind;
     >
       <span className="w-7 shrink-0 text-right text-[13px] font-black text-rw-ink tabular-nums" style={SERIF}>{r.rank}</span>
       <span className="flex-1 min-w-0">
-        <span className="block truncate text-[13.5px] font-bold text-rw-ink">
-          {p.nickname}
-          {p.badge && <BadgeChip badge={p.badge} className="ml-1.5" />}
-          {classNumberLabel(p) && <span className="ml-1.5 text-[11px] font-bold text-rw-ink-soft tabular-nums">{classNumberLabel(p)}</span>}
-          {mine && <span className="ml-1.5 text-[9.5px] font-black px-1.5 py-px rounded-full align-middle" style={{ background: 'var(--rw-primary)', color: '#fff' }}>自分</span>}
+        <span className="flex flex-wrap items-center gap-x-1.5 text-[13.5px] font-bold text-rw-ink">
+          <span className="min-w-0 truncate">{p.nickname}</span>
+          {p.badge && <BadgeButton badge={p.badge} name={p.nickname} mine={mine} />}
+          {classNumberLabel(p) && <span className="text-[11px] font-bold text-rw-ink-soft tabular-nums">{classNumberLabel(p)}</span>}
+          {mine && <span className="text-[9.5px] font-black px-1.5 py-px rounded-full" style={{ background: 'var(--rw-primary)', color: '#fff' }}>自分</span>}
         </span>
         {kind !== 'stage' && p.futatsuna && <span className="block truncate text-[10.5px] text-rw-ink-soft" style={SERIF}>{p.futatsuna}</span>}
         {kind === 'stage' && (
@@ -943,11 +933,12 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
 
 /** 称号の説明（持っていない人にも、もらい方が分かるように） */
 const BADGE_NOTE: [string, string][] = [
-  ['一の人', '週間1位になった回数'],
-  ['時めく人', '週間の上位10人に入った回数'],
-  ['名勝負', `1位が${MEISHOBU_MIN}問以上の週に、1位との差が3%以内だった回数（1位の人も）`],
-  ['千度', '1週間に1000問以上正解した週の回数（まだ無い人は、100問以上の週で百度）'],
-  ['月の一の人', '月間1位（記念として残ります）'],
+  ['一の人', BADGE_HOW.ichi],
+  ['時めく人', BADGE_HOW.tokimeku],
+  ['名勝負', BADGE_HOW.meishobu],
+  ['千度', BADGE_HOW.sendo],
+  ['百度', BADGE_HOW.hyakudo],
+  ['月の一の人', BADGE_HOW.tsuki],
 ];
 
 /** 称号の一覧と、名前の横に出す1つの選び直し（2026-12-30 ユーザー決定「自分で選び直せる」） */
@@ -968,13 +959,14 @@ function BadgeSettings({ me, reload }: { me: RankMe; reload: () => Promise<void>
       setBusy(false);
     }
   };
-  const option = (value: BadgeKind | 'none' | null, label: React.ReactNode, sub?: string) => (
-    <li key={value ?? 'auto'}>
-      <label className="flex items-center gap-2 py-1 text-[12.5px] text-rw-ink">
+  const option = (value: BadgeKind | 'none' | null, label: React.ReactNode, sub?: string, badge?: Badge) => (
+    <li key={value ?? 'auto'} className="flex items-center gap-2">
+      <label className="flex min-w-0 flex-1 items-center gap-2 py-1 text-[12.5px] text-rw-ink">
         <input type="radio" name="rk-badge" checked={choice === value} disabled={busy} onChange={() => void pick(value)} />
         <span className="font-bold">{label}</span>
         {sub && <span className="text-[10.5px] text-rw-ink-soft">{sub}</span>}
       </label>
+      {badge && <BadgeButton badge={badge} name={me.nickname} mine className="text-[11px] font-bold text-rw-ink-soft underline">説明</BadgeButton>}
     </li>
   );
   return (
@@ -985,7 +977,7 @@ function BadgeSettings({ me, reload }: { me: RankMe; reload: () => Promise<void>
       ) : (
         <ul className="mt-1">
           {option(null, 'おまかせ', '色のいちばん上のものを出す')}
-          {badges.map((b) => option(b.kind, <BadgeChip badge={b} />, [TIER_NAMES[b.tier], nextText(b)].filter(Boolean).join('・')))}
+          {badges.map((b) => option(b.kind, <BadgeChip badge={b} />, [TIER_NAMES[b.tier], nextText(b)].filter(Boolean).join('・'), b))}
           {option('none', '付けない')}
         </ul>
       )}
@@ -1037,7 +1029,7 @@ function LastWeekResult({ board, openSettings }: { board: JoinedBoard; openSetti
       {badges.length > 0 && (
         <p className="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-rw-ink-soft">
           いまの称号
-          {badges.map((b) => <BadgeChip key={b.kind} badge={b} />)}
+          {badges.map((b) => <BadgeButton key={b.kind} badge={b} name={board.me.nickname} mine />)}
         </p>
       )}
       <div className="mt-2 flex gap-2">

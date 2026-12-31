@@ -140,6 +140,8 @@
 - 名前の横に出すのは1つ。おまかせ（色のいちばん上）・自分で選ぶ・付けない。選んだものは `ranking_members.badge`（`supabase/migrations/035_ranking_badge.sql`）。2026-12-30 本番適用済み。
 - 板の返事：`people[].badge`、`me.badges`・`me.badgeChoice`、`best`（この学年の人の1週間の最高）、`records.week[].close`（名勝負の週。`tie`＝1位が同数＝歌合の「持」）。
 - 画面：名前の横の札 `src/components/ranking/BadgeChip.tsx`、設定の「称号」（選び直し・次の色まで・もらい方）、記録の「名勝負」の印と「1週間の最高記録」、週が明けて最初に開いたときの「先週の結果」（閉じた週は端末の `kobun.ranking.resultSeen`）。
+- 札を押すと、どうやってもらったかが下から出る（2026-12-31 ユーザー指示。`src/components/ranking/BadgeButton.tsx`）。もらい方・その人の回数・色が上がる回数。自分の札には、もらった週も並べる（板の返事の記録は新しい8週・6か月なので、残りは「ほか◯回」）。記録の「名勝負」の印と、設定の札の横の「説明」からも出る。文は `rankingBadges.ts` の `BADGE_HOW`（設定の「もらい方」と同じ文）。
+- 千度・百度に数えるのは、上位10人に入った週だけ（材料が上位10人の記録のため）。説明にも書いてある。
 - 数字（1500問・3%・色の回数）は `rankingBadges.ts` の定数。変えたら `src/tests/rankingBadges.test.ts` も直す。
 - まだ作っていないもの：10位より下の人の大台、全員が取れる「まめ人」（週に決まった数を正解）。どちらも週ごとの正解数を新しく数える必要がある。
 
