@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { hasAdminSession } from '@/lib/adminSession';
-import { ArukuDenied, arukuIchiran, arukuYomu, type ArukuItem, type SenseiHeaders } from '@/lib/aruku';
+import { ArukuDenied, arukuDasu, arukuIchiran, arukuYomu, type ArukuItem, type SenseiHeaders } from '@/lib/aruku';
 import { fetchStaffStatus, ownerHeaders, staffHeaders, teacherEntryOf } from '@/lib/staffAccess';
 
 // 先生だけが見られる「清涼殿・東三条殿を歩く」（/teacher/aruku）。設計 = docs/aruku.md
@@ -92,27 +92,6 @@ function Modoru({ to, text }: { to: string; text: string }) {
   );
 }
 
-/**
- * 作品の上の帯（#bar）の左はしに「戻る」を足す。作品は同じ置き場所の blob なので、中に触れる。
- * 幅の狭い画面では、「歩く／空から」のうち、いま選んでいる方を隠して場所を空ける。
- */
-function modoruIreru(doc: Document | null | undefined, onBack: () => void): boolean {
-  const bar = doc?.querySelector('#bar');
-  if (!doc || !bar) return false;
-  const b = doc.createElement('button');
-  b.type = 'button';
-  b.id = 'modoru';
-  b.textContent = '戻る';
-  b.setAttribute('aria-label', '作品の一覧へ戻る');
-  b.onclick = onBack;
-  const st = doc.createElement('style');
-  st.textContent =
-    '#modoru{flex:none;visibility:visible;white-space:nowrap}@media(max-width:480px){#bar .sw button[aria-pressed=true]{display:none}#bar .sw button{border:1px solid var(--line);border-radius:3px}}';
-  doc.head.append(st);
-  bar.prepend(b);
-  return true;
-}
-
 function Osirase({ text, onRetry, modoru }: { text: string; onRetry?: () => void; modoru?: string }) {
   return (
     <div className="min-h-dvh bg-rw-bg text-rw-ink flex flex-col items-center justify-center gap-4 px-6 text-center">
@@ -127,55 +106,28 @@ function Osirase({ text, onRetry, modoru }: { text: string; onRetry?: () => void
   );
 }
 
-/** 1つを画面いっぱいに出す。「戻る」で一覧へ */
+/** 1つを取り寄せて、画面いっぱいに出す。「戻る」で一覧へ */
 function Miru({ item, h }: { item: ArukuItem; h: SenseiHeaders }) {
-  const [url, setUrl] = useState<string | null>(null);
   const [susumi, setSusumi] = useState(0);
   const [ng, setNg] = useState(false);
   const [kai, setKai] = useState(0);
-  const [soto, setSoto] = useState(false); // 帯に足せなかったとき、外側に「戻る」を出す
-  const navigate = useNavigate();
   useEffect(() => {
     const ac = new AbortController();
-    let u: string | null = null;
     setNg(false);
     setSusumi(0);
-    arukuYomu(item, h, (x) => !ac.signal.aborted && setSusumi(x), ac.signal).then(
-      (b) => {
-        if (!ac.signal.aborted) setUrl((u = URL.createObjectURL(b)));
-      },
-      () => {
-        if (!ac.signal.aborted) setNg(true);
-      },
-    );
-    return () => {
-      ac.abort();
-      if (u) URL.revokeObjectURL(u);
-    };
+    arukuYomu(item, h, (x) => !ac.signal.aborted && setSusumi(x), ac.signal)
+      .then((b) => b.text())
+      .then(
+        (html) => {
+          if (!ac.signal.aborted) arukuDasu(html, '/teacher/aruku');
+        },
+        () => {
+          if (!ac.signal.aborted) setNg(true);
+        },
+      );
+    return () => ac.abort();
   }, [item, h, kai]);
 
-  if (ng) return <Osirase text="開けませんでした。通信の状態を確かめてください。" onRetry={() => setKai((k) => k + 1)} modoru="/teacher/aruku" />;
-  if (!url) return <Osirase text={`読み込み中… ${Math.floor(susumi * 100)}%`} modoru="/teacher/aruku" />;
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-[#2a2723]"
-      style={{ padding: 'env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)' }}
-    >
-      <iframe
-        src={url}
-        title={item.na}
-        className="block h-full w-full border-0"
-        onLoad={(e) => {
-          const f = e.currentTarget;
-          setSoto(!modoruIreru(f.contentDocument, () => navigate('/teacher/aruku', { replace: true })));
-          f.contentWindow?.focus();
-        }}
-      />
-      {soto && (
-        <div className="absolute left-3 top-3">
-          <Modoru to="/teacher/aruku" text="戻る" />
-        </div>
-      )}
-    </div>
-  );
+  if (ng) return <Osirase text="開けませんでした。通信の状態を確かめてください。" onRetry={() => setKai((n) => n + 1)} modoru="/teacher/aruku" />;
+  return <Osirase text={`読み込み中… ${Math.floor(susumi * 100)}%`} modoru="/teacher/aruku" />;
 }
