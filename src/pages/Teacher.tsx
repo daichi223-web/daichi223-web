@@ -123,20 +123,24 @@ export default function Teacher() {
       </div>
     );
   if (view === "invite") return <NeedInvite status={status} onRetry={() => setView("checking")} onOwner={() => setView("owner")} />;
-  if (view !== "owner") return <SchoolTeacher cohort={view.cohort} />;
+  if (view !== "owner") return <SchoolTeacher cohort={view.cohort} onOwner={() => setView("owner")} />;
   // ログアウトしたら入口の判定からやり直す（先生用のアカウントなら招待の案内に戻る）
   return <OwnerTeacher onSignedOut={() => setView("checking")} />;
 }
 
-/** 先生用のアカウントで開いたが、まだどの学校の招待も受け取っていない人への案内。共通の教員ログインは出さない */
-function NeedInvite({ status, onRetry, onOwner }: { status: StaffStatus | null; onRetry: () => void; onOwner: () => void }) {
-  const ownerLink = (
+/** 全校の担当の人が、共通の ID でログインする画面へ移る小さな入口（招待の案内と、学校の先生の画面の下に置く） */
+function OwnerLink({ onOwner }: { onOwner: () => void }) {
+  return (
     <div className="pt-6 border-t border-slate-200">
       <button onClick={onOwner} className="inline-flex items-center min-h-[44px] px-2 text-xs text-slate-500 underline">
         全校の管理を担当している方（共通の ID でログイン）
       </button>
     </div>
   );
+}
+
+/** 先生用のアカウントで開いたが、まだどの学校の招待も受け取っていない人への案内。共通の教員ログインは出さない */
+function NeedInvite({ status, onRetry, onOwner }: { status: StaffStatus | null; onRetry: () => void; onOwner: () => void }) {
   if (status?.failed)
     return (
       <div className="p-8 max-w-xl mx-auto text-slate-700 space-y-4">
@@ -145,7 +149,7 @@ function NeedInvite({ status, onRetry, onOwner }: { status: StaffStatus | null; 
         <button onClick={onRetry} className="min-h-[44px] px-5 rounded-lg bg-blue-600 text-white font-bold">
           もう一度
         </button>
-        {ownerLink}
+        <OwnerLink onOwner={onOwner} />
       </div>
     );
   return (
@@ -166,7 +170,7 @@ function NeedInvite({ status, onRetry, onOwner }: { status: StaffStatus | null; 
           生徒画面へ
         </Link>
       </div>
-      {ownerLink}
+      <OwnerLink onOwner={onOwner} />
     </div>
   );
 }
@@ -194,7 +198,7 @@ function ArukuLink() {
 }
 
 /** ほかの学校の先生の管理画面。サーバーも、その学校の分しか返さない・受け付けない（api/_staffAccess.ts） */
-function SchoolTeacher({ cohort }: { cohort: string }) {
+function SchoolTeacher({ cohort, onOwner }: { cohort: string; onOwner: () => void }) {
   const [tab, setTab] = useState<(typeof SCHOOL_TABS)[number][0]>("usage");
   const [words, setWords] = useState<any[]>([]);
   const [ready, setReady] = useState(false);
@@ -242,6 +246,10 @@ function SchoolTeacher({ cohort }: { cohort: string }) {
       {tab === "homework" && <HomeworkTab callAPI={callAPI} own={cohort} />}
       {tab === "ranking" && <RankingTab callAPI={callAPI} />}
       {tab === "noble" && <NoblePreviewView />}
+      {/* 全校の担当の人も学校の招待を受け取ると、ここが開く。全校の画面へ移れるようにする */}
+      <div className="mt-8">
+        <OwnerLink onOwner={onOwner} />
+      </div>
     </div>
   );
 }
