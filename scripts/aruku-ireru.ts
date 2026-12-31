@@ -1,12 +1,13 @@
 // 「清涼殿・東三条殿を歩く」（docs/aruku.md）の新しい版を、暗号化して aruku/ に入れる。
 //   npx tsx scripts/aruku-ireru.ts seiryoden <HTML のパス>
+//   npx tsx scripts/aruku-ireru.ts seiryoden-jibun <HTML のパス>   （試作）
 //   npx tsx scripts/aruku-ireru.ts higashisanjo <HTML のパス>
 // 公開鍵だけで包めるので、秘密の鍵は要らない。HTML そのものはコミットしない（リポジトリは公開）。
 import { readFileSync, writeFileSync } from "node:fs";
 import { sha256, tsutsumu } from "../api/_arukuFile";
 import type { ArukuEntry } from "../api/_teacher_aruku";
 
-const NA: Record<string, string> = { seiryoden: "内裏（清涼殿）を歩く", higashisanjo: "東三条殿を歩く" };
+const NA: Record<string, string> = { seiryoden: "内裏（清涼殿）を歩く", "seiryoden-jibun": "内裏を、自分のキャラで歩く（試作）", higashisanjo: "東三条殿を歩く" };
 const [id, file] = process.argv.slice(2);
 if (!NA[id] || !file) throw new Error(`使い方: npx tsx scripts/aruku-ireru.ts ${Object.keys(NA).join("|")} <HTML のパス>`);
 

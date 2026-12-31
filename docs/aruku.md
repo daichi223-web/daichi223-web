@@ -11,11 +11,14 @@
 
 ```
 npx tsx scripts/aruku-ireru.ts seiryoden <seiryoden-aruku.html のパス>
+npx tsx scripts/aruku-ireru.ts seiryoden-jibun <seiryoden-aruku.html のパス>   # 試作
 npx tsx scripts/aruku-ireru.ts higashisanjo <shinden-aruku.html のパス>
 npx vitest run src/tests/aruku.test.ts
 ```
 
 `aruku/` をコミットして push すると出る。1回で約7MB 増えるので、区切りのよい版だけを入れる。
+
+試作「内裏を、自分のキャラで歩く」（`seiryoden-jibun`）は、heian-aruku の枝 `jibun-kyara` から出している（2026-12-31 ユーザー承認の例外。ふだんは `main` に入れた版だけを出す）。本番の版に入れたら、この項目は外す。
 
 ## 公開したあとの確かめ
 

@@ -106,7 +106,7 @@ describe('暗号化して置く', () => {
   const root = path.resolve(__dirname, '../..');
   it('リポジトリに置いてあるのは、暗号化したものと一覧と公開鍵だけ', () => {
     const list: ArukuEntry[] = JSON.parse(readFileSync(path.join(root, 'aruku/ichiran.json'), 'utf8'));
-    expect(list.map((e) => e.id)).toEqual(['seiryoden', 'higashisanjo']);
+    expect(list.map((e) => e.id)).toEqual(['seiryoden', 'seiryoden-jibun', 'higashisanjo']);
     expect(readdirSync(path.join(root, 'aruku')).sort()).toEqual([...list.map((e) => `${e.id}.bin`), 'ichiran.json', 'public-key.txt'].sort());
     for (const e of list) {
       const b = readFileSync(path.join(root, `aruku/${e.id}.bin`));
