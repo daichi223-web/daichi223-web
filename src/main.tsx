@@ -1,6 +1,7 @@
 import React, { lazy, Suspense } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
+import { Analytics } from '@vercel/analytics/react'
 
 import PullToRefresh from './components/PullToRefresh.tsx'
 import RequireAccount from './components/RequireAccount.tsx'
@@ -162,6 +163,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         </Suspense>
         </RequireAccount>
       </Suspense>
+      <Analytics />
       </ReiwaThemeProvider>
     </BrowserRouter>
   </React.StrictMode>,
