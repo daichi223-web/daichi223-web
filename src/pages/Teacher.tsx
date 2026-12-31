@@ -6,7 +6,7 @@ import HomeworkTab from "../components/teacher/HomeworkTab";
 import RankingTab from "../components/teacher/RankingTab";
 import StaffTab from "../components/teacher/StaffTab";
 import { fetchStaffStatus, staffHeaders, teacherEntryOf, type StaffStatus } from "../lib/staffAccess";
-import { schoolCode, schoolLabel } from "../lib/schools";
+import { DEFAULT_SCHOOL, schoolCode, schoolLabel } from "../lib/schools";
 import { dataParser } from "../utils/dataParser";
 import bundledTextsIndex from "../data/textsIndex.json";
 import bundledKobunQ from "../data/kobunQ.v2.slim.json";
@@ -1555,7 +1555,8 @@ function CohortUrlList({ cohorts }: { cohorts: string[] }) {
   );
 }
 
-// own … ほかの学校の先生が開いたときの、その学校（cohort）。全校共通（default）で公開中の教材は、変えられない印で出す
+// own … 学校の先生が開いたときの、その学校（cohort）。全校共通（default）で公開中の教材は、変えられない印で出す。
+// 浦和高校（default）の先生は、公開が全校に出るので見るだけ
 function TextsManageView({ own }: { own?: string } = {}) {
   const [index, setIndex] = useState<TextEntry[]>([]);
   const [publishedMap, setPublishedMap] = useState<Record<string, boolean>>({});
@@ -1567,6 +1568,7 @@ function TextsManageView({ own }: { own?: string } = {}) {
   // 編集対象の cohort (学年・学校・クラス別教材セット)
   const [cohort, setCohort] = useState<string>(own ?? "default");
   const [shared, setShared] = useState<Set<string>>(new Set());
+  const readOnly = own === DEFAULT_SCHOOL;
   // すでに使われている cohort 一覧 (DB から取得した distinct)
   const [cohortOptions, setCohortOptions] = useState<string[]>(["default"]);
 
@@ -1700,7 +1702,9 @@ function TextsManageView({ own }: { own?: string } = {}) {
         <h3 className="font-bold text-slate-800 mb-2">📚 教材公開管理</h3>
         {own ? (
           <p className="text-sm text-slate-600 mb-3">
-            公開にした教材が、{schoolLabel(own)}の生徒に出ます。「共通」の教材は全校に公開されていて、ここでは変えられません。
+            {readOnly
+              ? "公開中の教材は全校の生徒に出ています。公開と非公開は、全校の管理を担当している先生が決めます。"
+              : `公開にした教材が、${schoolLabel(own)}の生徒に出ます。「共通」の教材は全校に公開されていて、ここでは変えられません。`}
           </p>
         ) : (<>
         <p className="text-sm text-slate-600 mb-3">
@@ -1793,6 +1797,7 @@ function TextsManageView({ own }: { own?: string } = {}) {
         </div>
 
         <div className="flex flex-wrap gap-2 items-center mt-3 pt-3 border-t border-slate-200">
+          {!readOnly && <>
           <span className="text-xs text-slate-500 mr-1">
             対象：<strong className="text-slate-700">{bulkFilteredLabel}</strong>
           </span>
@@ -1816,6 +1821,7 @@ function TextsManageView({ own }: { own?: string } = {}) {
           >
             {hasFilter ? "絞込分を非公開" : "全て非公開"}
           </button>
+          </>}
           {hasFilter && (
             <button
               onClick={() => {
@@ -1856,7 +1862,11 @@ function TextsManageView({ own }: { own?: string } = {}) {
                   <td className="px-3 py-2 text-slate-500">{t.era || "-"}</td>
                   <td className="px-3 py-2 text-slate-500">{t.genre || "-"}</td>
                   <td className="px-3 py-2 text-center">
-                    {shared.has(t.slug) ? (
+                    {readOnly ? (
+                      <span className={`text-xs font-bold whitespace-nowrap ${shared.has(t.slug) ? "text-emerald-700" : "text-slate-500"}`}>
+                        {shared.has(t.slug) ? "公開中" : "非公開"}
+                      </span>
+                    ) : shared.has(t.slug) ? (
                       <span className="text-xs font-bold text-emerald-700 whitespace-nowrap">共通</span>
                     ) : <button
                       onClick={() => togglePublish(t, !pub)}

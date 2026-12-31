@@ -40,7 +40,7 @@ vi.mock('../../api/_supabaseAdmin.js', () => {
     return q;
   };
   const emails: Record<string, string | null> = {
-    'uw-teacher': 'nishi.t@spec.ed.jp', 'stopped': 'old.t@spec.ed.jp', 'no-right': 'other.t@spec.ed.jp', 'uw-1': 's@st.spec.ed.jp', 'anon': null,
+    'uw-teacher': 'nishi.t@spec.ed.jp', 'ku-teacher': 'ku.t@spec.ed.jp', 'stopped': 'old.t@spec.ed.jp', 'no-right': 'other.t@spec.ed.jp', 'uw-1': 's@st.spec.ed.jp', 'anon': null,
   };
   return {
     supabaseAdmin: {
@@ -74,6 +74,7 @@ async function call(fn: (req: any, res: any) => unknown, req: Row) {
 const OWNER = { 'x-admin-token': 'owner-token' };
 const as = (who: string) => ({ 'x-staff-token': who });
 const UW = as('uw-teacher');
+const KU = as('ku-teacher');
 const get = (headers: Row, action: string, query: Row = {}) => call(teacher, { headers, query: { action, ...query } });
 const post = (headers: Row, action: string, body: Row = {}) => call(teacher, { method: 'POST', headers, query: {}, body: { action, ...body } });
 const denied = (s: number) => s === 401 || s === 403;
@@ -110,6 +111,7 @@ beforeEach(() => {
     staff_access: [
       { user_id: 'uw-teacher', sid: '00000000-0000-4000-8000-0000000000a1', cohort: 'nishi', active: true, created_at: 'a' },
       { user_id: 'stopped', sid: '00000000-0000-4000-8000-0000000000a2', cohort: 'nishi', active: false, created_at: 'b' },
+      { user_id: 'ku-teacher', sid: '00000000-0000-4000-8000-0000000000a3', cohort: 'default', active: true, created_at: 'c' },
     ],
     staff_invites: [],
     ranking_members: [member('ku-1', 'KU'), member('uw-1', 'UW')],
@@ -147,8 +149,8 @@ describe('権限の無い人', () => {
     expect(db.rpc).toEqual([]);
   });
 
-  it('表に共通（default）や知らない学校が入っていても通さない', async () => {
-    for (const cohort of ['default', 'toString', 'KU']) {
+  it('表に知らない学校が入っていても通さない', async () => {
+    for (const cohort of ['toString', 'KU', '2A-2026']) {
       db.tables.staff_access[0].cohort = cohort;
       expect((await get(UW, 'usageAreas')).status).toBe(403);
     }
@@ -283,6 +285,43 @@ describe('浦和西の先生', () => {
   });
 });
 
+describe('浦和高校の先生（2026-12-31）', () => {
+  it('全校の人だけの操作は、全部断られる', async () => {
+    for (const a of ACTIONS.filter((x) => !SCHOOL_ACTIONS.has(x))) {
+      for (const r of [await get({ ...KU, ...OWNER }, a), await post({ ...KU, ...OWNER }, a, { confirm: 'DELETE_ALL_DATA' })]) expect(r.status, a).toBe(403);
+    }
+    expect(db.writes).toEqual([]);
+  });
+
+  it('利用状況・みんなの頑張り・宿題・小テスト範囲は浦和高校の分だけ', async () => {
+    for (const q of [{}, { school: 'UW' }]) expect((await get(KU, 'usageAreas', q)).text.replace('"school":"UW"', '')).not.toMatch(/uw-1|UW/);
+    for (const { args } of db.rpc) expect(args.p_users).not.toContain('uw-1');
+    expect(db.rpc[0].args.p_users).toEqual(['ku-1']);
+    expect((await get(KU, 'listRankingMembers')).body.rows.map((x: Row) => x.school)).toEqual(['KU']);
+    expect((await post(KU, 'setRankingHidden', { pid: db.tables.ranking_members[1].pid, hidden: true })).status).toBe(404);
+    expect((await get(KU, 'listHomeworks')).body.rows.map((x: Row) => x.id)).toEqual([KU_HW]);
+    expect((await get(KU, 'homeworkProgress', { id: UW_HW })).status).toBe(404);
+    expect((await get(KU, 'getQuizRange')).body.row.label).toBe('KUの範囲');
+    for (const a of ['getQuizRange', 'listHomeworks']) expect((await get(KU, a, { cohort: 'nishi' })).status).toBe(401);
+    expect((await post(KU, 'setQuizRange', { cohort: 'nishi', from: 1, to: 10 })).status).toBe(401);
+    expect((await post(KU, 'setQuizRange', { from: 1, to: 10 })).body.row).toMatchObject({ cohort: 'default', updated_by: 'staff:ku-teach' });
+  });
+
+  it('教材公開は見るだけ（公開が全校に出るため）。ほかの学校の分は見えない', async () => {
+    const t = (o: Row) => call(texts, { headers: KU, ...o });
+    expect((await t({})).body.rows.map((r: Row) => r.cohort)).toEqual(['default']);
+    expect((await t({ query: { cohort: 'nishi' } })).status).toBe(403);
+    for (const cohort of [undefined, 'default', 'nishi']) expect((await t({ method: 'POST', body: { slug: 'a', published: false, cohort } })).status).toBe(403);
+    expect(db.writes).toEqual([]);
+  });
+
+  it('招待を作れる', async () => {
+    expect((await get(OWNER, 'listStaff')).body.schools).toEqual(['default', 'nishi']);
+    expect((await post(OWNER, 'createStaffInvite', { cohort: 'default' })).status).toBe(200);
+    expect(db.tables.staff_invites[0].cohort).toBe('default');
+  });
+});
+
 describe('全校の人（今までどおり）', () => {
   it('どの操作も断られない', async () => {
     for (const a of PROTECTED) for (const r of [await get(OWNER, a), await post(OWNER, a)]) expect(denied(r.status) || r.body?.error === 'PERMISSION_DENIED', `${a} → ${r.status}`).toBe(false);
@@ -314,8 +353,8 @@ describe('全校の人（今までどおり）', () => {
 });
 
 describe('招待と停止', () => {
-  it('作った招待はハッシュだけを残し、期限は7日。共通（default）や知らない学校は作れない', async () => {
-    for (const cohort of ['default', 'x', 'constructor', undefined]) expect((await post(OWNER, 'createStaffInvite', { cohort })).status).toBe(400);
+  it('作った招待はハッシュだけを残し、期限は7日。知らない学校は作れない', async () => {
+    for (const cohort of ['x', 'constructor', undefined]) expect((await post(OWNER, 'createStaffInvite', { cohort })).status).toBe(400);
     const r = await post(OWNER, 'createStaffInvite', { cohort: 'nishi' });
     expect(r.body.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     const row = db.tables.staff_invites[0];

@@ -13,7 +13,7 @@ import type { VercelRequest } from "@vercel/node";
 import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { requireStaff } from "./_requireStaff.js";
-import { DEFAULT_SCHOOL, SCHOOLS, isTeacherEmail, schoolCode } from "../src/lib/schools.js";
+import { SCHOOLS, isTeacherEmail, schoolCode } from "../src/lib/schools.js";
 
 export type StaffScope = {
   /** 記録（updated_by など）に残す名前 */
@@ -24,9 +24,9 @@ export type StaffScope = {
   school: string | null;
 };
 
-/** 先生を招待できる学校。default（浦和高校）は全校共通の教材を兼ねるので入れない */
+/** 先生を招待できる学校（schools.ts にある学校）。default（浦和高校）の教材公開は全校に出るので、textPublications.ts が別に断る */
 export const isInvitableSchool = (cohort: unknown): cohort is string =>
-  typeof cohort === "string" && cohort !== DEFAULT_SCHOOL && Object.keys(SCHOOLS).includes(cohort);
+  typeof cohort === "string" && Object.keys(SCHOOLS).includes(cohort);
 
 function staffToken(req: VercelRequest): string {
   const h = req.headers?.["x-staff-token"];

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { schoolLabel } from "@/lib/schools";
 import { inviteUrl } from "@/lib/staffAccess";
 
-// 教員画面「先生」タブ（2026-12-18）。ほかの学校の先生の招待・一覧・停止。全校の人だけに出す。
+// 教員画面「先生」タブ（2026-12-18）。学校ごとの先生の招待・一覧・停止。全校の人だけに出す。
 // API = /api/teacher の listStaff・createStaffInvite・revokeStaffInvite・setStaffActive（api/_teacher_staff.ts）。設計 = docs/staff-access-design.md
 
 type CallAPI = (path: string, body?: unknown) => Promise<any>;
@@ -77,7 +77,7 @@ export default function StaffTab({ callAPI }: { callAPI: CallAPI }) {
   return (
     <div className="bg-white rounded-lg shadow p-4 sm:p-6 max-w-3xl space-y-6">
       <div>
-        <h2 className="text-lg font-bold text-slate-800 mb-1">ほかの学校の先生</h2>
+        <h2 className="text-lg font-bold text-slate-800 mb-1">先生の招待</h2>
         <p className="text-sm text-slate-600">
           招待リンクを本人に直接渡してください。リンクは1回だけ使え、7日で切れます。招待した先生が見られるのは、その学校の生徒の分だけです。
         </p>

@@ -5,7 +5,7 @@
 // POST /api/textPublications  action=logout            body: { action: "logout" }
 //      -> Set-Cookie で両 cookie を失効させる
 //
-// login / logout は認証不要。それ以外は requireScope を通過（学校の先生は、自分の学校の公開を変えられ、全校共通の default は見るだけ）。
+// login / logout は認証不要。それ以外は requireScope を通過（学校の先生は、自分の学校の公開を変えられ、全校共通の default は見るだけ。浦和高校の先生も見るだけ）。
 // Vercel Hobby の Serverless Functions 12 本上限対策で同居させている。
 
 import type { VercelRequest, VercelResponse } from "@vercel/node";
@@ -125,7 +125,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: "slug and published required" });
       }
       const cohortName = (cohort && cohort.trim()) || own || DEFAULT_SCHOOL;
-      if (own !== null && cohortName !== own) throw new Error("PERMISSION_DENIED");
+      // default の公開は全校に出るので、変えられるのは全校の人だけ
+      if (own !== null && (cohortName !== own || own === DEFAULT_SCHOOL)) throw new Error("PERMISSION_DENIED");
       const { error } = await supabaseAdmin.from("text_publications").upsert(
         {
           slug,

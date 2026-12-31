@@ -7,7 +7,7 @@
 | 人 | 入り方 | 範囲 |
 |---|---|---|
 | 全校の人（森川先生） | `/teacher` で共通の ID・パスワード（今までどおり） | 全校・すべての操作 |
-| ほかの学校の先生 | 自分の古文単アカウント（@spec.ed.jp）。招待リンクを1回受け取ると、`/account` に「管理画面を開く」が出る（`/teacher?staff=1`） | 自分の学校だけ |
+| 学校の先生（浦和高校・浦和西） | 自分の古文単アカウント（@spec.ed.jp）。招待リンクを1回受け取ると、`/account` に「管理画面を開く」が出る（`/teacher?staff=1`） | 自分の学校だけ |
 
 招待 = 全校の人が `/teacher` の「先生」タブで作り、本人に直接渡す。1回だけ・7日で切れる・使う前なら取り消せる。受け取るときは、どのアカウントに付くかを見せてからボタンを押させる（共用の端末で別の人に付くのを防ぐ）。同じタブで停止・再開ができる。止めた先生は、止める前に作った招待では戻れない。
 
@@ -20,7 +20,7 @@
 | 利用状況・誤答分析 | usageAreas・usageStumbles・usageWritingAnswers | `limitToSchool` で自校の登録者だけにしてから集計する。全校共通の「正解の辞書」の印は出さない |
 | みんなの頑張り | listRankingMembers・setRankingHidden | `ranking_members.school`。ほかの学校の生徒は 404 |
 | 小テスト範囲 | getQuizRange・setQuizRange | 自校の cohort だけ。ほかを指定されたら断る |
-| 教材公開 | `/api/textPublications` | 自校は変えられる。全校共通（default）は見るだけ |
+| 教材公開 | `/api/textPublications` | 自校は変えられる。全校共通（default）は見るだけ（浦和高校の先生も見るだけ） |
 | 段位プレビュー | なし | |
 
 回答一覧・選択肢候補・正解の辞書・以前の累計・要望・お試し・候補の集計と書き出し・先生の招待は、全校の人だけ。
@@ -30,7 +30,7 @@
 - 権限は表 `staff_access` だけで決める。メール（登録時に確認していない）と `profiles.cohort`（本人が変えられる）では決めない。
 - 学校の先生の端末は、ヘッダ `x-staff-token` に自分のアクセストークンを付ける。**このヘッダがあれば、同じ端末に共通のログインが残っていても学校の先生としてだけ扱う**（`api/_staffAccess.ts` の `requireScope`）。
 - 束ね口 `api/teacher.ts` の `SCHOOL_ACTIONS` に無い操作は、ハンドラを呼ばずに断る。**action を足すと、最初は全校の人だけのもの**になる。学校の先生に開くときは、ハンドラを `requireScope` に替えて自校に絞り、`SCHOOL_ACTIONS` と `src/tests/staffAccess.test.ts` に足す。
-- default（浦和高校）の先生は招待できない。default で公開した教材は全校に出るため（表の check・`isInvitableSchool`）。
+- default（浦和高校）の先生も招待できる（2026-12-31 ユーザー指示。それまでは不可。DB は `037_staff_default_school.sql`）。default で公開した教材は全校に出るので、教材公開は見るだけにし、API でも断る。
 - 招待のトークンは SHA-256 のハッシュだけを表に残す。リンクでは `#` の後ろに置き、サーバーの記録に残らないようにする。
 
 ## あわせて変えたこと
