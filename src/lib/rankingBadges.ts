@@ -151,15 +151,25 @@ export const BADGE_HOW = {
   tsuki: '月間の正解数で1位になると、もらえます。',
 } as const;
 
-/** 読み（確かめられた物だけ）と、古文での意味。一の人＝『大鏡』の教材の解説（public/reading/e1e23236de.json）、時めく＝rankingFutatsuna.ts、千度＝『竹取物語』の教材（cd8147e868） */
-const BADGE_WORD: Record<keyof typeof BADGE_HOW, { yomi: string; imi: string }> = {
+/**
+ * 読みと、古文での意味。一の人＝『大鏡』の教材の解説（public/reading/e1e23236de.json）、時めく＝rankingFutatsuna.ts、千度＝『竹取物語』の教材（cd8147e868）。
+ * 千度＝ちたび、百度＝ももたび：デジタル大辞泉・精選版 日本国語大辞典（どちらにも「度数の多いこと」の意味がある）
+ */
+export const BADGE_WORD: Record<keyof typeof BADGE_HOW, { yomi: string; imi: string }> = {
   ichi: { yomi: 'いちのひと', imi: '古文の「一の人」は、摂政・関白のことです。' },
   tokimeku: { yomi: 'ときめくひと', imi: '古文の「時めく」は、時流に乗って栄える、寵愛を受ける、という意味です。' },
   meishobu: { yomi: 'めいしょうぶ', imi: '' },
-  sendo: { yomi: '', imi: '「千度」は、千回のことです。' },
-  hyakudo: { yomi: '', imi: '「百度」は、百回のことです。' },
-  tsuki: { yomi: '', imi: '古文の「一の人」は、摂政・関白のことです。' },
+  sendo: { yomi: 'ちたび', imi: '「千度」は、千回のことです。回数がとても多いことも表します。「千」は「ち」と読みます。' },
+  hyakudo: { yomi: 'ももたび', imi: '「百度」は、百回のことです。回数がとても多いことも表します。「百」は「もも」と読みます。' },
+  tsuki: { yomi: 'つきのいちのひと', imi: '古文の「一の人」は、摂政・関白のことです。' },
 };
+
+const TSUKI_YOMI = ['', 'いちがつ', 'にがつ', 'さんがつ', 'しがつ', 'ごがつ', 'ろくがつ', 'しちがつ', 'はちがつ', 'くがつ', 'じゅうがつ', 'じゅういちがつ', 'じゅうにがつ'];
+/** 札に出ている字の読み。月の一の人は、月の名が付く（「十二月の一の人」） */
+function yomiOf(b: BadgeChip, k: keyof typeof BADGE_HOW): string {
+  const m = k === 'tsuki' ? KANSUJI.indexOf(b.label.split('月')[0]) : 0;
+  return m > 0 ? `${TSUKI_YOMI[m]}のいちのひと` : BADGE_WORD[k].yomi;
+}
 
 const howKey = (b: BadgeChip): keyof typeof BADGE_HOW => (b.kind !== 'chitabi' ? b.kind : b.label === '百度' ? 'hyakudo' : 'sendo');
 
@@ -179,7 +189,7 @@ export function badgeStory(b: BadgeChip): BadgeStory {
   }[k];
   const steps = k === 'tsuki' || k === 'hyakudo' ? null : BADGE_STEPS[b.kind as keyof typeof BADGE_STEPS];
   const next = steps && b.tier < 3 ? `あと${steps[b.tier + 1] - b.n}回で${TIER_NAMES[b.tier + 1]}` : '';
-  return { ...BADGE_WORD[k], how: BADGE_HOW[k], count, steps, next, unit: k === 'tsuki' ? '月' : '週' };
+  return { yomi: yomiOf(b, k), imi: BADGE_WORD[k].imi, how: BADGE_HOW[k], count, steps, next, unit: k === 'tsuki' ? '月' : '週' };
 }
 
 type MinePeriod = { start: string; rows: readonly { place: number; correct: number; mine: boolean }[]; close?: 'close' | 'tie' };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { badgesByUser, meishobuWeeks, shownBadge, badgeText, nextText, bestWeek, isBadgeChoice, tsukiName, badgeStory, badgePeriods, BADGE_HOW, BADGE_KINDS, type Badge, type RecordIn } from '../lib/rankingBadges';
+import { badgesByUser, meishobuWeeks, shownBadge, badgeText, nextText, bestWeek, isBadgeChoice, tsukiName, badgeStory, badgePeriods, BADGE_HOW, BADGE_WORD, BADGE_KINDS, type Badge, type RecordIn } from '../lib/rankingBadges';
 
 const week = (start: string, userId: string, place: number, correct: number, grade = 1): RecordIn => ({ school: 'KU', grade, period: 'week', start, userId, place, correct });
 const month = (start: string, userId: string, place: number, correct: number): RecordIn => ({ school: 'KU', grade: 1, period: 'month', start, userId, place, correct });
@@ -70,6 +70,9 @@ describe('称号', () => {
     expect(badgeStory(c.chitabi)).toMatchObject({ how: BADGE_HOW.hyakudo, count: '100問以上正解した週が1回', steps: null, next: '' });
     // 名前の横に出ている形（next を持たない）からでも、同じ「あと何回」になる
     for (const list of all.values()) for (const b of list) expect(badgeStory({ kind: b.kind, tier: b.tier, n: b.n, label: b.label }).next).toBe(nextText(b));
+    // 札の字の読みが、どの札にもある（2026-12-31 ユーザー指示「説明に読み方も入れて」）
+    expect([a.ichi, a.chitabi, a.meishobu, a.tsuki, c.chitabi].map((b) => badgeStory(b).yomi)).toEqual(['いちのひと', 'ちたび', 'めいしょうぶ', 'じゅういちがつのいちのひと', 'ももたび']);
+    expect(Object.values(BADGE_WORD).every((w) => /^[ぁ-ん]+$/.test(w.yomi))).toBe(true);
     // 全部の種類に、もらい方の文がある
     for (const kind of BADGE_KINDS) expect(badgeStory({ kind, tier: 0, n: 1, label: 'x' }).how.length).toBeGreaterThan(10);
   });

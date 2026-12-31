@@ -9,7 +9,7 @@ import NicknameCheckSheet from '@/components/ranking/NicknameCheckSheet';
 import { ShukkeButton } from '@/components/ranking/ShukkeButtons';
 import BadgeChip from '@/components/ranking/BadgeChip';
 import BadgeButton, { CloseMark, MyRecords } from '@/components/ranking/BadgeButton';
-import { BADGE_HOW, TIER_NAMES, nextText, type Badge, type BadgeKind } from '@/lib/rankingBadges';
+import { BADGE_HOW, BADGE_WORD, TIER_NAMES, nextText, type Badge, type BadgeKind } from '@/lib/rankingBadges';
 import { ATO_WORDS, MAE_WORDS, maeHow, ownsAto, ownsMae } from '@/lib/rankingFutatsuna';
 import { STORAGE_KEYS } from '@/lib/storageKeys';
 import {
@@ -931,14 +931,14 @@ function Settings({ me, reload, open, setOpen, sectionRef }: {
   );
 }
 
-/** 称号の説明（持っていない人にも、もらい方が分かるように） */
-const BADGE_NOTE: [string, string][] = [
-  ['一の人', BADGE_HOW.ichi],
-  ['時めく人', BADGE_HOW.tokimeku],
-  ['名勝負', BADGE_HOW.meishobu],
-  ['千度', BADGE_HOW.sendo],
-  ['百度', BADGE_HOW.hyakudo],
-  ['月の一の人', BADGE_HOW.tsuki],
+/** 称号の説明（持っていない人にも、もらい方が分かるように）。名前の下に読みを付ける */
+const BADGE_NOTE: [string, keyof typeof BADGE_HOW][] = [
+  ['一の人', 'ichi'],
+  ['時めく人', 'tokimeku'],
+  ['名勝負', 'meishobu'],
+  ['千度', 'sendo'],
+  ['百度', 'hyakudo'],
+  ['月の一の人', 'tsuki'],
 ];
 
 /** 称号の一覧と、名前の横に出す1つの選び直し（2026-12-30 ユーザー決定「自分で選び直せる」） */
@@ -986,7 +986,10 @@ function BadgeSettings({ me, reload }: { me: RankMe; reload: () => Promise<void>
         <summary className="cursor-pointer font-bold">称号のもらい方</summary>
         <ul className="mt-1 space-y-0.5">
           {BADGE_NOTE.map(([k, t]) => (
-            <li key={k} className="flex gap-2"><span className="w-[66px] flex-shrink-0 font-bold text-rw-ink">{k}</span><span>{t}</span></li>
+            <li key={k} className="flex gap-2">
+              <span className="w-[82px] flex-shrink-0 font-bold leading-snug text-rw-ink">{k}<span className="block text-[9.5px] font-normal text-rw-ink-soft">{BADGE_WORD[t].yomi}</span></span>
+              <span>{BADGE_HOW[t]}</span>
+            </li>
           ))}
         </ul>
         <p className="mt-1">回数が増えると、色が 白→銅→銀→金 と上がります。一度上がった色は下がりません。週が終わると決まります。</p>
