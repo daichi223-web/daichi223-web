@@ -1,6 +1,6 @@
 // 管理画面の権限（2026-12-18。設計 = docs/staff-access-design.md）。
 //
-//   全校（owner）   … 共通の ID・パスワードで入った人。今までの requireStaff のまま
+//   全校（owner）   … 表 staff_owners にある人（自分のアカウント。x-owner-token）と、共通の ID・パスワードで入った人。requireStaff が見る
 //   学校の先生      … 自分の古文単アカウント（@spec.ed.jp）で入り、表 staff_access に有効な行がある人。自分の学校だけ
 //
 // 学校の先生の端末は、ヘッダ x-staff-token に自分のアクセストークンを付けて呼ぶ
@@ -13,7 +13,8 @@ import type { VercelRequest } from "@vercel/node";
 import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { requireStaff } from "./_requireStaff.js";
-import { SCHOOLS, isTeacherEmail, schoolCode } from "../src/lib/schools.js";
+import { teacherUserByToken } from "./_ownerAccess.js";
+import { SCHOOLS, schoolCode } from "../src/lib/schools.js";
 
 export type StaffScope = {
   /** 記録（updated_by など）に残す名前 */
@@ -37,14 +38,7 @@ function staffToken(req: VercelRequest): string {
 export const isSchoolCall = (req: VercelRequest): boolean => req.headers?.["x-staff-token"] !== undefined;
 
 /** x-staff-token の本人。匿名・先生でないアカウントは null */
-export async function teacherUserOf(req: VercelRequest): Promise<User | null> {
-  const token = staffToken(req);
-  if (!token) return null;
-  const { data, error } = await supabaseAdmin.auth.getUser(token);
-  if (error || !data?.user) return null;
-  const u = data.user;
-  return !u.is_anonymous && isTeacherEmail(u.email ?? "") ? u : null;
-}
+export const teacherUserOf = (req: VercelRequest): Promise<User | null> => teacherUserByToken(staffToken(req));
 
 /** その人が扱える学校。権限が無い・止められているなら null */
 export async function staffCohortOf(userId: string): Promise<string | null> {

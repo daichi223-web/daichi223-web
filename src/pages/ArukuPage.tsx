@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { hasAdminSession } from '@/lib/adminSession';
 import { ArukuDenied, arukuIchiran, arukuYomu, type ArukuItem, type SenseiHeaders } from '@/lib/aruku';
-import { fetchStaffStatus, staffHeaders, teacherEntryOf } from '@/lib/staffAccess';
+import { fetchStaffStatus, ownerHeaders, staffHeaders, teacherEntryOf } from '@/lib/staffAccess';
 
 // 先生だけが見られる「清涼殿・東三条殿を歩く」（/teacher/aruku）。設計 = docs/aruku.md
 // リンクは管理画面（/teacher）にだけ置く（2026-12-30 ユーザー指示「管理画面にリンクを入れたい」）。生徒の画面には置かない。
@@ -34,6 +34,7 @@ async function hairu(): Promise<View> {
   }
   const st = await fetchStaffStatus().catch(() => null);
   const to = teacherEntryOf(st, { asStaff: false, adminSession: false });
+  if (to === 'ownerAccount') return (await yomu(ownerHeaders)) ?? 'error';
   if (typeof to === 'object') return (await yomu(staffHeaders)) ?? 'invite';
   if (st?.failed) return 'error';
   return to === 'invite' ? 'invite' : 'login';

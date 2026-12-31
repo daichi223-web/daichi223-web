@@ -15,6 +15,11 @@ export async function staffHeaders(): Promise<Record<string, string>> {
   return { 'x-staff-token': await accessToken() };
 }
 
+/** 全校の管理者として、自分のアカウントで呼ぶときのヘッダ */
+export async function ownerHeaders(): Promise<Record<string, string>> {
+  return { 'x-owner-token': await accessToken() };
+}
+
 async function call<T>(action: string, body?: Record<string, unknown>): Promise<T> {
   const res = await fetch(`/api/teacher?action=${action}`, {
     method: body ? 'POST' : 'GET',
@@ -36,17 +41,11 @@ export async function fetchStaffStatus(): Promise<StaffStatus> {
   const email = st.email ?? null;
   if (st.isAnonymous || !isTeacherEmail(email ?? '')) return { teacher: false, cohort: null, email };
   try {
-    return { teacher: true, cohort: (await call<{ cohort: string | null }>('staffMe')).cohort, email };
+    const me = await call<{ cohort: string | null; owner?: boolean }>('staffMe');
+    return { teacher: true, cohort: me.cohort, email, ...(me.owner ? { owner: true } : {}) };
   } catch {
     return { teacher: true, cohort: null, email, failed: true };
   }
-}
-
-/** ログイン中の先生が扱える学校（cohort）。権限が無い・先生のアカウントでないときは null */
-export async function fetchStaffCohort(): Promise<string | null> {
-  const st = await fetchStaffStatus();
-  if (st.failed) throw new Error('staff status failed');
-  return st.cohort;
 }
 
 /** 招待を使う。扱えるようになった学校（cohort）を返す */

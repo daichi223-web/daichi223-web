@@ -62,7 +62,7 @@ export default async function aruku(req: VercelRequest, res: VercelResponse) {
     const b = await html(e);
     // 端末には残してよいが、途中の中継には残さない。ログインの違う人へは使い回さない
     res.setHeader("Cache-Control", "private, max-age=604800");
-    res.setHeader("Vary", "x-admin-token, x-staff-token, cookie");
+    res.setHeader("Vary", "x-admin-token, x-owner-token, x-staff-token, cookie");
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     return res.status(200).send(b.subarray(n * BUN, (n + 1) * BUN));
   } catch (e) {

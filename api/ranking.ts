@@ -34,6 +34,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { isAnonymousUser } from "./_mergeTicket.js";
 import { requireStaff } from "./_requireStaff.js";
+import { isOwnerUser } from "./_ownerAccess.js";
 import { staffCohortOf } from "./_staffAccess.js";
 import { getEncryptionKey, decrypt } from "./_pii.js";
 import { schoolCode, isTeacherEmail } from "../src/lib/schools.js";
@@ -103,11 +104,11 @@ async function viewerOf(user: User): Promise<Viewer | null> {
 
 /**
  * 先生の画面に組・番号を出してよいか。出すのは、招待されて自分の学校を見る先生（表 staff_access）と、
- * 同じ端末で教員画面にログインしている人（Cookie）だけ。メールの形とプロフィールの role は、出す理由にしない
+ * 全校の管理者（表 staff_owners）、同じ端末で教員画面にログインしている人（Cookie）だけ。メールの形とプロフィールの role は、出す理由にしない
  */
 async function maySeeClassNumbers(req: VercelRequest, user: User, school: string): Promise<boolean> {
   const owner = await requireStaff({ method: "GET", headers: { cookie: req.headers?.cookie } }).then(() => true, () => false);
-  if (owner) return true;
+  if (owner || (await isOwnerUser(user.id).catch(() => false))) return true;
   const cohort = await staffCohortOf(user.id).catch(() => null);
   return cohort !== null && schoolCode(cohort) === school;
 }

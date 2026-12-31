@@ -9,7 +9,7 @@ function denied(action: string, { status, body }: Call): boolean {
   if ([401, 403, 405].includes(status)) return true;
   if (action === 'guestLogin' || action === 'guestCheck') return !/"(token|ok)":(true|"[^"]+")/.test(JSON.stringify(body));
   if (status === 500) return (body as { error?: string } | null)?.error === 'PERMISSION_DENIED'; // 断っているが番号が 500 のもの（overrideAnswer・upsertOverride）
-  if (action === 'staffMe') return JSON.stringify(body) === '{"cohort":null}'; // 「先生ではない」という返事
+  if (action === 'staffMe') return JSON.stringify(body) === '{"cohort":null,"owner":false}'; // 「先生でも管理者でもない」という返事
   return false;
 }
 let handler: (req: unknown, res: unknown) => Promise<unknown>;
@@ -56,6 +56,7 @@ describe('教員の操作は、本人確認なしでは通らない', () => {
       { 'x-admin-token': 'chigau' },
       { authorization: 'Bearer chigau' },
       { 'x-staff-token': 'chigau' },
+      { 'x-owner-token': 'chigau' },
       { cookie: 'admin_session=chigau; admin_csrf=x', 'x-csrf-token': 'x' },
     ];
     for (const a of ACTIONS) for (const h of keys) {

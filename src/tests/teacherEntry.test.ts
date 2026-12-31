@@ -11,6 +11,10 @@ describe('teacherEntryOf（/teacher の入口）', () => {
     expect(teacherEntryOf(teacher('nishi'), { asStaff: true, adminSession: true })).toEqual({ cohort: 'nishi' });
   });
 
+  it('全校の管理者のアカウントは、共通のログインが無くても全校の画面', () => {
+    for (const asStaff of [true, false]) for (const cohort of [null, 'nishi']) expect(teacherEntryOf({ ...teacher(cohort), owner: true }, { asStaff, adminSession: false })).toBe('ownerAccount');
+  });
+
   it('招待の無い先生用のアカウントには、共通のログインではなく招待の案内を出す', () => {
     expect(teacherEntryOf(teacher(null), none)).toBe('invite');
     expect(teacherEntryOf(teacher(null, true), none)).toBe('invite');

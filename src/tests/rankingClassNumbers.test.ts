@@ -119,6 +119,10 @@ describe('先生の画面の組・番号', () => {
     expect(await numbers('ku-teacher', { cookie: 'admin_session=other' })).toEqual([[null, null]]);
     expect(await numbers('ku-teacher', { 'x-admin-token': 'owner-token' })).toEqual([[null, null]]);
   });
+  it('全校の管理者のアカウントなら、共通のログインが無くても見える', async () => {
+    db.tables.staff_owners = [{ user_id: 'ku-teacher' }];
+    expect(await numbers('ku-teacher')).toEqual([[3, 12]]);
+  });
   it('端末に残った前の控え（先生の板）は使わずに消す。生徒の板はそのまま使う', () => {
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });

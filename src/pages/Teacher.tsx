@@ -5,7 +5,7 @@ import FeedbackTab from "../components/teacher/FeedbackTab";
 import HomeworkTab from "../components/teacher/HomeworkTab";
 import RankingTab from "../components/teacher/RankingTab";
 import StaffTab from "../components/teacher/StaffTab";
-import { fetchStaffStatus, staffHeaders, teacherEntryOf, type StaffStatus } from "../lib/staffAccess";
+import { fetchStaffStatus, ownerHeaders, staffHeaders, teacherEntryOf, type StaffStatus } from "../lib/staffAccess";
 import { DEFAULT_SCHOOL, schoolCode, schoolLabel } from "../lib/schools";
 import { dataParser } from "../utils/dataParser";
 import bundledTextsIndex from "../data/textsIndex.json";
@@ -59,25 +59,26 @@ function readCookie(key: string): string | null {
   return m ? decodeURIComponent(m[1]) : null;
 }
 
-// ほかの学校の先生として開いている間は true。共通のログインは使わず、自分のアカウントのトークンだけを付ける
-let schoolView = false;
+// 自分のアカウントで開いている間は、学校の先生なら "school"、全校の管理者なら "owner"。
+// 共通のログインは使わず、自分のアカウントのトークンだけを付ける。null は共通のログイン
+let accountView: "school" | "owner" | null = null;
 
 async function callAPI(path: string, body?: any) {
   const method = body ? "POST" : "GET";
   const headers: Record<string, string> = {};
   if (body) headers["Content-Type"] = "application/json";
 
-  if (schoolView) Object.assign(headers, await staffHeaders());
+  if (accountView) Object.assign(headers, await (accountView === "owner" ? ownerHeaders() : staffHeaders()));
 
   // 状態変更系は CSRF token を付与（cookie 経路時のみ必要、レガシー経路では無視される）
-  if (!schoolView && method !== "GET") {
+  if (!accountView && method !== "GET") {
     const csrf = readCookie("admin_csrf");
     if (csrf) headers["x-csrf-token"] = csrf;
   }
 
   // 既存 localStorage セッション（レガシー）が残っていれば header 経由でも認証を通す。
   // Cookie が発行されていればそちらが優先される（credentials: 'include'）。
-  const legacyTok = schoolView ? null : getToken();
+  const legacyTok = accountView ? null : getToken();
   if (legacyTok) headers["x-admin-token"] = legacyTok;
 
   const res = await fetch(path, {
@@ -91,12 +92,12 @@ async function callAPI(path: string, body?: any) {
 }
 
 /**
- * /teacher の入口。共通の ID・パスワードで入っている人は全校の画面（OwnerTeacher）、
+ * /teacher の入口。共通の ID・パスワードで入っている人と、全校の管理者のアカウントは全校の画面（OwnerTeacher）、
  * 招待されたほかの学校の先生は自分の学校の画面（SchoolTeacher）。/account の「管理画面を開く」は ?staff=1 を付けて来る。
  */
 export default function Teacher() {
   const [asStaff] = useState(() => new URLSearchParams(window.location.search).get("staff") === "1");
-  const [view, setView] = useState<"checking" | "owner" | "denied" | "invite" | { cohort: string }>(() => (!asStaff && getToken() ? "owner" : "checking"));
+  const [view, setView] = useState<"checking" | "owner" | "ownerAccount" | "denied" | "invite" | { cohort: string }>(() => (!asStaff && getToken() ? "owner" : "checking"));
   const [status, setStatus] = useState<StaffStatus | null>(null);
   useEffect(() => {
     if (view !== "checking") return;
@@ -123,6 +124,7 @@ export default function Teacher() {
       </div>
     );
   if (view === "invite") return <NeedInvite status={status} onRetry={() => setView("checking")} onOwner={() => setView("owner")} />;
+  if (view === "ownerAccount") return <AccountOwnerTeacher />;
   if (view !== "owner") return <SchoolTeacher cohort={view.cohort} onOwner={() => setView("owner")} />;
   // ログアウトしたら入口の判定からやり直す（先生用のアカウントなら招待の案内に戻る）
   return <OwnerTeacher onSignedOut={() => setView("checking")} />;
@@ -203,11 +205,11 @@ function SchoolTeacher({ cohort, onOwner }: { cohort: string; onOwner: () => voi
   const [words, setWords] = useState<any[]>([]);
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    schoolView = true;
+    accountView = "school";
     setReady(true);
     void dataParser.loadData().then(() => setWords(dataParser.getAllWords()), () => {});
     return () => {
-      schoolView = false;
+      accountView = null;
     };
   }, []);
   if (!ready) return null;
@@ -262,8 +264,22 @@ function questionDisplay(words: any[], qid: string): string {
   return same.length === 1 ? word.lemma : `${word.lemma} (意味${same.findIndex((w) => w.qid === qid) + 1})`;
 }
 
-function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
-  const [token, setToken] = useState<string | null>(() => getToken());
+/** 全校の管理者が、自分のアカウントのまま開く全校の画面（共通の ID は使わない） */
+function AccountOwnerTeacher() {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    accountView = "owner";
+    setReady(true);
+    return () => {
+      accountView = null;
+    };
+  }, []);
+  return ready ? <OwnerTeacher account /> : null;
+}
+
+/** account … 自分のアカウントで開いている（共通のログインは使わないので、ログイン欄もログアウトも出さない） */
+function OwnerTeacher({ onSignedOut, account = false }: { onSignedOut?: () => void; account?: boolean } = {}) {
+  const [token, setToken] = useState<string | null>(() => (account ? "account" : getToken()));
   const [activeTab, setActiveTab] = useState<"answers" | "candidates" | "analytics" | "texts" | "noble" | "quizrange" | "usage" | "guest" | "feedback" | "ranking" | "staff" | "homework">("usage");
   const [rows, setRows] = useState<any[]>([]);
   const [candidates, setCandidates] = useState<any[]>([]);
@@ -294,7 +310,7 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
       } catch (e: any) {
         const msg = String(e?.message || e);
         // Detect permission errors so we can show the login form cleanly
-        if (msg.includes("PERMISSION_DENIED") || msg.includes("403")) {
+        if (!account && (msg.includes("PERMISSION_DENIED") || msg.includes("403"))) {
           await logoutAdmin();
           setToken(null);
           setErr(null);
@@ -445,6 +461,7 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
       </div>
       <button
         onClick={async () => {
+          if (account) return window.location.reload();
           await logoutAdmin();
           setToken(null);
           setErr(null);
@@ -452,7 +469,7 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
         }}
         className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg transition"
       >
-        ログアウトしてやり直す
+        {account ? "もう一度" : "ログアウトしてやり直す"}
       </button>
     </div>
   );
@@ -506,7 +523,7 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
               <span className="sm:hidden">📤出</span>
               <span className="hidden sm:inline">📤 候補をエクスポート</span>
             </button>
-            <button
+            {!account && <button
               onClick={async () => {
                 await logoutAdmin();
                 setToken(null);
@@ -519,7 +536,7 @@ function OwnerTeacher({ onSignedOut }: { onSignedOut?: () => void } = {}) {
               title="セッション cookie を失効させて再度ログインが必要な状態に戻す"
             >
               ログアウト
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -1547,7 +1564,7 @@ function CohortUrlList({ cohorts }: { cohorts: string[] }) {
           );
         })}
       </div>
-      {!schoolView && <div className="text-[11px] text-slate-500 mt-2">
+      {accountView !== "school" && <div className="text-[11px] text-slate-500 mt-2">
         生徒がこの URL を踏むとブラウザに cohort 情報が保存され、以後はその cohort の公開教材だけが見えます。
         <code className="bg-white px-1 rounded">default</code> は全員共通の URL。
       </div>}

@@ -6,13 +6,14 @@
 //   POST { action: "revokeStaffInvite", id }              → { ok }
 //   POST { action: "setStaffActive", id, active }         → { ok }
 // 先生のアカウント（x-staff-token）:
-//   GET  ?action=staffMe                                  → { cohort } （権限が無ければ null）
+//   GET  ?action=staffMe                                  → { cohort, owner } （学校の権限が無ければ cohort は null。owner＝全校の管理者）
 //   POST { action: "acceptStaffInvite", token }           → { ok, cohort }
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { createHash, randomBytes } from "node:crypto";
 import { supabaseAdmin } from "./_supabaseAdmin.js";
 import { requireStaff } from "./_requireStaff.js";
 import { isInvitableSchool, staffCohortOf, teacherUserOf } from "./_staffAccess.js";
+import { isOwnerUser } from "./_ownerAccess.js";
 import { SCHOOLS } from "../src/lib/schools.js";
 
 const INVITE_DAYS = 7;
@@ -122,7 +123,8 @@ export async function staffMe(req: VercelRequest, res: VercelResponse) {
   try {
     const user = await teacherUserOf(req);
     res.setHeader("Cache-Control", "no-store");
-    return res.status(200).json({ cohort: user ? await staffCohortOf(user.id) : null });
+    const [cohort, owner] = user ? await Promise.all([staffCohortOf(user.id), isOwnerUser(user.id)]) : [null, false];
+    return res.status(200).json({ cohort, owner });
   } catch (e) {
     return fail(res, e);
   }
