@@ -29,10 +29,10 @@ export default function AffixList() {
         {/* ヘッダー */}
         <div className="flex items-center gap-4 mb-4">
           <Link
-            to="/read/reference"
+            to="/read/grammar/list"
             className="text-sm font-bold text-rw-ink-soft hover:text-rw-ink transition-colors"
           >
-            ← 文法リファレンス
+            ← 文法道場
           </Link>
         </div>
         <h1 className="text-[22px] sm:text-2xl font-black text-rw-ink tracking-tight mb-1">

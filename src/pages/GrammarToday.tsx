@@ -22,6 +22,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { explainUrl } from "@/lib/returnTo";
 import { DrillSession, type DrillAnswered, type DrillResult } from "@/components/grammar/DrillSession";
 import { AuxCardSession, savedGrowthOfAux, withdrawPromoted, type AuxCardAnswered } from "@/components/grammar/AuxCardSession";
 import { DojoRangeSheet, sameDojoRange, titleOfTopic, categoryOfTopic, type SheetTab } from "@/components/grammar/DojoRangeSheet";
@@ -515,6 +516,7 @@ function GrammarToday() {
               drills={session.drills}
               supportBank={session.supportBank.length ? session.supportBank : session.drills}
               route="today"
+              studyLink
               onAnswered={onDrillAnswered}
               onComplete={handleDrillComplete}
               onSaveFailed={(n) => {
@@ -526,6 +528,7 @@ function GrammarToday() {
               key={`c${mySeq}`}
               questions={session.cards}
               route={auxRoute}
+              studyLink
               boxes={session.boxes}
               srs={session.srs}
               continueStreak={session.drills.length > 0}
@@ -656,7 +659,7 @@ function GrammarToday() {
                       <span className="text-[12px] tracking-tight text-rw-ink-soft min-w-0">
                         {boxDots(r.before)} {T.advancedFrom} <span className="text-rw-accent font-black">{boxDots(r.after)}</span>
                       </span>
-                      <Link to={`/read/reference/${info.topicId}`} className="ml-auto shrink-0 text-xs font-black text-rw-primary hover:underline">
+                      <Link to={explainUrl(info.topicId)} className="ml-auto shrink-0 text-xs font-black text-rw-primary hover:underline">
                         {T.reference}
                       </Link>
                     </li>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { explainUrl } from "@/lib/returnTo";
 import type { GrammarDrill } from "@/lib/kobun/types";
 import { fetchTodayReviewWithBankAndStatus } from "@/lib/kobun/dojoData";
 import { DrillSession, type DrillResult } from "@/components/grammar/DrillSession";
@@ -214,12 +215,13 @@ export default function GrammarDojoReview() {
               <span className="ml-auto shrink-0 text-[10px] font-black text-rw-paper bg-rw-primary px-2 py-0.5 rounded-full">{phase === "drill" ? T.stageDrill : T.stageAux}</span>
             </div>
             {phase === "drill" ? (
-              <DrillSession key={round} drills={batch.drills} supportBank={batch.supportBank} onComplete={handleDrillComplete} />
+              <DrillSession key={round} drills={batch.drills} supportBank={batch.supportBank} studyLink onComplete={handleDrillComplete} />
             ) : (
             <AuxCardSession
               key={round}
               questions={batch.cards}
               route="review"
+              studyLink
               boxes={batch.boxes}
               srs={batch.srs}
               continueStreak={batch.drills.length > 0}
@@ -331,7 +333,7 @@ export default function GrammarDojoReview() {
                         <span className="text-[12px] tracking-tight text-rw-ink-soft min-w-0">
                           {boxDots(r.before)} {T.advancedFrom} <span className="text-rw-accent font-black">{boxDots(r.after)}</span>
                         </span>
-                        <Link to={`/read/reference/${info.topicId}`} className="ml-auto shrink-0 text-xs font-black text-rw-primary hover:underline">
+                        <Link to={explainUrl(info.topicId)} className="ml-auto shrink-0 text-xs font-black text-rw-primary hover:underline">
                           {T.reference}
                         </Link>
                       </li>

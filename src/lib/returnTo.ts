@@ -110,10 +110,12 @@ export function topicUrlWithBack(topicId: string, back: string | null | undefine
   return back ? `${base}?back=${encodeURIComponent(back)}` : base;
 }
 
-/** 単元ページから解説ページへ行く URL。解説ページが「← ドリルに戻る」を出せるよう、来た単元（と、その単元の戻り先）を付ける */
-export function referenceUrlFromTopic(topicId: string, back: string | null | undefined): string {
-  const q = `from=${encodeURIComponent(topicId)}`;
-  return `/read/reference/${topicId}?${q}${back ? `&back=${encodeURIComponent(back)}` : ""}`;
+/** 単元ページの中の解説の位置（動画・ポイント・詳しい解説の始まり） */
+export const EXPLAIN_ANCHOR = "kaisetsu";
+
+/** 単元の解説を読みに行く URL（単元ページを解説の位置で開く。2026-12-27 文法リファレンスを単元ページにまとめた） */
+export function explainUrl(topicId: string, back?: string | null): string {
+  return `${topicUrlWithBack(topicId, back)}#${EXPLAIN_ANCHOR}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -138,13 +140,4 @@ export function wordCardBack(raw: string | null | undefined): { path: string; la
   const path = safeDojoBackPath(raw);
   if (path && path.split(/[?#]/)[0].startsWith("/read/texts/")) return { path, label: "← 教材に戻る" };
   return { path: VOCAB_HOME, label: "← 単語一覧" };
-}
-
-/**
- * 解説ページの「← ドリルに戻る」の行き先。?from= が単元の ID の形（英数字とハイフン）のときだけ、その単元ページの URL を返す。
- * それ以外（無い・パスや URL が入っている）は null ＝ リンクを出さない
- */
-export function drillUrlFromReference(from: string | null | undefined, back: string | null | undefined): string | null {
-  if (!from || !/^[a-z0-9][a-z0-9-]*$/i.test(from)) return null;
-  return topicUrlWithBack(from, safeDojoBackPath(back));
 }

@@ -102,7 +102,7 @@ update learning_events set user_id = to_uid where user_id = from_uid;
 | grammar | open | `lesson-section` : 単元ID:見出し | ctx.mode=`explain`／`skip`（分かっている節は問題だけ）、ctx.recommended | `src/components/grammar/LessonSession.tsx` | — |
 | grammar | open | `gloss` : 用語 | 「〜って？」で用語の意味を聞いた。ctx.mode=`lesson`、ctx.topic | `src/components/grammar/LessonSession.tsx` | — |
 | grammar | view | `video` : topic_id | — | `src/pages/GrammarDojoTopic.tsx:208` | CODEX |
-| grammar | view | `topic` : topic_id | — | `src/pages/GrammarDojoTopic.tsx:52` | CODEX |
+| grammar | view | `topic` : topic_id | 解説の位置（`#kaisetsu`）を開いたときは route=`kaisetsu`（2026-12-27。教材の「文法解説」など） | `src/pages/GrammarDojoTopic.tsx` | CODEX |
 | text | view | `text` : slug | ctx.layer | `src/lib/kobun/progress.ts` initProgress / setCurrentLayer | — |
 | text | view | `guide` : slug | — | `src/pages/TextGuide.tsx:48` | — |
 | text | open | `lemma` : 見出し語 | ctx.text=slug | `src/lib/kobun/progress.ts` recordVocabOpen | — |

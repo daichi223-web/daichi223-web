@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
-import { makeReturnTo, quizUrlWithReturn, topicUrlWithBack } from "@/lib/returnTo";
+import { explainUrl, makeReturnTo, quizUrlWithReturn, topicUrlWithBack } from "@/lib/returnTo";
 import type { Token, LayerId, TokenAnalysis, TokenDecider } from "@/lib/kobun/types";
 import { ReibunSentence, DECIDER_STYLE } from "@/components/grammar/ReibunSentence";
 import { addVocabEntry, recordHintOpen } from "@/lib/kobun/progress";
@@ -325,7 +325,7 @@ function PopoverContent({
             style={{ color: 'var(--layer-1)' }}
             onClick={() => {
               onClose();
-              navigate(`/read/reference/${token.grammarRefId}`);
+              navigate(explainUrl(token.grammarRefId!, makeReturnTo(location.pathname, location.search, token.id)));
             }}
           >
             📘 文法解説 →

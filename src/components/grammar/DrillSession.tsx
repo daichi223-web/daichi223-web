@@ -3,6 +3,7 @@ import {
   planFollowUp, applyFollowUp, hasSupportCandidate, nextStepLabel,
   SUPPORT_REASONS, SUPPORT_LIMIT, skillLabel, type SupportReason, type DrillStep,
 } from '@/lib/kobun/drillSupport';
+import { findContrast } from '@/lib/kobun/drillContrast';
 import { drillThread, drillFeedbackWord, isDrillAnswerCorrect } from '@/lib/kobun/drillThread';
 import type { ItemStat } from '@/lib/quizSelector';
 import type { GrammarDrill, GrammarTopic } from "@/lib/kobun/types";
@@ -23,6 +24,7 @@ import { noteAnswer, resetAnswerStreak } from "@/lib/answerStreak";
 import { ChoiceList, DrillContext, ExampleBlock, QuestionHead, QuizProgress } from "@/components/quiz/ChoiceQuestion";
 import { drillFace } from "@/lib/quiz/drillFace";
 import { MarkdownContent } from "./MarkdownContent";
+import { StudyTopicLink } from "./StudyTopicLink";
 
 /** 選択肢の表示順をシャッフル（正解が先頭に固定されるのを防ぐ）。入力は破壊しない。 */
 function shuffleChoices(arr: string[]): string[] {
@@ -77,6 +79,7 @@ export function DrillSession({
   onSaveFailed,
   route,
   onAnswered,
+  studyLink = false,
 }: {
   drills: GrammarDrill[];
   supportBank?: GrammarDrill[];
@@ -90,6 +93,8 @@ export function DrillSession({
   route?: string;
   /** 1問に答えた時点で1回だけ呼ぶ（手前の問題・もう一度も1問として。2026-12-14 F2 追加）。省いたときは今までと同じ */
   onAnswered?: (a: DrillAnswered) => void;
+  /** 問題の下に「この単元を学ぶ」を出す（単元ページの外で解くとき） */
+  studyLink?: boolean;
 }) {
   const [idx, setIdx] = useState(0);
   const [selected, setSelected] = useState<string | null>(null);
@@ -102,10 +107,11 @@ export function DrillSession({
   const [savingCount, setSavingCount] = useState(0);
   const [saveFailed, setSaveFailed] = useState(0);
   const saveFailedRef = useRef(0);
-  const [pointsOpen, setPointsOpen] = useState(false);
+  // 解説の開閉。null＝まだ押していない（不正解なら開いて見せる。2026-12-26）
+  const [pointsOpen, setPointsOpen] = useState<boolean | null>(null);
   const [topics, setTopics] = useState<Record<string, TopicState>>({});
   // 答えたあとに開く「この問題の説明」（問題の refHeading と同じ見出しの節。2026-11-15「説明→ドリル→説明」）
-  const [sectionOpen, setSectionOpen] = useState(false);
+  const [sectionOpen, setSectionOpen] = useState<boolean | null>(null);
   // 読み込みの状態は ref にも持つ（同じ単元を二重に取りに行かない）
   const topicsRef = useRef<Record<string, TopicState>>({});
   const loadTopic = (id: string) => {
@@ -143,6 +149,18 @@ export function DrillSession({
   // 「どこで迷いましたか？」は、手前の問題があるときだけ出す（無い所で押しても何も変わらなかったため）
   const canAskReason = !!drill && answered && !isCorrect && step.role !== 'retry' && added + 2 <= SUPPORT_LIMIT
     && hasSupportCandidate(drill, supportBank, new Set(queue.map(s => s.drill.id)));
+
+  // 選んだ答えのほうが正解になる問題（見くらべ）。これから出る問題と、手前に出るかもしれない問題は除く（答えが先に見えるため）
+  const contrast = useMemo(() => {
+    if (!drill || selected === null || isDrillAnswerCorrect(drill, selected)) return null;
+    const avoid = new Set(queue.slice(idx + 1).map(s => s.drill.id));
+    for (const key of Object.keys(SUPPORT_REASONS) as SupportReason[]) {
+      const f = planFollowUp(queue, idx, supportBank, key, stats);
+      if (f?.type === 'support') avoid.add(f.drill.id);
+    }
+    return findContrast(drill, selected, supportBank, avoid);
+    // 答えたときに1回決める（「つぎへ」で並びが変わっても、見ている例は変えない）
+  }, [drill?.id, idx, selected]);
 
   // 答え合わせの先生と自分（単語クイズと同じ設定）
   const [teacherId] = useChatTeacher();
@@ -236,13 +254,13 @@ export function DrillSession({
     setIdx((i) => i + 1);
     setSelected(null);
     setReason('auto');
-    setPointsOpen(false);
-    setSectionOpen(false);
+    setPointsOpen(null);
+    setSectionOpen(null);
   };
 
   // 「この単元の基礎を確認する」：解説ページへ移るとドリルが消えるので、その場で単元の「ポイント」を開く
   const togglePoints = () => {
-    setPointsOpen(o => !o);
+    setPointsOpen(!pointsShown);
     loadTopic(drill.topicId);
   };
   const topicState = topics[drill.topicId];
@@ -251,6 +269,10 @@ export function DrillSession({
   const section = typeof topicState === 'object' && drill.refHeading
     ? topicState.sections.find(x => x.heading === drill.refHeading && x.content?.trim()) ?? null
     : null;
+
+  const sectionShown = sectionOpen ?? !isCorrect;
+  // 読み込みが終わってから開く（節のある問題で、ポイントが一瞬出ないように）
+  const pointsShown = pointsOpen ?? typeof topicState === 'object';
 
   const choices = displayChoices;
   const mainNo = queue.slice(0, idx + 1).filter(s => s.role === 'main').length;
@@ -297,7 +319,8 @@ export function DrillSession({
               // 連続正解（もう一度の問題も別に数えるよう、問題の段 step ごと）
               streak: step ? noteAnswer(step, selected !== null && isDrillAnswerCorrect(drill, selected)) : undefined,
             })}
-            canAdvance
+            // 不正解のときは、読み終わる前に吹き出しに触れて進まないよう「つぎへ」だけで進む
+            canAdvance={isCorrect}
             onNext={handleNext}
             teacher={TEACHERS[teacherId]}
             teacherSrc={teacherImage(teacherId, tone)}
@@ -307,6 +330,31 @@ export function DrillSession({
           />
 
           {/* ここから下は吹き出しの外（吹き出しの領域は全体が「タップで次へ」になるため、押すものは外に置く） */}
+          {contrast && (
+            <section className="mt-4 p-3 rounded-2xl border border-rw-rule bg-rw-paper text-rw-ink">
+              <h2 className="text-xs font-black text-rw-primary mb-2">見くらべ：「{selected}」が正解になる例</h2>
+              {!contrast.context?.includes('【') && <p className="text-xs font-bold mb-1">{contrast.prompt}</p>}
+              <p className="font-serif text-[15px] leading-relaxed">
+                <DrillContext text={contrast.context ?? ''} word={drillFeedbackWord(contrast)} answered />
+              </p>
+              <p className="mt-2 text-[13px] leading-relaxed whitespace-pre-wrap">{contrast.explanation}</p>
+            </section>
+          )}
+          {/* この問題の説明（節）をその場で開く。不正解なら最初から開いておく */}
+          {section && (
+            <div className="mt-3">
+              <button type="button" onClick={() => setSectionOpen(!sectionShown)} aria-expanded={sectionShown}
+                className={`text-xs font-black underline ${isCorrect ? 'text-rw-ink-soft' : 'text-rw-primary'}`}>
+                📖 {section.heading.includes('「') ? section.heading : `「${section.heading}」`}の説明 {sectionShown ? '▴' : '▾'}
+              </button>
+              {sectionShown && (
+                <div className="mt-2 p-4 rounded-2xl border-2 border-rw-ink bg-rw-paper text-rw-ink">
+                  <h2 className="text-xs font-black tracking-wider text-rw-primary mb-2">{section.heading}</h2>
+                  <MarkdownContent content={section.content} />
+                </div>
+              )}
+            </div>
+          )}
           {canAskReason && (
             <fieldset className="mt-4 border-t border-rw-rule pt-3">
               <legend className="text-xs font-bold pt-3 text-rw-ink">どこで迷いましたか？</legend>
@@ -325,28 +373,13 @@ export function DrillSession({
           {!canAskReason && followUp?.type === 'retry' && (
             <p className="text-xs mt-4 leading-relaxed text-rw-ink">この問題は、最後にもう一度出します。</p>
           )}
-          {/* この問題の説明（節）をその場で開く。正解でも不正解でも出す */}
-          {section && (
-            <div className="mt-3">
-              <button type="button" onClick={() => setSectionOpen(o => !o)} aria-expanded={sectionOpen}
-                className={`text-xs font-black underline ${isCorrect ? 'text-rw-ink-soft' : 'text-rw-primary'}`}>
-                📖 {section.heading.includes('「') ? section.heading : `「${section.heading}」`}の説明を見る {sectionOpen ? '▴' : '▾'}
-              </button>
-              {sectionOpen && (
-                <div className="mt-2 p-4 rounded-2xl border-2 border-rw-ink bg-rw-paper text-rw-ink">
-                  <h2 className="text-xs font-black tracking-wider text-rw-primary mb-2">{section.heading}</h2>
-                  <MarkdownContent content={section.content} />
-                </div>
-              )}
-            </div>
-          )}
           {!isCorrect && !support && !section && (
             <div className="mt-3">
-              <button type="button" onClick={togglePoints} aria-expanded={pointsOpen}
+              <button type="button" onClick={togglePoints} aria-expanded={pointsShown}
                 className="text-xs underline text-rw-primary">
-                この単元の基礎を確認する {pointsOpen ? '▴' : '▾'}
+                この単元の基礎を確認する {pointsShown ? '▴' : '▾'}
               </button>
-              {pointsOpen && (
+              {pointsShown && (
                 <div
                   className="mt-2 p-4 rounded-2xl border-l-4"
                   style={{ background: "var(--rw-primary-soft)", borderLeftColor: "var(--rw-primary)" }}
@@ -389,6 +422,7 @@ export function DrillSession({
       )}
 
       <QuizProgress no={mainNo} total={drills.length} score={correctCount} />
+      {studyLink && <StudyTopicLink topicId={drill.topicId} answered={answered} />}
     </div>
   );
 }

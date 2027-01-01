@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import type { GrammarTopic, GrammarMedia, GrammarDrill, TopicProgress } from "@/lib/kobun/types";
 import { fetchJsonAsset } from "@/lib/fetchJson";
 import {
   fetchMedia, fetchDrills, fetchDojoTopicLevels, markWatched, saveTopicResult, getAllTopicProgressOrThrow, drillLevel,
 } from "@/lib/kobun/dojoData";
 import { loadLearningSnapshot, statsMapOf } from '@/lib/learningSnapshot';
-import { fetchTopicMeta } from "@/lib/kobun/grammarTopicMeta";
+import { fetchTopicMeta, topicMetaFromIndex } from "@/lib/kobun/grammarTopicMeta";
 import { pickQuestions, type ItemStat } from '@/lib/quizSelector';
 import { computeDojoLevel } from "@/lib/kobun/dojoLevel";
 import { logEvent } from "@/lib/learningEvents";
@@ -17,7 +17,7 @@ import { readLessonDone, writeDojoLastTopic } from "@/lib/kobun/dojoLocal";
 import { TEACHER_VOICE_ENABLED } from "@/lib/teachers";
 import { TeacherGuide } from "@/components/quiz/TeacherGuide";
 import { dojoTopicGuide } from "@/lib/kobun/teacherGuide";
-import { dojoBack, safeDojoBackPath, topicUrlWithBack, referenceUrlFromTopic } from "@/lib/returnTo";
+import { dojoBack, safeDojoBackPath, topicUrlWithBack, EXPLAIN_ANCHOR } from "@/lib/returnTo";
 import { QuizBackground } from "@/components/quiz/QuizBackground";
 import { QUIZ_BACKGROUND_COLORS, useQuizBackground, useQuizBackgroundColor } from "@/lib/quizBackground";
 
@@ -54,6 +54,8 @@ function maxUnlockedLevel(
 
 /** 1セッションで出題する問題数（各レベル約20問のバンクからシャッフルして抽出） */
 const SESSION_SIZE = 8;
+import { TopicExplanation } from "@/components/grammar/TopicExplanation";
+import { OVERVIEW_TOPICS } from "@/lib/kobun/overviewTopics";
 import { VideoEmbed } from "@/components/grammar/VideoEmbed";
 import { DrillSession, type DrillResult } from "@/components/grammar/DrillSession";
 import { LessonSession } from "@/components/grammar/LessonSession";
@@ -83,6 +85,9 @@ const MAIN_SHADOW = { boxShadow: "0 4px 0 var(--rw-ink)" };
 export default function GrammarDojoTopic() {
   const { topicId } = useParams();
   const [searchParams] = useSearchParams();
+  // 解説を読みに来たとき（教材の「文法解説」など）は、解説の位置まで送る
+  const toExplain = useLocation().hash === `#${EXPLAIN_ANCHOR}`;
+  const parts = (topicId && OVERVIEW_TOPICS[topicId]) || null;
   // どこから来たか（教材・学び始め・単語道場）。通してよいパスだけ受け取る
   const backParam = safeDojoBackPath(searchParams.get("back"));
   const back = dojoBack(backParam);
@@ -93,6 +98,8 @@ export default function GrammarDojoTopic() {
   const [answerStats, setAnswerStats] = useState<Record<string, ItemStat>>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  // 解説は読めたが、ドリルと記録が読めなかった（解説だけ出す）
+  const [drillError, setDrillError] = useState(false);
   const [reloadSeq, setReloadSeq] = useState(0);
   const [phase, setPhase] = useState<Phase>("learn");
   // 先生の台本（public/grammar-lessons/<id>.json。2026-11-16）。undefined＝読み込み中、null＝無い（解説の節から組む）
@@ -174,14 +181,24 @@ export default function GrammarDojoTopic() {
 
   useEffect(() => {
     if (!topicId) return;
-    logEvent({ area: "grammar", action: "view", targetType: "topic", targetId: topicId });
+    logEvent({
+      area: "grammar", action: "view", targetType: "topic", targetId: topicId,
+      ...(toExplain ? { route: "kaisetsu" } : {}), // 解説を読みに来た分を、ドリルをしに来た分と分ける
+    });
+    // 開いたときに1回
   }, [topicId]);
+
+  const scrollToExplain = () => document.getElementById(EXPLAIN_ANCHOR)?.scrollIntoView({ block: "start" });
+  useEffect(() => {
+    if (toExplain && !loading && !loadError) scrollToExplain();
+  }, [toExplain, loading, loadError, topicId]);
 
   useEffect(() => {
     if (!topicId) return;
     let cancelled = false;
     setLoading(true);
     setLoadError(false);
+    setDrillError(false);
     setPhase("learn");
     setResult(null);
     setLevelUp(null);
@@ -189,7 +206,10 @@ export default function GrammarDojoTopic() {
     nextReq.current = null;
     Promise.all([
       fetchJsonAsset<GrammarTopic>(`/grammar/${topicId}.json`),
-      fetchMedia(topicId),
+      // まとめの解説には、束ねている単元の動画を出す（同じ動画は1つに）
+      Promise.all([topicId, ...(OVERVIEW_TOPICS[topicId] ?? [])].map(fetchMedia)).then((l) => [
+        ...new Map(l.flat().map((x) => [x.storagePath, x])).values(),
+      ]),
       fetchDrills(topicId),
       // 到達度は「失敗したら例外」の版で読む。読めないまま進むと、空の到達度を元に結果を保存して過去の最高記録を下げてしまう
       getAllTopicProgressOrThrow(),
@@ -212,10 +232,16 @@ export default function GrammarDojoTopic() {
       const lvls = [1, 2, 3, 4, 5].filter((L) => d.some((x) => drillLevel(x) === L));
       setSelLevel(initialLevel(lvls, p, topicId));
       setLoading(false);
-    }).catch(() => {
-      // 5つのうち1つでも例外になると「読み込み中...」のまま止まっていた。失敗の表示へ
+    }).catch(async () => {
+      // 5つのうち1つでも例外になると「読み込み中...」のまま止まっていた。失敗の表示へ。
+      // 解説（同梱の JSON）だけでも読めれば、解説は出す。ドリルは空にして始められないようにする（記録を上書きしないため）
+      const t = await fetchJsonAsset<GrammarTopic>(`/grammar/${topicId}.json`).catch(() => null);
       if (cancelled) return;
-      setLoadError(true);
+      setTopic(t?.ok ? t.data : null);
+      setMedia([]);
+      setDrills([]);
+      setDrillError(!!t?.ok);
+      setLoadError(!t?.ok);
       setLoading(false);
     });
     return () => {
@@ -498,6 +524,30 @@ export default function GrammarDojoTopic() {
               >
                 ⚔️ {levels.length > 1 ? `${LEVEL_LABEL[selLevel]} を始める` : "ドリルを始める"}（{sessionCount}問・学習記録を反映）
               </button>
+            ) : drillError ? (
+              <div className="text-center bg-rw-paper border-2 border-rw-rule rounded-2xl p-6">
+                <p className="text-sm font-black text-rw-ink">問題を読み込めませんでした</p>
+                <button
+                  onClick={() => setReloadSeq((n) => n + 1)}
+                  className="mt-3 px-4 py-2.5 border-2 border-rw-ink rounded-xl text-[14px] font-black text-rw-ink"
+                >
+                  もう一度
+                </button>
+              </div>
+            ) : parts ? (
+              <div className="flex flex-col gap-2 mb-6">
+                <p className="text-sm font-black text-rw-ink">問題は、それぞれの単元で</p>
+                {parts.map((id) => (
+                  <Link
+                    key={id}
+                    to={topicUrlWithBack(id, backParam)}
+                    className="flex items-center gap-3 bg-rw-paper border-2 border-rw-rule rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-rw-ink hover:border-rw-ink transition-colors"
+                  >
+                    <span className="flex-1 min-w-0">{topicMetaFromIndex(id)?.title ?? id}</span>
+                    <span className="text-rw-ink-soft">▸</span>
+                  </Link>
+                ))}
+              </div>
             ) : (
               <div className="text-center bg-rw-paper border-2 border-rw-rule rounded-2xl p-6">
                 <p className="text-sm text-rw-ink-soft">この単元のドリルは準備中です。</p>
@@ -541,6 +591,8 @@ export default function GrammarDojoTopic() {
               </div>
             )}
 
+            {/* ここから解説（動画・ポイント・覚える手順・詳しい解説・用例） */}
+            <div id={EXPLAIN_ANCHOR} className="scroll-mt-4" />
             {/* 講義動画 */}
             {media.length > 0 && (
               <div className="mb-6 space-y-4">
@@ -587,11 +639,7 @@ export default function GrammarDojoTopic() {
               </div>
             )}
 
-            <div className="mt-4 text-center">
-              <Link to={referenceUrlFromTopic(topicId, backParam)} className="text-xs font-bold text-rw-ink-soft hover:text-rw-ink transition-colors">
-                📖 詳しい解説（リファレンス）→
-              </Link>
-            </div>
+            {topic && <TopicExplanation key={topic.id} topic={topic} />}
           </>
         )}
 
@@ -655,12 +703,16 @@ export default function GrammarDojoTopic() {
                   {next.title ? `次の単元：${next.title} ▸` : "次の単元へ ▸"}
                 </Link>
               )}
-              <Link
-                to={referenceUrlFromTopic(topicId, backParam)}
+              <button
+                type="button"
+                onClick={() => {
+                  setPhase("learn");
+                  window.requestAnimationFrame(scrollToExplain);
+                }}
                 className="text-sm font-bold text-rw-ink-soft hover:text-rw-ink transition-colors py-2"
               >
-                📖 リファレンスで確認
-              </Link>
+                📖 解説で確認
+              </button>
               <Link
                 to={back.path}
                 className="text-sm font-bold text-rw-ink-soft hover:text-rw-ink transition-colors py-1"

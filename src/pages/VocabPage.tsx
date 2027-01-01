@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
+import { explainUrl } from "@/lib/returnTo";
 import { getVocabEntries, removeVocabEntry, type VocabEntry } from "@/lib/kobun/progress";
 import { getWordStats } from "@/lib/wordStats";
 import bundledKobunQ from "@/data/kobunQ.v2.slim.json";
@@ -159,7 +160,7 @@ export default function VocabPage() {
                       <div className="flex items-center gap-3 mt-2.5 flex-wrap">
                         {entry.grammarRefId && (
                           <Link
-                            to={`/read/reference/${entry.grammarRefId}`}
+                            to={explainUrl(entry.grammarRefId)}
                             className="text-xs font-extrabold text-rw-primary hover:underline"
                           >
                             解説 →

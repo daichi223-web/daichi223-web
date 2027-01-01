@@ -70,7 +70,9 @@ export const DOJO_HOME_TEXT = {
     識別: "形が同じ語の見分け",
   } as Record<string, string>,
   /** 調べる */
-  lookupReference: "📖 文法の説明を読む（解説）",
+  /** ドリルの無い「まとめ」の解説（overviewTopics.ts）と接頭語・接尾語の一覧 */
+  lookupOverview: (title: string) => `📖 まとめ：${title}`,
+  lookupAffixes: "🧩 接頭語・接尾語 一覧",
   lookupReibun: "📖 助動詞 例文事典",
   lookupReibunDesc: "意味ごとの見分け方と、本文の用例",
   lookupManabi: "🧭 どこから始めるか確かめ直す",
