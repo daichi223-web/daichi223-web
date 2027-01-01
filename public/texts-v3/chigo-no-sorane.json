@@ -127,7 +127,7 @@
             "priority": "important"
           },
           {
-            "text": "終助詞「かし」: 念押し・願望「〜してくれよ」",
+            "text": "終助詞「かし」: 念押し「〜してくれよ」",
             "priority": "supplementary"
           }
         ],
@@ -401,7 +401,7 @@
           "layer": 3,
           "grammarTag": {
             "pos": "格助詞",
-            "meaning": "時間"
+            "meaning": "体修"
           },
           "grammarRefId": "joshi-kaku",
           "hint": "格助詞「の」: 「宵のつれづれ」＝宵の退屈な折。下の名詞「つれづれ」に続ける。"
@@ -848,7 +848,7 @@
           "grammarTag": {
             "pos": "助動詞",
             "conjugationForm": "未",
-            "meaning": "完了",
+            "meaning": "強意",
             "baseForm": "ぬ"
           },
           "grammarRefId": "jodoshi-jisei",
@@ -1766,9 +1766,7 @@
           "layer": 3,
           "grammarTag": {
             "pos": "格助詞",
-            "meaning": "状態",
-            "baseForm": "ぬ",
-            "conjugationForm": ""
+            "meaning": "状態"
           },
           "grammarRefId": "joshi-kaku",
           "hint": "格助詞「に」: 「ただ一度に」＝たった一度で。数量を表す語に付いて「〜で」。"
@@ -2467,7 +2465,7 @@
     {
       "id": "s12",
       "originalText": "あな、わびしと思ひて、いま一度起こせかしと、思ひ寝に聞けば、",
-      "modernTranslation": "ああ、つらいと思って、もう一度起こしてくれよと、寝たふりして聞いていると、",
+      "modernTranslation": "ああ、つらいと思って、もう一度起こしてくれよと思いながら寝て聞いていると、",
       "tokens": [
         {
           "id": "s12-t1",
@@ -2578,10 +2576,10 @@
           "layer": 3,
           "grammarTag": {
             "pos": "終助詞",
-            "meaning": "願望"
+            "meaning": "念押"
           },
           "grammarRefId": "joshi-shujoshi",
-          "hint": "終助詞「かし」: 念押し・願望「〜してくれよ」。「起こせかし」＝起こしてくれよ。"
+          "hint": "終助詞「かし」: 念押し「〜してくれよ」。「起こせかし」＝起こしてくれよ。"
         },
         {
           "id": "s12-t10",
@@ -2615,7 +2613,7 @@
           "grammarTag": {
             "pos": "名詞"
           },
-          "hint": "名詞「思ひ寝」: 本来は「物思いをしながら寝ること」、ここでは「何か考えて寝るふり」の意。"
+          "hint": "名詞「思ひ寝」: 本来は「物思いをしながら寝ること」、ここでは、もう一度起こしてくれよと思いながら寝ること。"
         },
         {
           "id": "s12-t13",
@@ -2628,7 +2626,7 @@
             "meaning": "状態"
           },
           "grammarRefId": "joshi-kaku",
-          "hint": "格助詞「に」: 状態「〜のままで」。「思ひ寝に聞けば」＝寝たふりのまま聞いていると。"
+          "hint": "格助詞「に」: 状態「〜の状態で」。「思ひ寝に聞けば」＝思いながら寝て聞いていると。"
         },
         {
           "id": "s12-t14",
