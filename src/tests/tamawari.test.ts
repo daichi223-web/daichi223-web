@@ -20,14 +20,14 @@ beforeEach(() => {
 });
 
 describe("賜り物の表", () => {
-  it("場面の品5つ。id は内裏のページとの約束", () => {
-    expect(TAMAWARI_ITEMS.map((t) => t.id)).toEqual(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake"]);
+  it("場面の品6つ。id は内裏のページとの約束", () => {
+    expect(TAMAWARI_ITEMS.map((t) => t.id)).toEqual(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu"]);
     const groups = TAMAWARI_GROUPS.map((g) => g.id);
     for (const t of TAMAWARI_ITEMS) expect(groups).toContain(t.group);
   });
 
   it("説明の「」の中の原文は、教材の本文にそのままある", () => {
-    const honbun: Record<string, string> = { senji: "e1e23236de", kezurikuzu: "3b84921e74", kaishi: "18019954e6", momonohana: "ff9c2346eb", kawarake: "b8832b8fec" };
+    const honbun: Record<string, string> = { senji: "e1e23236de", kezurikuzu: "3b84921e74", kaishi: "18019954e6", momonohana: "ff9c2346eb", kawarake: "b8832b8fec", kokinshu: "bb32c7b026" };
     for (const t of TAMAWARI_ITEMS) {
       const d = JSON.parse(readFileSync(`public/texts-v3/${honbun[t.id]}.json`, "utf8")) as { title: string; sentences: { originalText: string }[] };
       const text = d.sentences.map((s) => s.originalText).join("");
@@ -40,9 +40,9 @@ describe("賜り物の表", () => {
   });
 });
 
-describe("前の32品（tamawariMukashi）", () => {
-  it("32品が残っていて、どの画面からも読み込まない", () => {
-    expect(TAMAWARI_MUKASHI).toHaveLength(32);
+describe("前の品の残り31品（tamawariMukashi）", () => {
+  it("31品が残っていて、どの画面からも読み込まない", () => {
+    expect(TAMAWARI_MUKASHI).toHaveLength(31);
     const src = path.resolve(__dirname, "..");
     const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !/^tests[\\/]/.test(f));
     expect(files.length).toBeGreaterThan(100);
@@ -56,7 +56,7 @@ describe("記録（readTamawari）", () => {
     expect(readTamawari()).toEqual({ kaishi: "2027-01-01" });
   });
 
-  it("前の32品・知らない id・壊れた値は捨てる。記録は書き換えない", () => {
+  it("前の31品・知らない id・壊れた値は捨てる。記録は書き換えない", () => {
     const raw = JSON.stringify({ ...Object.fromEntries(TAMAWARI_MUKASHI.map((t) => [t.id, "2026-12-21"])), nazo: "2027-01-01", senji: 3, kawarake: "2027-01-02" });
     store.set(KEY, raw);
     expect(readTamawari()).toEqual({ kawarake: "2027-01-02" });
@@ -86,7 +86,7 @@ describe("棚（TamawariShelf）", () => {
 });
 
 describe("絵（TAMAWARI_ART）", () => {
-  it("public/tamawari の webp は、いまの品で絵のある物と、前の32品とちょうど同じ", () => {
+  it("public/tamawari の webp は、いまの品で絵のある物と、前の31品とちょうど同じ", () => {
     const files = readdirSync("public/tamawari").filter((f) => f.endsWith(".webp")).map((f) => f.replace(/\.webp$/, "")).sort();
     expect(files).toEqual([...TAMAWARI_ART, ...TAMAWARI_MUKASHI.map((t) => t.id)].sort());
   });

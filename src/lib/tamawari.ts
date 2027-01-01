@@ -1,7 +1,7 @@
 /**
  * 賜り物：イベント（古文の場面を読み解く）でもらう品物。都の地図の自分の家の札（「賜り物の棚」）に飾る。
  * 2027-01-01 ユーザー指示「それをやめたい」「アイテムはこういうイベントに紐付けてもらえるようにしたい」で、
- * 単語クイズの正解や文法道場のクリアなどで渡すのをやめた（そのときの32品の表は tamawariMukashi.ts）。
+ * 単語クイズの正解や文法道場のクリアなどで渡すのをやめた（そのときの品の表は tamawariMukashi.ts）。
  *
  * 渡すのは「内裏（清涼殿）を歩く」のページ（同じ origin で開く別の HTML。docs/aruku.md）。
  * 場面を読み解いたときに、localStorage の STORAGE_KEYS.tamawariItems（'kobun.tamawari.items'）へ
@@ -11,7 +11,7 @@
  */
 import { STORAGE_KEYS } from "./storageKeys";
 
-export type TamawariId = "senji" | "kezurikuzu" | "kaishi" | "momonohana" | "kawarake";
+export type TamawariId = "senji" | "kezurikuzu" | "kaishi" | "momonohana" | "kawarake" | "kokinshu";
 
 /** 棚の段 */
 export type TamawariGroup = "dekigoto";
@@ -89,6 +89,17 @@ export const TAMAWARI_ITEMS: readonly TamawariItem[] = [
     text: "上の御局を隔てる壁にあけた穴を、通るくらいの大きさの、土器の割れ。",
     link: "教材「中宮安子の嫉妬」（大鏡）では、穴からのぞいた安子が、小一条の女御の美しさにいっそうねたましくなって、「穴よりとほるばかりの土器の割れして」打たせる。",
   },
+  // 教材 bb32c7b026
+  {
+    id: "kokinshu",
+    group: "dekigoto",
+    name: "古今集",
+    yomi: "こきんしゅう",
+    mark: "古",
+    how: "『大鏡』宣耀殿の女御 の場面を読み解く",
+    text: "最初の勅撰和歌集『古今和歌集』。",
+    link: "教材「宣耀殿の女御」（大鏡）では、女御が『古今集』をそらで覚えていると聞いた帝が、「こころみに本をかくして」問う。女御は、詞書も歌も、一つもまちがえなかった。",
+  },
 ];
 
 const BY_ID = new Map(TAMAWARI_ITEMS.map((t) => [t.id, t]));
@@ -103,7 +114,7 @@ export function tamawariItem(id: TamawariId): TamawariItem {
  * 絵のある物（public/tamawari/<id>.webp。「内裏を歩く」の品物の絵と同じ物）。
  * 品物を足したら、絵もここに足す（足し忘れ・足しすぎはテストが止める）。
  */
-export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake"]);
+export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu"]);
 
 /** 絵の場所。絵が無い物は null（1字の丸で出す） */
 export const tamawariImage = (id: TamawariId): string | null => (TAMAWARI_ART.has(id) ? `/tamawari/${id}.webp` : null);
