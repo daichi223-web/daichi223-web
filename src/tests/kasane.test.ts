@@ -18,6 +18,10 @@ import {
   wearKasane,
 } from "@/lib/kasane";
 import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { KasaneChest } from "@/components/kasane/Kasane";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
 
 let store: Map<string, string>;
 beforeEach(() => {
@@ -138,5 +142,26 @@ describe("仕立てる・着る", () => {
       }),
     );
     expect(readKasane()).toEqual({ earned: 3, silks: { kurenai: 2 }, loose: 0, target: null, made: { fuji: "2026-12-22" }, wearing: null });
+  });
+});
+
+describe("衣箱（KasaneChest）", () => {
+  const show = () => renderToStaticMarkup(createElement(KasaneChest));
+  it("仕立てた襲が無く、絹もそろっていなければ、何も出さない。あれば、着ている襲を出す", () => {
+    expect(show()).toBe("");
+    store.set(STORAGE_KEYS.kasane, JSON.stringify({ earned: 3, silks: { kurenai: 3 } }));
+    expect(show()).toBe("");
+    store.set(STORAGE_KEYS.kasane, JSON.stringify({ earned: 7, silks: { kurenai: 1 }, made: { fuji: "2026-12-22" }, wearing: "fuji" }));
+    expect(show()).toContain("藤");
+    expect(show()).not.toMatch(/絹|目標|疋/);
+  });
+  it("6色の絹がもうそろっている人には、衣箱を出す（仕立てられる）", () => {
+    noteSilk(SILK_PER * 6);
+    expect(show()).toContain("襲の衣箱");
+    expect(makeKasane("kurenai-no-nioi", DAY)).toBe(true);
+    expect(show()).toContain("紅の匂");
+  });
+  it("クイズの結果画面では、絹を配らない", () => {
+    expect(readFileSync("src/components/quiz/QuizResultScreen.tsx", "utf8")).not.toMatch(/noteSilk|SilkGift|賜り物/);
   });
 });

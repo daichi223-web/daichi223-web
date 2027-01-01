@@ -1,26 +1,14 @@
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  DAYS_STEPS,
-  FIELD_ITEMS,
-  GRAMMAR_CLEAR_STEPS,
-  TAMAWARI_GROUPS,
-  TOTAL_CORRECT_STEPS,
-  grantProgressItems,
-  reachedItems,
-  STREAK_STEPS,
-  TAMAWARI_ART,
-  TAMAWARI_ITEMS,
-  grammarFieldItems,
-  grantTamawari,
-  noteWordAnswerForTamawari,
-  readTamawari,
-  readWordStreak,
-  resetTamawariCountedForTest,
-  type TamawariId,
-} from "@/lib/tamawari";
-import { STORAGE_KEYS } from "@/lib/storageKeys";
+import { TamawariShelf } from "@/components/tamawari/TamawariShelf";
+import { TAMAWARI_ART, TAMAWARI_GROUPS, TAMAWARI_ITEMS, readTamawari, tamawariImage } from "@/lib/tamawari";
+import { TAMAWARI_MUKASHI } from "@/lib/tamawariMukashi";
 
+// 内裏のページ（別の HTML）が直接書き込む鍵。STORAGE_KEYS を通さず、約束の文字列のまま確かめる
+const KEY = "kobun.tamawari.items";
 let store: Map<string, string>;
 beforeEach(() => {
   store = new Map();
@@ -29,118 +17,81 @@ beforeEach(() => {
     setItem: (k: string, v: string) => void store.set(k, v),
     removeItem: (k: string) => void store.delete(k),
   });
-  resetTamawariCountedForTest();
 });
 
-const DAY = new Date(2026, 11, 21, 9);
-
 describe("賜り物の表", () => {
-  it("32点（賜り物10・竹取の五つの宝5・作中の物17）。id は重ならず、どの物にも条件がちょうど1つある", () => {
-    expect(TAMAWARI_ITEMS).toHaveLength(32);
-    const ids = TAMAWARI_ITEMS.map((t) => t.id);
-    expect(new Set(ids).size).toBe(32);
-    const count = (g: string) => TAMAWARI_ITEMS.filter((t) => t.group === g).length;
-    expect(TAMAWARI_GROUPS.map((g) => count(g.id))).toEqual([10, 5, 17]);
-    const used: TamawariId[] = [
-      ...STREAK_STEPS.map((s) => s.id),
-      ...Object.values(FIELD_ITEMS),
-      "roku-onzo",
-      "onshi-onzo",
-      ...TOTAL_CORRECT_STEPS.map((s) => s.id),
-      ...GRAMMAR_CLEAR_STEPS.map((s) => s.id),
-      ...DAYS_STEPS.map((s) => s.id),
-    ];
-    expect(used).toHaveLength(32);
-    expect(new Set(used).size).toBe(32);
-    for (const id of used) expect(ids).toContain(id);
+  it("場面の品5つ。id は内裏のページとの約束", () => {
+    expect(TAMAWARI_ITEMS.map((t) => t.id)).toEqual(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake"]);
+    const groups = TAMAWARI_GROUPS.map((g) => g.id);
+    for (const t of TAMAWARI_ITEMS) expect(groups).toContain(t.group);
   });
 
-  it("段の数は小さい順", () => {
-    for (const steps of [STREAK_STEPS, TOTAL_CORRECT_STEPS, GRAMMAR_CLEAR_STEPS, DAYS_STEPS]) {
-      const ns = steps.map((s) => s.n);
-      expect([...ns].sort((a, b) => a - b)).toEqual(ns);
+  it("説明の「」の中の原文は、教材の本文にそのままある", () => {
+    const honbun: Record<string, string> = { senji: "e1e23236de", kezurikuzu: "3b84921e74", kaishi: "18019954e6", momonohana: "ff9c2346eb", kawarake: "b8832b8fec" };
+    for (const t of TAMAWARI_ITEMS) {
+      const d = JSON.parse(readFileSync(`public/texts-v3/${honbun[t.id]}.json`, "utf8")) as { title: string; sentences: { originalText: string }[] };
+      const text = d.sentences.map((s) => s.originalText).join("");
+      expect(t.link).toContain(`教材「${d.title}」`);
+      expect(t.how).toContain(d.title);
+      const quotes = [...`${t.text}${t.link}`.matchAll(/「([^」]+)」/g)].map((m) => m[1]).filter((q) => q !== d.title);
+      expect(quotes.length, t.id).toBeGreaterThan(0);
+      for (const q of quotes) expect(text, `${t.id}：${q}`).toContain(q);
     }
   });
 });
 
-describe("記録（grantTamawari・readTamawari）", () => {
-  it("持っていない物だけ記録し、新しくもらった物を返す。日付は変えない", () => {
-    expect(grantTamawari(["hiougi"], DAY)).toEqual(["hiougi"]);
-    expect(grantTamawari(["hiougi", "shaku", "shaku"], new Date(2026, 11, 22))).toEqual(["shaku"]);
-    expect(readTamawari()).toEqual({ hiougi: "2026-12-21", shaku: "2026-12-22" });
-  });
-
-  it("壊れた値・知らない id は捨てる", () => {
-    store.set(STORAGE_KEYS.tamawariItems, "{oops");
-    expect(readTamawari()).toEqual({});
-    store.set(STORAGE_KEYS.tamawariItems, JSON.stringify({ hiougi: "2026-12-21", nazo: "2026-12-21", shaku: 3 }));
-    expect(readTamawari()).toEqual({ hiougi: "2026-12-21" });
+describe("前の32品（tamawariMukashi）", () => {
+  it("32品が残っていて、どの画面からも読み込まない", () => {
+    expect(TAMAWARI_MUKASHI).toHaveLength(32);
+    const src = path.resolve(__dirname, "..");
+    const files = (readdirSync(src, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !/^tests[\\/]/.test(f));
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((f) => /(from|import)\s*\(?\s*["'][^"']*tamawariMukashi["']/.test(readFileSync(path.join(src, f), "utf8")))).toEqual([]);
   });
 });
 
-describe("単語の連続正解（noteWordAnswerForTamawari）", () => {
-  const answer = (ok: boolean) => noteWordAnswerForTamawari({}, ok, DAY);
-
-  it("クイズをまたいで数え、10・30・50 で賜る。間違えたら0", () => {
-    const got: TamawariId[] = [];
-    for (let i = 0; i < 9; i++) got.push(...answer(true));
-    expect(got).toEqual([]);
-    expect(answer(true)).toEqual(["hiougi"]);
-    expect(readWordStreak()).toBe(10);
-    answer(false);
-    expect(readWordStreak()).toBe(0);
-    for (let i = 0; i < 29; i++) answer(true);
-    expect(answer(true)).toEqual(["yokobue"]);
-    for (let i = 0; i < 19; i++) answer(true);
-    expect(answer(true)).toEqual(["biwa"]);
+describe("記録（readTamawari）", () => {
+  it("内裏のページが書いた形を読む", () => {
+    store.set(KEY, '{"kaishi":"2027-01-01"}');
+    expect(readTamawari()).toEqual({ kaishi: "2027-01-01" });
   });
 
-  it("同じ問題は1回だけ数え、描き直しでも同じ結果を返す", () => {
-    store.set(STORAGE_KEYS.tamawariWordStreak, "9");
-    const q = {};
-    expect(noteWordAnswerForTamawari(q, true, DAY)).toEqual(["hiougi"]);
-    expect(noteWordAnswerForTamawari(q, true, DAY)).toEqual(["hiougi"]);
-    expect(readWordStreak()).toBe(10);
-  });
-
-  it("もう持っている物は2度は出さない", () => {
-    grantTamawari(["hiougi"], DAY);
-    store.set(STORAGE_KEYS.tamawariWordStreak, "9");
-    expect(answer(true)).toEqual([]);
+  it("前の32品・知らない id・壊れた値は捨てる。記録は書き換えない", () => {
+    const raw = JSON.stringify({ ...Object.fromEntries(TAMAWARI_MUKASHI.map((t) => [t.id, "2026-12-21"])), nazo: "2027-01-01", senji: 3, kawarake: "2027-01-02" });
+    store.set(KEY, raw);
+    expect(readTamawari()).toEqual({ kawarake: "2027-01-02" });
+    expect(store.get(KEY)).toBe(raw);
+    for (const bad of ["{oops", "null", "[]", "3"]) {
+      store.set(KEY, bad);
+      expect(readTamawari()).toEqual({});
+    }
   });
 });
 
-describe("文法の分野（grammarFieldItems）", () => {
-  const topics = ["a1", "a2", "b1", "c1", "x1"];
-  const cat: Record<string, string> = { a1: "用言", a2: "用言", b1: "助動詞", c1: "助詞", x1: "単語" };
-  it("問題のある単元がすべてクリアの分野だけ。問題の無い単元は数えない・単元の無い分野は出さない", () => {
-    const has = (id: string) => id !== "a2";
-    const clear = new Set(["a1", "c1"]);
-    expect(grammarFieldItems(topics, (id) => cat[id], has, (id) => clear.has(id))).toEqual(["suzuribako", "takimono"]);
-    expect(grammarFieldItems(topics, (id) => cat[id], () => true, (id) => clear.has(id))).toEqual(["takimono"]);
+describe("棚（TamawariShelf）", () => {
+  const show = () => renderToStaticMarkup(createElement(TamawariShelf));
+  it("いまの品を1つも持っていなければ、何も出さない（前の品だけの人も）", () => {
+    expect(show()).toBe("");
+    store.set(KEY, '{"hiougi":"2026-12-21"}');
+    expect(show()).toBe("");
   });
-});
 
-describe("これまでの正解数・続けて学んだ日数（grantProgressItems）", () => {
-  it("届いた段の物をすべて。前の段も取りこぼさない", () => {
-    expect(reachedItems(TOTAL_CORRECT_STEPS, 49)).toEqual([]);
-    expect(reachedItems(TOTAL_CORRECT_STEPS, 600)).toEqual(["michinoku-gami", "yasumasa-fue", "atsukane-hichiriki", "ougi-no-hone"]);
-    expect(grantProgressItems({ totalCorrect: 300, longestDays: 7 }, DAY)).toEqual([
-      "michinoku-gami",
-      "yasumasa-fue",
-      "atsukane-hichiriki",
-      "suzume-fuseko",
-      "michitsuna-taka",
-    ]);
-    expect(grantProgressItems({ totalCorrect: 300, longestDays: 7 }, DAY)).toEqual([]);
+  it("持っている物だけを並べ、まだの物・全部の数は出さない", () => {
+    store.set(KEY, '{"kaishi":"2027-01-01"}');
+    const html = show();
+    expect(html).toContain("賜り物の棚");
+    expect(html).toContain("/tamawari/kaishi.webp");
+    expect(html).not.toMatch(/🔒|\d\/\d|senji|kezurikuzu|momonohana|kawarake/);
   });
 });
 
 describe("絵（TAMAWARI_ART）", () => {
-  it("public/tamawari の webp と、絵のある物の表がちょうど同じ", () => {
+  it("public/tamawari の webp は、いまの品で絵のある物と、前の32品とちょうど同じ", () => {
     const files = readdirSync("public/tamawari").filter((f) => f.endsWith(".webp")).map((f) => f.replace(/\.webp$/, "")).sort();
-    expect(files).toEqual([...TAMAWARI_ART].sort());
-    const ids = new Set(TAMAWARI_ITEMS.map((t) => t.id));
-    for (const id of TAMAWARI_ART) expect(ids.has(id)).toBe(true);
+    expect(files).toEqual([...TAMAWARI_ART, ...TAMAWARI_MUKASHI.map((t) => t.id)].sort());
+  });
+
+  it("絵の無い物は1字の丸（画像の場所を返さない）", () => {
+    for (const t of TAMAWARI_ITEMS) if (!TAMAWARI_ART.has(t.id)) expect(tamawariImage(t.id)).toBeNull();
   });
 });

@@ -7,18 +7,26 @@
 - **このリポジトリは公開なので、HTML そのものはコミットしない**。`aruku/*.bin`（暗号化したもの）だけを置く。包むのは公開鍵 `aruku/public-key.txt` だけでできる。ひらく鍵は Vercel の環境変数 `ARUKU_KEY` にだけある（控えは無い。なくしたら作り直して、2つとも入れ直す）
 - もとのプログラムと、組み立て方は、非公開のリポジトリ `daichi223-web/heian-aruku`
 
+## 賜り物（場面の品）
+
+クエストで場面を読み解くと、場面の品物をもらえる（2027-01-01 ユーザー指示「アイテムはこういうイベントに紐付けてもらえるようにしたい」）。古文単の都の地図の「賜り物の棚」に出る。
+
+- 渡すのは作品の側（このページは古文単と同じ origin で開く）。`localStorage` の `kobun.tamawari.items` に `{"kaishi":"2027-01-01"}`（id と、もらった日 `YYYY-MM-DD`）の形で直接書く。古文単の側は読むだけ
+- 書くときは、いまの値を読んで足す。ほかの id は消さず、もう持っている物の日付は変えない
+- id は `senji`（宣旨）・`kezurikuzu`（削り屑）・`kaishi`（懐紙）・`momonohana`（桃の花）・`kawarake`（土器のかけら）。変えない・使い回さない。表は `src/lib/tamawari.ts`（ここに無い id は、書いても棚に出ない）
+- 前の32品（単語クイズの正解などで渡していた物）は `src/lib/tamawariMukashi.ts`。いまは渡していない。場面に結びつけるときに `tamawari.ts` へ移す
+
 ## 新しい版を入れる
 
 ```
 npx tsx scripts/aruku-ireru.ts seiryoden <seiryoden-aruku.html のパス>
-npx tsx scripts/aruku-ireru.ts seiryoden-jibun <seiryoden-aruku.html のパス>   # 試作
 npx tsx scripts/aruku-ireru.ts higashisanjo <shinden-aruku.html のパス>
 npx vitest run src/tests/aruku.test.ts
 ```
 
 `aruku/` をコミットして push すると出る。1回で約7MB 増えるので、区切りのよい版だけを入れる。
 
-試作「内裏を、自分のキャラで歩く」（`seiryoden-jibun`）は、heian-aruku の枝 `jibun-kyara` から出している（2026-12-31 ユーザー承認の例外。ふだんは `main` に入れた版だけを出す）。本番の版に入れたら、この項目は外す。
+試作だった「内裏を、自分のキャラで歩く」は、2027-01-01 に本番の版へ入れた（ユーザー指示「キャラを動かすを試作ではなくメインにしたい」）。見え方（自分の姿・自分の目）は、作品の設定で替える。
 
 ## 公開したあとの確かめ
 

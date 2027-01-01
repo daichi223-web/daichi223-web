@@ -31,4 +31,8 @@ describe('称号', () => {
     expect(show({ score: 330, totalScore: 330, wordRangeIsAll: true })).toContain('単語王');
     expect(show({ score: 330, totalScore: 330, wordRangeIsAll: true, currentMode: 'polysemy' })).not.toContain('単語王');
   });
+  it('称号を取っても、賜り物は出さない（賜り物は場面のイベントでもらう。lib/tamawari）', () => {
+    expect(show({ score: 330, totalScore: 330, wordRangeIsAll: true })).not.toContain('賜');
+    expect(show({ currentMode: 'polysemy', polysemyAllAsked: true, score: 199, totalScore: 199 })).not.toContain('賜');
+  });
 });

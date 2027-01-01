@@ -35,8 +35,8 @@ export const STORAGE_KEYS = {
   kyotoTera: 'kobun.kyoto.tera',                // みんなの都: 出家した人が住む寺（{"平城京":"東大寺"}。lib/miyako/tera.ts）
   kyotoIori: 'kobun.kyoto.iori',                // みんなの都: 住んでいる山里の庵の id（都に住んでいれば無し。lib/miyako/iori.ts）
   kyotoDekigoto: 'kobun.kyoto.dekigoto',        // みんなの都: 町で見つけた出来事の id（JSON 配列。図鑑のます。lib/miyako/dekigoto.ts）
-  tamawariItems: 'kobun.tamawari.items',        // 賜り物: もらった物の id と日付（{"hiougi":"2026-12-21"}。id は記録の鍵なので変えない。lib/tamawari.ts）
-  tamawariWordStreak: 'kobun.tamawari.wordStreak', // 賜り物: 単語クイズをまたいで続いている連続正解の数（間違えたら0。lib/tamawari.ts）
+  tamawariItems: 'kobun.tamawari.items',        // 賜り物: イベントでもらった物の id と日付（{"kaishi":"2027-01-01"}。書くのは「内裏を歩く」のページ、こちらは読むだけ。id は記録の鍵なので変えない。lib/tamawari.ts）
+  tamawariWordStreak: 'kobun.tamawari.wordStreak', // 2027-01-01 から読み書きしない（前の賜り物で、単語クイズの連続正解の数。端末に残っているので、別の意味で使い回さない）
   kasane: 'kobun.kasane',                         // 襲の衣箱（宮仕えの道）: 賜った絹の疋数・仕立てた襲と日付・着ている襲（{"earned":3,"made":{"fuji":"2026-12-22"},"wearing":"fuji"}。id は記録の鍵なので変えない。lib/kasane.ts）
   rankingResultSeen: 'kobun.ranking.resultSeen', // ランキング: 「先週の結果」を閉じた週（JST の日付。pages/RankingPage.tsx の LastWeekResult）
   rankingRivals: 'kobun.ranking.rivals',        // ランキング: 自分で選んだ好敵手（pid の配列・最大2人。lib/ranking.ts）

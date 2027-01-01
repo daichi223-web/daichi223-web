@@ -11,6 +11,7 @@ import { DEKIGOTO } from '@/lib/miyako/dekigoto';
 import { IORI } from '@/lib/miyako/iori';
 import { TERAS } from '@/lib/miyako/tera';
 import { TAMAWARI_ITEMS } from '@/lib/tamawari';
+import { TAMAWARI_MUKASHI } from '@/lib/tamawariMukashi';
 import { KASANE_COLORS, KASANE_ITEMS } from '@/lib/kasane';
 import { GYO_KINDS } from '@/lib/gyo';
 import { ALL_TEACHER_IDS } from '@/lib/teachers';
@@ -45,7 +46,8 @@ const now: Record<string, string[]> = {
   町の出来事: DEKIGOTO.map((d) => d.id),
   山里の庵: IORI.map((i) => i.id),
   住む寺: TERAS.map((t) => `${t.capital}:${t.name}`),
-  賜り物: TAMAWARI_ITEMS.map((t) => t.id),
+  // 前の32品の id も、前にもらった人の端末に残っている。消さない・いまの品と重ねない
+  賜り物: [...TAMAWARI_ITEMS, ...TAMAWARI_MUKASHI].map((t) => t.id),
   襲: KASANE_ITEMS.map((k) => k.id),
   絹の色: Object.keys(KASANE_COLORS),
   修行: [...GYO_KINDS],

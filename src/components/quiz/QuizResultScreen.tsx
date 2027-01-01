@@ -2,13 +2,7 @@
  * 単語クイズ・多義語クイズの結果画面（2026-11-16 に src/App.tsx から切り出した。見た目と文言はそのまま）。
  * 状態は持たない。何が起きるかは親（App）が決め、ここは表示とボタンだけ。
  */
-import { useEffect, useState, type ReactNode } from 'react';
-import { grantProgressItems, grantTamawari, type TamawariId } from '@/lib/tamawari';
-import { readStreak } from '@/lib/streak';
-import { noteSilk, type SilkGain } from '@/lib/kasane';
-import { readSugata } from '@/lib/sugata';
-import { SilkGift } from '@/components/kasane/Kasane';
-import { TamawariGift } from '@/components/tamawari/TamawariGift';
+import type { ReactNode } from 'react';
 import { returnLabels } from '@/lib/returnTo';
 import { nextRangeLabel } from '@/lib/quiz/nextRange';
 
@@ -79,29 +73,6 @@ export function QuizResultScreen({
 
   // 単語最強王：多義語モードで、範囲1-330 の多義語を全部出して完全制覇（語の数は単語データから数える。App.tsx）
   const isUltimateMasterAchievement = isPerfectScore && polysemyAllAsked;
-
-  // 賜り物（2026-12-21 ユーザー指示「御衣の組」「賜り物の絵にする」）：単語王＝禄の御衣、単語最強王＝恩賜の御衣。
-  // 前にもらっていても絵は出す。記録は持っていないときだけ（lib/tamawari）
-  const giftId: TamawariId | null = isUltimateMasterAchievement ? 'onshi-onzo' : isMasterAchievement ? 'roku-onzo' : null;
-  useEffect(() => {
-    if (giftId) grantTamawari([giftId]);
-  }, [giftId]);
-
-  // 作中の物：これまでの正解数（累計が届いてから）と、続けて学んだ最長の日数（lib/tamawari の grantProgressItems）
-  const [progressGifts, setProgressGifts] = useState<TamawariId[]>([]);
-  const totalCorrect = cumulativeStats.totalCorrect;
-  useEffect(() => {
-    const got = grantProgressItems({ totalCorrect, longestDays: readStreak().longest });
-    if (got.length > 0) setProgressGifts((prev) => [...prev, ...got.filter((id) => !prev.includes(id))]);
-  }, [totalCorrect]);
-
-  // 襲の衣箱（宮仕えの道の人だけ）：これまでの正解数から、目標の襲に足りない色の絹を賜る（lib/kasane の noteSilk）
-  const [silk, setSilk] = useState<SilkGain | null>(null);
-  useEffect(() => {
-    if (readSugata() !== 'miyazukae') return;
-    const gain = noteSilk(totalCorrect);
-    if (gain) setSilk((prev) => (prev ? { ...gain, colors: [...prev.colors, ...gain.colors] } : gain));
-  }, [totalCorrect]);
 
   return (
     <div className="bg-rw-bg min-h-dvh relative overflow-hidden">
@@ -183,9 +154,6 @@ export function QuizResultScreen({
               </>
             )}
 
-            {/* 作中の物（これまでの正解数・続けて学んだ日数） */}
-            {progressGifts.length > 0 && <div className="mb-5"><TamawariGift ids={progressGifts} /></div>}
-            {silk && <div className="mb-5"><SilkGift gain={silk} /></div>}
 
             {/* Perfect Score Celebration */}
             {isPerfectScore && (
@@ -202,7 +170,6 @@ export function QuizResultScreen({
                     </p>
                     <p className="text-base font-black text-rw-primary mb-1">全{totalScore}問完全制覇！</p>
                     <p className="text-sm text-rw-ink-soft">あなたは最強の単語マスターです！</p>
-                    <TamawariGift ids={['onshi-onzo']} big />
                   </>
                 ) : isMasterAchievement ? (
                   <>
@@ -216,7 +183,6 @@ export function QuizResultScreen({
                     </p>
                     <p className="text-base font-black text-rw-pop mb-1">全330問完全制覇！</p>
                     <p className="text-sm text-rw-ink-soft">あなたは真の単語マスターです！</p>
-                    <TamawariGift ids={['roku-onzo']} big />
                   </>
                 ) : (
                   <>
