@@ -21,7 +21,7 @@
 
 - 渡すのは作品の側（このページは古文単と同じ origin で開く）。`localStorage` の `kobun.tamawari.items` に `{"kaishi":"2027-01-01"}`（id と、もらった日 `YYYY-MM-DD`）の形で直接書く。古文単の側は読むだけ
 - 書くときは、いまの値を読んで足す。ほかの id は消さず、もう持っている物の日付は変えない
-- id は `senji`（宣旨）・`kezurikuzu`（削り屑）・`kaishi`（懐紙）・`momonohana`（桃の花）・`kawarake`（土器のかけら）・`kokinshu`（古今集）・`kokiden-no-fumi`（弘徽殿女御の手紙）。変えない・使い回さない。表は `src/lib/tamawari.ts`（ここに無い id は、書いても棚に出ない）
+- id は `senji`（宣旨）・`kezurikuzu`（削り屑）・`kaishi`（懐紙）・`momonohana`（桃の花）・`kawarake`（土器のかけら）・`kokinshu`（古今集）・`kokiden-no-fumi`（弘徽殿女御の手紙）・`takaie-no-hone`（扇の骨）。変えない・使い回さない。表は `src/lib/tamawari.ts`（ここに無い id は、書いても棚に出ない）
 - 前の32品（単語クイズの正解などで渡していた物）は `src/lib/tamawariMukashi.ts`。いまは渡していない。場面に結びつけるときに `tamawari.ts` へ移す
 
 ## 新しい版を入れる

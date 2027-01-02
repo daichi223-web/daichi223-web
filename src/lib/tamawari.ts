@@ -11,7 +11,7 @@
  */
 import { STORAGE_KEYS } from "./storageKeys";
 
-export type TamawariId = "senji" | "kezurikuzu" | "kaishi" | "momonohana" | "kawarake" | "kokinshu" | "kokiden-no-fumi";
+export type TamawariId = "senji" | "kezurikuzu" | "kaishi" | "momonohana" | "kawarake" | "kokinshu" | "kokiden-no-fumi" | "takaie-no-hone";
 
 /** 棚の段 */
 export type TamawariGroup = "dekigoto";
@@ -111,6 +111,17 @@ export const TAMAWARI_ITEMS: readonly TamawariItem[] = [
     text: "花山天皇が愛した、亡き弘徽殿女御（藤原忯子）の手紙。",
     link: "教材「花山院の出家」（大鏡）では、帝が、「日ごろ破り残して御身を放たず御覧じける」手紙を思い出し、「しばし。」と言って、取りにもどる。そのあいだに、粟田殿（道兼）が、うそ泣きをして、出家をせきたてる。",
   },
+  // 教材 6f8c66024b
+  {
+    id: "takaie-no-hone",
+    group: "dekigoto",
+    name: "扇の骨",
+    yomi: "おうぎのほね",
+    mark: "骨",
+    how: "『枕草子』中納言参りたまひて の場面を読み解く",
+    text: "扇の骨組み。これに紙を張ると、扇になる。",
+    link: "教材「中納言参りたまひて」（枕草子）では、隆家が、手に入れた骨を、「さらにまだ見ぬ骨のさまなり。」と人々も言う、と自慢する。清少納言が「くらげのななり。」と返すと、隆家は「これは隆家が言にしてむ。」と言って笑う。",
+  },
 ];
 
 const BY_ID = new Map(TAMAWARI_ITEMS.map((t) => [t.id, t]));
@@ -125,7 +136,7 @@ export function tamawariItem(id: TamawariId): TamawariItem {
  * 絵のある物（public/tamawari/<id>.webp。「内裏を歩く」の品物の絵と同じ物）。
  * 品物を足したら、絵もここに足す（足し忘れ・足しすぎはテストが止める）。
  */
-export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu", "kokiden-no-fumi"]);
+export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu", "kokiden-no-fumi", "takaie-no-hone"]);
 
 /** 絵の場所。絵が無い物は null（1字の丸で出す） */
 export const tamawariImage = (id: TamawariId): string | null => (TAMAWARI_ART.has(id) ? `/tamawari/${id}.webp` : null);
