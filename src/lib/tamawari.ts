@@ -11,7 +11,7 @@
  */
 import { STORAGE_KEYS } from "./storageKeys";
 
-export type TamawariId = "senji" | "kezurikuzu" | "kaishi" | "momonohana" | "kawarake" | "kokinshu";
+export type TamawariId = "senji" | "kezurikuzu" | "kaishi" | "momonohana" | "kawarake" | "kokinshu" | "kokiden-no-fumi";
 
 /** 棚の段 */
 export type TamawariGroup = "dekigoto";
@@ -100,6 +100,17 @@ export const TAMAWARI_ITEMS: readonly TamawariItem[] = [
     text: "最初の勅撰和歌集『古今和歌集』。",
     link: "教材「宣耀殿の女御」（大鏡）では、女御が『古今集』をそらで覚えていると聞いた帝が、「こころみに本をかくして」問う。女御は、詞書も歌も、一つもまちがえなかった。",
   },
+  // 教材 f7aee682ff
+  {
+    id: "kokiden-no-fumi",
+    group: "dekigoto",
+    name: "弘徽殿女御の手紙",
+    yomi: "こきでんのにょうごのてがみ",
+    mark: "文",
+    how: "『大鏡』花山院の出家 の場面を読み解く",
+    text: "花山天皇が愛した、亡き弘徽殿女御（藤原忯子）の手紙。",
+    link: "教材「花山院の出家」（大鏡）では、帝が、「日ごろ破り残して御身を放たず御覧じける」手紙を思い出し、「しばし。」と言って、取りにもどる。そのあいだに、粟田殿（道兼）が、うそ泣きをして、出家をせきたてる。",
+  },
 ];
 
 const BY_ID = new Map(TAMAWARI_ITEMS.map((t) => [t.id, t]));
@@ -114,7 +125,7 @@ export function tamawariItem(id: TamawariId): TamawariItem {
  * 絵のある物（public/tamawari/<id>.webp。「内裏を歩く」の品物の絵と同じ物）。
  * 品物を足したら、絵もここに足す（足し忘れ・足しすぎはテストが止める）。
  */
-export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu"]);
+export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu", "kokiden-no-fumi"]);
 
 /** 絵の場所。絵が無い物は null（1字の丸で出す） */
 export const tamawariImage = (id: TamawariId): string | null => (TAMAWARI_ART.has(id) ? `/tamawari/${id}.webp` : null);
