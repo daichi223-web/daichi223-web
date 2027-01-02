@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { hasAdminSession } from '@/lib/adminSession';
-import { ArukuDenied, arukuDasu, arukuIchiran, arukuYomu, type ArukuItem, type SenseiHeaders } from '@/lib/aruku';
+import { ArukuDenied, arukuDasu, arukuIchiran, arukuYomu, modoruSakiOf, type ArukuItem, type SenseiHeaders } from '@/lib/aruku';
 import { fetchStaffStatus, ownerHeaders, staffHeaders, teacherEntryOf } from '@/lib/staffAccess';
 
 // 先生だけが見られる「清涼殿・東三条殿を歩く」（/teacher/aruku）。設計 = docs/aruku.md
@@ -119,7 +119,7 @@ function Miru({ item, h }: { item: ArukuItem; h: SenseiHeaders }) {
       .then((b) => b.text())
       .then(
         (html) => {
-          if (!ac.signal.aborted) arukuDasu(html, '/teacher/aruku');
+          if (!ac.signal.aborted) arukuDasu(html, modoruSakiOf(window.location.search));
         },
         () => {
           if (!ac.signal.aborted) setNg(true);

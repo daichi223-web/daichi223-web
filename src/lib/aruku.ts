@@ -5,6 +5,16 @@ export type ArukuItem = { id: string; na: string; v: string; bytes: number; part
 /** 先生だと示すヘッダ。学校の先生のトークンは切れることがあるので、呼ぶたびに作る */
 export type SenseiHeaders = () => Promise<Record<string, string>>;
 
+/** 都の地図（/kyoto。平安京）の名所から、歩く作品への入口。先生の画面にだけ出す（KyotoPage の SpotCard）。kara＝「戻る」で地図へ帰る印 */
+export const MIYAKO_IRIGUCHI: Partial<Record<string, string>> = {
+  朱雀大路: '/teacher/aruku/seiryoden?kara=miyako&basho=m:suzakuoji',
+  大内裏: '/teacher/aruku/seiryoden?kara=miyako&basho=m:suzakuoji',
+  内裏: '/teacher/aruku/seiryoden?kara=miyako',
+  東三条殿: '/teacher/aruku/higashisanjo?kara=miyako',
+};
+/** 作品の「戻る」の行き先 */
+export const modoruSakiOf = (search: string): string => (new URLSearchParams(search).get('kara') === 'miyako' ? '/kyoto' : '/teacher/aruku');
+
 /** 先生のログインが無い・効いていない */
 export class ArukuDenied extends Error {}
 
@@ -28,13 +38,15 @@ export function arukuDasu(html: string, modoruSaki: string): void {
   document.open();
   document.write(html);
   document.close();
+  // 朱雀門を出て大路を南へ歩くと、作品が「みんなの平安京へ」を出す。その行き先（作品の側は、これが無ければ出さない）
+  (window as { arukuMiyako?: () => void }).arukuMiyako = () => window.location.assign('/kyoto');
   // 作品の上の帯（#bar）の左はしに「戻る」を足す。幅の狭い画面では、「歩く／空から」のうち、いま選んでいる方を隠して場所を空ける
   const bar = document.querySelector('#bar');
   const b = document.createElement('button');
   b.type = 'button';
   b.id = 'modoru';
   b.textContent = '戻る';
-  b.setAttribute('aria-label', '作品の一覧へ戻る');
+  b.setAttribute('aria-label', modoruSaki === '/kyoto' ? '都の地図へ戻る' : '作品の一覧へ戻る');
   b.onclick = () => window.location.replace(modoruSaki);
   const st = document.createElement('style');
   st.textContent = bar

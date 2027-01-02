@@ -44,6 +44,8 @@ import {
 import { hourJst, jikoku, sunHours, sunrises } from "@/lib/jikoku";
 import { MiyakoScene, drawDekigoto, drawSite, type Clock } from "@/lib/miyako/scene";
 import { guideOf } from "@/lib/miyako/guide";
+import { hasAdminSession } from "@/lib/adminSession";
+import { MIYAKO_IRIGUCHI } from "@/lib/aruku";
 import { DAIRI, dairiProgress } from "@/lib/miyako/dairi";
 import NakaSheet from "@/components/NakaSheet";
 import type { Naka } from "@/lib/miyako/naka";
@@ -1303,6 +1305,8 @@ function SpotCard({
   if (!g) return null;
   // 内裏の1棟なら、何番目に建つか
   const naka = capital === "平安京" ? NAKA[name] : undefined;
+  // 歩く作品への入口は、先生にだけ出す（docs/aruku.md）
+  const aruku = capital === "平安京" && hasAdminSession() ? MIYAKO_IRIGUCHI[name] : undefined;
   const nth = capital === "平安京" ? DAIRI.findIndex((b) => b.name === name) : -1;
   const id =
     SITES.find((s) => s.cap === capital && s.name === name)?.id ??
@@ -1374,6 +1378,11 @@ function SpotCard({
         <button type="button" onClick={() => onNaka(naka)} className="mt-1 mr-4 min-h-[44px] text-[13px] font-black underline underline-offset-4">
           {naka.osu ?? "中を見る"}
         </button>
+      )}
+      {aruku && (
+        <a href={aruku} className="mt-1 mr-4 inline-flex min-h-[44px] items-center text-[13px] font-black underline underline-offset-4">
+          ここを歩く
+        </a>
       )}
       {name === "内裏" && no <= built + 1 && (
         <button

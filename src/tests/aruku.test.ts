@@ -15,6 +15,8 @@ vi.mock('../../api/_supabaseAdmin.js', () => ({
 import { hiraku, hirakuKagi, kumiAu, sha256, tsutsumu } from '../../api/_arukuFile';
 import teacher from '../../api/teacher';
 import { BUN, type ArukuEntry } from '../../api/_teacher_aruku';
+import { MIYAKO_IRIGUCHI, modoruSakiOf } from '../lib/aruku';
+import { guideOf } from '../lib/miyako/guide';
 
 const pair = () => {
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -117,7 +119,19 @@ describe('暗号化して置く', () => {
     expect(readFileSync(path.join(root, 'aruku/public-key.txt'), 'utf8')).toMatch(/^-----BEGIN PUBLIC KEY-----/);
   });
 
-  it('リンクは管理画面にだけ置く（ほかは、経路と、その画面の中だけ）', () => {
+  it('都の地図からの入口は、先生のログインがあるときだけ出す。地図から来たときは、地図へ戻る', () => {
+    const k = readFileSync(path.join(root, 'src/pages/KyotoPage.tsx'), 'utf8');
+    expect(k.match(/MIYAKO_IRIGUCHI/g)).toHaveLength(2);
+    expect(k).toContain('const aruku = capital === "平安京" && hasAdminSession() ? MIYAKO_IRIGUCHI[name] : undefined;');
+    for (const s of Object.values(MIYAKO_IRIGUCHI)) {
+      expect(s).toMatch(/^\/teacher\/aruku\/(seiryoden|higashisanjo)\?kara=miyako/);
+      expect(modoruSakiOf(s!.slice(s!.indexOf('?')))).toBe('/kyoto');
+    }
+    for (const n of Object.keys(MIYAKO_IRIGUCHI)) expect(guideOf('平安京', n)).toBeTruthy();
+    for (const q of ['', '?kara=x', '?kara=https://example.com']) expect(modoruSakiOf(q)).toBe('/teacher/aruku');
+  });
+
+  it('リンクは管理画面にだけ置く（ほかは、経路と、その画面の中と、先生だけに出す都の地図の入口だけ）', () => {
     const hit: string[] = [];
     const miru = (d: string) => {
       for (const n of readdirSync(d)) {
