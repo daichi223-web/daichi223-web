@@ -11,7 +11,7 @@
  */
 import { STORAGE_KEYS } from "./storageKeys";
 
-export type TamawariId = "senji" | "kezurikuzu" | "kaishi" | "momonohana" | "kawarake" | "kokinshu" | "kokiden-no-fumi" | "takaie-no-hone";
+export type TamawariId = "senji" | "kezurikuzu" | "kaishi" | "momonohana" | "kawarake" | "kokinshu" | "kokiden-no-fumi" | "takaie-no-hone" | "fuji-no-kemuri";
 
 /** 棚の段 */
 export type TamawariGroup = "dekigoto";
@@ -122,6 +122,17 @@ export const TAMAWARI_ITEMS: readonly TamawariItem[] = [
     text: "扇の骨組み。これに紙を張ると、扇になる。",
     link: "教材「中納言参りたまひて」（枕草子）では、隆家が、手に入れた骨を、「さらにまだ見ぬ骨のさまなり。」と人々も言う、と自慢する。清少納言が「くらげのななり。」と返すと、隆家は「これは隆家が言にしてむ。」と言って笑う。",
   },
+  // 教材 067781f251
+  {
+    id: "fuji-no-kemuri",
+    group: "dekigoto",
+    name: "不死の薬と手紙",
+    yomi: "ふしのくすりとてがみ",
+    mark: "煙",
+    how: "『竹取物語』ふじの煙 の場面を読み解く",
+    text: "かぐや姫が、天に上る前に、帝に残した薬と手紙。",
+    link: "教材「ふじの煙」（竹取物語）では、帝が、「死なぬ薬もなににかはせむ」とよみ、天に近い駿河の国の山で、「御文、不死の薬の壺並べて、火をつけて燃やすべき由」を、勅使に命じる。",
+  },
 ];
 
 const BY_ID = new Map(TAMAWARI_ITEMS.map((t) => [t.id, t]));
@@ -136,7 +147,7 @@ export function tamawariItem(id: TamawariId): TamawariItem {
  * 絵のある物（public/tamawari/<id>.webp。「内裏を歩く」の品物の絵と同じ物）。
  * 品物を足したら、絵もここに足す（足し忘れ・足しすぎはテストが止める）。
  */
-export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu", "kokiden-no-fumi", "takaie-no-hone"]);
+export const TAMAWARI_ART: ReadonlySet<TamawariId> = new Set<TamawariId>(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu", "kokiden-no-fumi", "takaie-no-hone", "fuji-no-kemuri"]);
 
 /** 絵の場所。絵が無い物は null（1字の丸で出す） */
 export const tamawariImage = (id: TamawariId): string | null => (TAMAWARI_ART.has(id) ? `/tamawari/${id}.webp` : null);

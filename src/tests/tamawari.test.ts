@@ -20,14 +20,14 @@ beforeEach(() => {
 });
 
 describe("賜り物の表", () => {
-  it("場面の品8つ。id は内裏のページとの約束", () => {
-    expect(TAMAWARI_ITEMS.map((t) => t.id)).toEqual(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu", "kokiden-no-fumi", "takaie-no-hone"]);
+  it("場面の品9つ。id は内裏のページとの約束", () => {
+    expect(TAMAWARI_ITEMS.map((t) => t.id)).toEqual(["senji", "kezurikuzu", "kaishi", "momonohana", "kawarake", "kokinshu", "kokiden-no-fumi", "takaie-no-hone", "fuji-no-kemuri"]);
     const groups = TAMAWARI_GROUPS.map((g) => g.id);
     for (const t of TAMAWARI_ITEMS) expect(groups).toContain(t.group);
   });
 
   it("説明の「」の中の原文は、教材の本文にそのままある", () => {
-    const honbun: Record<string, string> = { senji: "e1e23236de", kezurikuzu: "3b84921e74", kaishi: "18019954e6", momonohana: "ff9c2346eb", kawarake: "b8832b8fec", kokinshu: "bb32c7b026", "kokiden-no-fumi": "f7aee682ff", "takaie-no-hone": "6f8c66024b" };
+    const honbun: Record<string, string> = { senji: "e1e23236de", kezurikuzu: "3b84921e74", kaishi: "18019954e6", momonohana: "ff9c2346eb", kawarake: "b8832b8fec", kokinshu: "bb32c7b026", "kokiden-no-fumi": "f7aee682ff", "takaie-no-hone": "6f8c66024b", "fuji-no-kemuri": "067781f251" };
     for (const t of TAMAWARI_ITEMS) {
       const d = JSON.parse(readFileSync(`public/texts-v3/${honbun[t.id]}.json`, "utf8")) as { title: string; sentences: { originalText: string }[] };
       const text = d.sentences.map((s) => s.originalText).join("");
